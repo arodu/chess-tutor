@@ -12,12 +12,16 @@ npm test                      # API/tutor tests (real Stockfish, mocked LLM/visi
 npm run build                 # build frontend to dist/
 npm run dev                   # Node API on :3000 + Vite dev server
 npm start                     # serve API + built frontend on :3000
+npm run catalog:import -- ... # import PGN collections into the historical catalog
 bin/install-stockfish.sh      # download Stockfish GPLv3 to bin/stockfish (gitignored)
 ```
 
 ## Architecture
 
-- `server/app.js`: Express routes for CRUD `/api/games`, `/api/games/:id/chat`, `/api/analyze`,
+- `server/app.js`: Express routes for CRUD `/api/games` (sources `manual`, `screenshot`, `fen`,
+  `pgn`, `lichess`, `chesscom`, `catalog`; POST accepts `moves`, `variations`, `pgn`, `metadata`),
+  `/api/games/:id/chat`, stateless `/api/chat`, `/api/puzzles/daily`, `/api/import/remote`,
+  `/api/catalog/search`, `/api/catalog/:id`, `/api/analyze`,
   `/api/tutor/hint|explain|engine-move`, `/api/import/screenshot`, `/api/health`, `/up`, static SPA
   serving. Reads `X-App-Language` for responses and optional `X-LLM-API-Key` for per-request BYOK.
 - `server/i18n.js`: English (default) and Spanish server messages, prompts and deterministic
@@ -32,14 +36,29 @@ bin/install-stockfish.sh      # download Stockfish GPLv3 to bin/stockfish (gitig
 - `server/screenshot.js`: vision → JSON with FEN → normalization/validation with `server/chess.js`;
   never assumes the model's FEN is valid.
 - `server/chess.js`: uses `chess.js` (BSD-2-Clause) for FEN, legality, SAN and position status.
-- Frontend: `resources/js/views/GameView.vue` orchestrates board, analysis, hints, feedback and chat;
-  `views/NewGameView.vue` unifies creating a game and importing a screenshot; `components/ChessBoard.vue`
-  renders the board, selection, legal moves, arrows (`arrows`) and highlights (`highlights`).
-  `settings.js` stores user preferences in `localStorage` (theme, language, default Stockfish level,
-  optional LLM API key). `i18n/` provides English (base) and Spanish messages; URLs are English
+- `server/metadata.js`, `server/remoteImport.js`, `server/puzzles.js`, `server/catalog.js`: PGN
+  metadata normalization, Lichess/Chess.com fetching, daily Lichess puzzle transformation and the
+  local historical catalog (seed `server/seed/catalog.pgn`; CLI `bin/catalog-import.js`). The
+  catalog uses `catalog_games` in the same SQLite DB with a normalized `search_text` column.
+- `docs/`: static GitHub Pages project website (landing page, `styles.css`, bundled Cburnett piece
+  SVGs in `docs/assets/pieces/`); `.github/workflows/pages.yml` publishes it on pushes touching
+  `docs/` when Pages source is set to GitHub Actions. The app footer links to
+  `https://github.com/arodu/chess-tutor` with the GitHub logo.
+- Frontend: `resources/js/views/GameView.vue` orchestrates board, analysis, hints, feedback, chat and
+  variation lines (`mainMoves` + `variations` + `activeLineId`), plus ephemeral daily puzzle mode at
+  `/puzzles/daily` (no persistence, solution validation, stateless chat); `views/NewGameView.vue`
+  unifies creating a game, screenshot/PGN import, remote Lichess/Chess.com import and historical
+  catalog search; `components/ChessBoard.vue` renders the board,
+  selection, legal moves, arrows (`arrows`) and highlights (`highlights`). `settings.js` stores user
+  preferences in `localStorage` (theme, language, board theme, piece set, default Stockfish level,
+  optional LLM API key); `boardThemes.js` defines board palettes and the available piece sets under
+  `public/pieces/`. `i18n/` provides English (base) and Spanish messages; URLs are English
   (`/games`, `/games/new`, `/games/:id`) with redirects for legacy Spanish routes. Client-side move
-  legality uses `chess.js`; the frontend persists `fen`, `moves` and `pgn` via
-  `PATCH /api/games/:id`.
+  legality uses `chess.js`; the frontend persists `fen`, `moves`, `variations`, `metadata` and `pgn`
+  via `PATCH /api/games/:id`. Variations are stored as `{ id, parentId, parentPly, moves }` objects
+  attached to `'main'` or another variation while the main line stays in `games.moves`. Imported
+  game metadata (players, Elo, date, event, opening, time control, source link, etc.) lives in
+  `games.metadata`; `resources/js/metadata.js` normalizes PGN headers on the client.
 
 ## Conventions
 
