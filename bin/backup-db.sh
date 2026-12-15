@@ -14,7 +14,8 @@ const source = process.env.DB_DATABASE || "/var/lib/chess-tutor/database.sqlite"
 const target = "/tmp/chess-tutor-backup.sqlite";
 fs.rmSync(target, { force: true });
 const db = new DatabaseSync(source);
-db.exec("VACUUM INTO '/tmp/chess-tutor-backup.sqlite'");
+const quote = String.fromCharCode(39);
+db.exec(`VACUUM INTO ${quote}/tmp/chess-tutor-backup.sqlite${quote}`);
 db.close();
 '
 
