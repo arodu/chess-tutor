@@ -14,7 +14,7 @@ FROM node:26-slim AS runtime
 ENV NODE_ENV=production
 # Debian slim is already used by other homelab Node apps and includes Stockfish in apt.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends stockfish \
+    && apt-get install -y --no-install-recommends stockfish unzip \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -22,6 +22,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY server ./server
+COPY bin/catalog-import.js ./bin/catalog-import.js
 COPY public ./public
 COPY --from=assets /app/dist ./dist
 
