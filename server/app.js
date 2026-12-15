@@ -8,6 +8,9 @@ import { Stockfish } from './stockfish.js';
 import { LlmClient } from './llm.js';
 import { TutorService } from './tutor.js';
 import { ScreenshotImporter } from './screenshot.js';
+import { seedCatalogIfEmpty } from './catalog.js';
+import { extractLichessGameId, importRemoteGames } from './remoteImport.js';
+import { fetchDailyPuzzle } from './puzzles.js';
 import * as ChessHelper from './chess.js';
 import { AppError, NotFoundError } from './errors.js';
 import { normalizeLanguage, t } from './i18n.js';
@@ -56,6 +59,23 @@ function validateStringField(value, { max = null, required = false, lang = 'en' 
     return { ok: true, value };
 }
 
+function validateMetadataField(value, lang = 'en') {
+    if (value === null || value === undefined) return { ok: true, value: {} };
+    if (typeof value !== 'object' || Array.isArray(value)) {
+        return { ok: false, message: t(lang, 'validation.invalid_metadata') };
+    }
+    let serialized;
+    try {
+        serialized = JSON.stringify(value);
+    } catch {
+        return { ok: false, message: t(lang, 'validation.invalid_metadata') };
+    }
+    if (serialized.length > 20000) {
+        return { ok: false, message: t(lang, 'validation.metadata_too_large') };
+    }
+    return { ok: true, value };
+}
+
 function defaultGameTitle(lang = 'en', now = new Date()) {
     const pad = (value) => String(value).padStart(2, '0');
     return `${t(lang, 'game.default_title')} ${pad(now.getUTCDate())}/${pad(now.getUTCMonth() + 1)}/${now.getUTCFullYear()} ${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}`;
@@ -66,6 +86,14 @@ export function createApp(options = {}) {
     const db = options.db ?? new ChessDb(config.dbPath);
     const stockfish = options.stockfish ?? new Stockfish(config);
     const baseLlm = options.llm ?? new LlmClient(config);
+    const fetchImpl = options.fetch ?? globalThis.fetch;
+
+    if (options.seedCatalog !== false) {
+        const seeded = seedCatalogIfEmpty(db);
+        if (!seeded.skipped && seeded.created > 0) {
+            console.log(`[chess-tutor] seeded historical catalog with ${seeded.created} games`);
+        }
+    }
 
     const app = express();
     app.disable('x-powered-by');
@@ -134,7 +162,11 @@ export function createApp(options = {}) {
 
         let source = 'manual';
         if (body.source !== undefined && body.source !== null) {
-            if (!['manual', 'screenshot', 'fen'].includes(body.source)) {
+            if (
+                !['manual', 'screenshot', 'fen', 'pgn', 'lichess', 'chesscom', 'catalog'].includes(
+                    body.source,
+                )
+            ) {
                 return validationResponse(res, 'source', 'validation.invalid_source', lang);
             }
             source = body.source;
@@ -172,6 +204,46 @@ export function createApp(options = {}) {
             engineLevel = levelCheck.value;
         }
 
+        let moves = [];
+        if (body.moves !== undefined && body.moves !== null) {
+            if (!Array.isArray(body.moves)) {
+                return validationResponse(res, 'moves', 'validation.invalid_moves', lang);
+            }
+            moves = body.moves;
+        }
+
+        let variations = [];
+        if (body.variations !== undefined && body.variations !== null) {
+            if (!Array.isArray(body.variations)) {
+                return validationResponse(res, 'variations', 'validation.invalid_variations', lang);
+            }
+            variations = body.variations;
+        }
+
+        let pgn = null;
+        if (body.pgn !== undefined && body.pgn !== null) {
+            if (typeof body.pgn !== 'string') {
+                return validationResponse(res, 'pgn', 'validation.invalid_pgn', lang);
+            }
+            pgn = body.pgn;
+        }
+
+        let metadata = {};
+        if (body.metadata !== undefined && body.metadata !== null) {
+            const metadataCheck = validateMetadataField(body.metadata, lang);
+            if (!metadataCheck.ok) {
+                return validationResponse(res, 'metadata', metadataCheck.message, lang);
+            }
+            metadata = metadataCheck.value;
+        }
+
+        const lastMove = moves.length ? moves[moves.length - 1] : null;
+        const lastFen =
+            lastMove && typeof lastMove.fen_after === 'string'
+                ? ChessHelper.normalizeFen(lastMove.fen_after)
+                : null;
+        const finalFen = lastFen ?? fen;
+
         const title = String(titleCheck.value ?? '').trim() || defaultGameTitle(lang);
 
         const game = db.createGame({
@@ -179,7 +251,11 @@ export function createApp(options = {}) {
             source,
             mode,
             initial_fen: fen,
-            fen,
+            fen: finalFen,
+            moves,
+            variations,
+            metadata,
+            pgn,
             orientation,
             engine_level: engineLevel,
         });
@@ -277,6 +353,21 @@ export function createApp(options = {}) {
                 return validationResponse(res, 'moves', 'validation.invalid_moves', lang);
             }
             fields.moves = body.moves;
+        }
+
+        if (Object.prototype.hasOwnProperty.call(body, 'variations')) {
+            if (!Array.isArray(body.variations)) {
+                return validationResponse(res, 'variations', 'validation.invalid_variations', lang);
+            }
+            fields.variations = body.variations;
+        }
+
+        if (Object.prototype.hasOwnProperty.call(body, 'metadata')) {
+            const metadataCheck = validateMetadataField(body.metadata, lang);
+            if (!metadataCheck.ok) {
+                return validationResponse(res, 'metadata', metadataCheck.message, lang);
+            }
+            fields.metadata = metadataCheck.value;
         }
 
         if (Object.prototype.hasOwnProperty.call(body, 'pgn')) {
@@ -440,6 +531,214 @@ export function createApp(options = {}) {
             res.json(move);
         }),
     );
+
+    app.post(
+        '/api/chat',
+        asyncHandler(async (req, res) => {
+            const lang = req.lang;
+            const body = req.body && typeof req.body === 'object' ? req.body : {};
+            const messageCheck = validateStringField(body.message, {
+                max: 2000,
+                required: true,
+                lang,
+            });
+            if (!messageCheck.ok) return validationResponse(res, 'message', messageCheck.message, lang);
+
+            const fenCheck = validateStringField(body.fen, { max: 120, required: true, lang });
+            if (!fenCheck.ok) return validationResponse(res, 'fen', fenCheck.message, lang);
+            const fen = ChessHelper.normalizeFen(fenCheck.value);
+            if (fen === null) return validationResponse(res, 'fen', 'validation.invalid_fen', lang);
+
+            let moveHistory = [];
+            if (body.move_history !== undefined && body.move_history !== null) {
+                if (
+                    !Array.isArray(body.move_history) ||
+                    body.move_history.some((move) => typeof move !== 'string')
+                ) {
+                    return validationResponse(res, 'move_history', 'validation.invalid_move_history', lang);
+                }
+                moveHistory = body.move_history;
+            }
+
+            const message = messageCheck.value.trim();
+            if (message === '') {
+                return res.status(422).json({ message: t(lang, 'error.chat_empty') });
+            }
+
+            const result = await requestTutor(req).chat(
+                fen,
+                message,
+                [],
+                { move_history: moveHistory },
+                lang,
+            );
+
+            res.json({
+                user_message: { role: 'user', content: message, fen },
+                assistant_message: { role: 'assistant', content: result.content, fen },
+                source: result.source,
+            });
+        }),
+    );
+
+    app.get(
+        '/api/puzzles/daily',
+        asyncHandler(async (req, res) => {
+            const data = await fetchDailyPuzzle({ lang: req.lang, fetchImpl });
+            res.json(data);
+        }),
+    );
+
+    app.post(
+        '/api/import/remote',
+        asyncHandler(async (req, res) => {
+            const lang = req.lang;
+            const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+
+            const platform = body.platform;
+            if (!['lichess', 'chesscom'].includes(platform)) {
+                return validationResponse(res, 'platform', 'validation.invalid_platform', lang);
+            }
+
+            let mode = body.mode ?? 'user';
+            if (!['user', 'game'].includes(mode)) {
+                return validationResponse(res, 'mode', 'validation.invalid_import_mode', lang);
+            }
+            if (platform === 'chesscom' && mode === 'game') {
+                return validationResponse(
+                    res,
+                    'mode',
+                    'validation.unsupported_chesscom_game_import',
+                    lang,
+                );
+            }
+
+            let count = 10;
+            if (body.count !== undefined && body.count !== null && body.count !== '') {
+                const countCheck = parseIntegerField(body.count, { min: 1, max: 20, lang });
+                if (!countCheck.ok) return validationResponse(res, 'count', countCheck.message, lang);
+                count = countCheck.value;
+            }
+
+            if (mode === 'game') {
+                const inputCheck = validateStringField(body.input, {
+                    max: 300,
+                    required: true,
+                    lang,
+                });
+                if (!inputCheck.ok) return validationResponse(res, 'input', inputCheck.message, lang);
+                if (!extractLichessGameId(inputCheck.value)) {
+                    return validationResponse(res, 'input', 'validation.invalid_game_url', lang);
+                }
+                const games = await importRemoteGames({
+                    platform,
+                    mode,
+                    input: inputCheck.value,
+                    lang,
+                    fetchImpl,
+                });
+                return res.json({ games });
+            }
+
+            const usernameCheck = validateStringField(body.username, {
+                max: 50,
+                required: true,
+                lang,
+            });
+            if (!usernameCheck.ok) {
+                return validationResponse(res, 'username', usernameCheck.message, lang);
+            }
+            const username = usernameCheck.value.trim();
+            if (!/^[A-Za-z0-9_.-]{1,50}$/.test(username)) {
+                return validationResponse(res, 'username', 'validation.invalid_username', lang);
+            }
+
+            let year = null;
+            let month = null;
+            if (platform === 'chesscom') {
+                const now = new Date();
+                year = body.year ?? now.getUTCFullYear();
+                month = body.month ?? now.getUTCMonth() + 1;
+                const yearCheck = parseIntegerField(year, { min: 2007, max: 2100, lang });
+                if (!yearCheck.ok) return validationResponse(res, 'year', yearCheck.message, lang);
+                year = yearCheck.value;
+                const monthCheck = parseIntegerField(month, { min: 1, max: 12, lang });
+                if (!monthCheck.ok) return validationResponse(res, 'month', monthCheck.message, lang);
+                month = monthCheck.value;
+            }
+
+            const games = await importRemoteGames({
+                platform,
+                mode: 'user',
+                username,
+                count,
+                year,
+                month,
+                lang,
+                fetchImpl,
+            });
+            res.json({ games });
+        }),
+    );
+
+    app.get('/api/catalog/search', (req, res) => {
+        const lang = req.lang;
+        const qCheck = validateStringField(req.query.q ?? '', { max: 200, lang });
+        if (!qCheck.ok) return validationResponse(res, 'q', qCheck.message, lang);
+
+        let year = null;
+        if (req.query.year !== undefined && req.query.year !== null && req.query.year !== '') {
+            const yearCheck = parseIntegerField(req.query.year, { min: 1000, max: 2999, lang });
+            if (!yearCheck.ok) return validationResponse(res, 'year', yearCheck.message, lang);
+            year = yearCheck.value;
+        }
+
+        let result = null;
+        if (req.query.result !== undefined && req.query.result !== null && req.query.result !== '') {
+            if (!['1-0', '0-1', '1/2-1/2', '*'].includes(String(req.query.result))) {
+                return validationResponse(res, 'result', 'validation.invalid_result', lang);
+            }
+            result = String(req.query.result);
+        }
+
+        let limit = 20;
+        if (req.query.limit !== undefined && req.query.limit !== null && req.query.limit !== '') {
+            const limitCheck = parseIntegerField(req.query.limit, { min: 1, max: 50, lang });
+            if (!limitCheck.ok) return validationResponse(res, 'limit', limitCheck.message, lang);
+            limit = limitCheck.value;
+        }
+
+        let offset = 0;
+        if (req.query.offset !== undefined && req.query.offset !== null && req.query.offset !== '') {
+            const offsetCheck = parseIntegerField(req.query.offset, { min: 0, max: 1000000, lang });
+            if (!offsetCheck.ok) return validationResponse(res, 'offset', offsetCheck.message, lang);
+            offset = offsetCheck.value;
+        }
+
+        const source =
+            typeof req.query.source === 'string' && req.query.source.trim()
+                ? req.query.source.trim().slice(0, 50)
+                : null;
+
+        res.json(
+            db.searchCatalog({
+                q: qCheck.value ?? '',
+                year,
+                result,
+                source,
+                limit,
+                offset,
+            }),
+        );
+    });
+
+    app.get('/api/catalog/:id', (req, res) => {
+        const lang = req.lang;
+        const id = Number(req.params.id);
+        const item = Number.isInteger(id) ? db.getCatalogGame(id) : null;
+        if (!item) throw new NotFoundError(t(lang, 'error.catalog_not_found'));
+        res.json(item);
+    });
 
     app.post(
         '/api/import/screenshot',

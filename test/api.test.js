@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadConfig } from '../server/config.js';
 import { createApp } from '../server/app.js';
+import { importPgnText } from '../server/catalog.js';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -23,7 +24,11 @@ async function startTestApp(overrides = {}) {
     if (overrides.llm) Object.assign(config.llm, overrides.llm);
     if (overrides.fetch) config.llm.fetch = overrides.fetch;
 
-    const { app, db } = createApp({ config });
+    const { app, db } = createApp({
+        config,
+        fetch: overrides.remoteFetch,
+        seedCatalog: overrides.seedCatalog ?? false,
+    });
     const server = await new Promise((resolve) => {
         const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
     });
@@ -54,7 +59,7 @@ async function startTestApp(overrides = {}) {
         return { status: response.status, data };
     };
 
-    return { baseUrl, config, close, request };
+    return { baseUrl, config, db, close, request };
 }
 
 function mockFetchOnce(payload, status = 200) {
@@ -467,6 +472,61 @@ test('accepts a per-user LLM API key from the request header', async (t) => {
     assert.equal(calls[0].options.headers.Authorization, 'Bearer user-key');
 });
 
+test('accepts PGN imports and persists variations', async (t) => {
+    const ctx = await startTestApp();
+    t.after(() => ctx.close());
+
+    const fenAfterE4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+    const fenAfterE5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+    const moveE4 = { uid: 'm1', san: 'e4', uci: 'e2e4', from: 'e2', to: 'e4', color: 'w', fen_after: fenAfterE4 };
+    const moveE5 = { uid: 'm2', san: 'e5', uci: 'e7e5', from: 'e7', to: 'e5', color: 'b', fen_after: fenAfterE5 };
+    const variationMove = {
+        uid: 'v1',
+        san: 'd4',
+        uci: 'd2d4',
+        from: 'd2',
+        to: 'd4',
+        color: 'w',
+        fen_after: 'rnbqkbnr/pppppppp/8/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2',
+    };
+
+    const created = await ctx.request('/api/games', {
+        method: 'POST',
+        body: {
+            title: 'Imported PGN',
+            source: 'pgn',
+            initial_fen: START_FEN,
+            fen: fenAfterE5,
+            moves: [moveE4, moveE5],
+            pgn: '[Event "Test"]\n\n1. e4 e5 *',
+        },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.data.source, 'pgn');
+    assert.equal(created.data.fen, fenAfterE5);
+    assert.equal(created.data.moves.length, 2);
+    assert.deepEqual(created.data.variations, []);
+    assert.match(created.data.pgn, /1\. e4 e5/);
+
+    const updated = await ctx.request(`/api/games/${created.data.id}`, {
+        method: 'PATCH',
+        body: {
+            variations: [
+                { id: 'var-1', parentId: 'main', parentPly: 1, moves: [variationMove] },
+            ],
+        },
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.data.variations.length, 1);
+    assert.equal(updated.data.variations[0].parentPly, 1);
+    assert.equal(updated.data.variations[0].moves[0].san, 'd4');
+
+    const show = await ctx.request(`/api/games/${created.data.id}`);
+    assert.equal(show.status, 200);
+    assert.equal(show.data.moves.length, 2);
+    assert.equal(show.data.variations[0].moves[0].uci, 'd2d4');
+});
+
 test('screenshot import returns 503 when vision is not configured', async (t) => {
     const ctx = await startTestApp();
     t.after(() => ctx.close());
@@ -548,4 +608,352 @@ test('screenshot import reports an invalid FEN from the model without crashing',
     assert.equal(data.valid, false);
     assert.equal(data.fen, null);
     assert.equal(data.raw_fen, 'esto no sirve');
+});
+
+
+test('persists game metadata and validates it', async (t) => {
+    const ctx = await startTestApp();
+    t.after(() => ctx.close());
+
+    const metadata = {
+        platform: 'lichess',
+        url: 'https://lichess.org/abcd1234',
+        white: 'Alice',
+        black: 'Bob',
+        whiteElo: 1800,
+        blackElo: 1750,
+        result: '1-0',
+        date: '2026-12-15',
+        event: 'Rated rapid game',
+        opening: 'King\'s Pawn Game',
+        eco: 'C20',
+        timeControl: '600+0',
+        timeClass: 'rapid',
+    };
+    const created = await ctx.request('/api/games', {
+        method: 'POST',
+        body: { title: 'Imported', source: 'lichess', metadata },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.data.source, 'lichess');
+    assert.deepEqual(created.data.metadata, metadata);
+
+    const list = await ctx.request('/api/games');
+    assert.equal(list.data[0].metadata.white, 'Alice');
+    assert.equal(list.data[0].metadata.date, '2026-12-15');
+
+    const patched = await ctx.request(`/api/games/${created.data.id}`, {
+        method: 'PATCH',
+        body: { metadata: { ...metadata, white: 'Alicia' } },
+    });
+    assert.equal(patched.status, 200);
+    assert.equal(patched.data.metadata.white, 'Alicia');
+
+    const invalid = await ctx.request(`/api/games/${created.data.id}`, {
+        method: 'PATCH',
+        body: { metadata: ['not', 'an', 'object'] },
+    });
+    assert.equal(invalid.status, 422);
+});
+
+function remoteFetchMock(handler) {
+    const calls = [];
+    const fn = async (url, options = {}) => {
+        const headers = options.headers || {};
+        const call = { url: String(url), accept: headers.Accept, userAgent: headers['User-Agent'] };
+        calls.push(call);
+        const result = await handler(call);
+        if (result instanceof Response) return result;
+        const body = typeof result.body === 'string' ? result.body : JSON.stringify(result.body);
+        return new Response(body, {
+            status: result.status ?? 200,
+            headers: { 'content-type': result.contentType ?? 'application/json' },
+        });
+    };
+    return { fn, calls };
+}
+
+const SAMPLE_PGN = `[Event "Rated rapid game"]
+[Site "https://lichess.org/abcd1234"]
+[Date "2026.12.15"]
+[Round "-"]
+[White "thibault"]
+[Black "Rival"]
+[Result "1-0"]
+[WhiteElo "1829"]
+[BlackElo "1832"]
+[TimeControl "600+0"]
+[Variant "Standard"]
+[ECO "C20"]
+[Opening "King's Pawn Game"]
+[Termination "Normal"]
+
+1. e4 e5 2. Nf3 Nc6 1-0`;
+
+function lichessGameJson() {
+    return {
+        id: 'abcd1234',
+        rated: true,
+        speed: 'blitz',
+        perf: 'blitz',
+        variant: 'standard',
+        status: 'resign',
+        createdAt: Date.UTC(2026, 11, 15, 10, 0, 0),
+        lastMoveAt: Date.UTC(2026, 11, 15, 10, 5, 0),
+        opening: { eco: 'C20', name: "King's Pawn Game" },
+        clock: { initial: 600, increment: 0 },
+        players: {
+            white: { user: { name: 'thibault' }, rating: 1829 },
+            black: { user: { name: 'Rival' }, rating: 1832 },
+        },
+        pgn: SAMPLE_PGN,
+    };
+}
+
+test('imports remote Lichess games with metadata', async (t) => {
+    const gameJson = lichessGameJson();
+    const { fn, calls } = remoteFetchMock((call) => {
+        if (call.accept === 'application/x-ndjson') {
+            return { body: `${JSON.stringify(gameJson)}\n`, contentType: 'application/x-ndjson' };
+        }
+        if (call.accept === 'application/x-chess-pgn') {
+            return { body: SAMPLE_PGN, contentType: 'application/x-chess-pgn' };
+        }
+        if (call.accept === 'application/json') return { body: gameJson };
+        return { status: 404, body: {} };
+    });
+    const ctx = await startTestApp({ remoteFetch: fn });
+    t.after(() => ctx.close());
+
+    const byUser = await ctx.request('/api/import/remote', {
+        method: 'POST',
+        body: { platform: 'lichess', mode: 'user', username: 'thibault', count: 7 },
+    });
+    assert.equal(byUser.status, 200);
+    assert.equal(byUser.data.games.length, 1);
+    assert.equal(byUser.data.games[0].metadata.platform, 'lichess');
+    assert.equal(byUser.data.games[0].metadata.white, 'thibault');
+    assert.equal(byUser.data.games[0].metadata.whiteElo, 1829);
+    assert.equal(byUser.data.games[0].metadata.date, '2026-12-15');
+    assert.equal(byUser.data.games[0].metadata.timeClass, 'blitz');
+    assert.equal(byUser.data.games[0].metadata.opening, "King's Pawn Game");
+    assert.equal(byUser.data.games[0].metadata.url, 'https://lichess.org/abcd1234');
+    assert.match(byUser.data.games[0].pgn, /1\. e4 e5/);
+
+    const firstCall = calls[0];
+    assert.match(firstCall.url, /lichess\.org\/api\/games\/user\/thibault\?/);
+    assert.match(firstCall.url, /max=7/);
+    assert.match(firstCall.userAgent, /chess-tutor/);
+
+    const byGame = await ctx.request('/api/import/remote', {
+        method: 'POST',
+        body: {
+            platform: 'lichess',
+            mode: 'game',
+            input: 'https://lichess.org/abcd1234/black#12',
+        },
+    });
+    assert.equal(byGame.status, 200);
+    assert.equal(byGame.data.games.length, 1);
+    assert.equal(byGame.data.games[0].metadata.platform, 'lichess');
+    assert.match(byGame.data.games[0].metadata.url, /lichess\.org\/abcd1234/);
+
+    const invalidUrl = await ctx.request('/api/import/remote', {
+        method: 'POST',
+        body: { platform: 'lichess', mode: 'game', input: 'not a game' },
+    });
+    assert.equal(invalidUrl.status, 422);
+
+    const invalidPlatform = await ctx.request('/api/import/remote', {
+        method: 'POST',
+        body: { platform: 'other', mode: 'user', username: 'thibault' },
+    });
+    assert.equal(invalidPlatform.status, 422);
+});
+
+test('imports remote Chess.com monthly games with rich metadata', async (t) => {
+    const ccPgn1 = `[Event "Daily game"]
+[Site "Chess.com"]
+[Date "2009.10.01"]
+[Round "-"]
+[White "erik"]
+[Black "other"]
+[Result "1-0"]
+[ECO "C20"]
+
+1. e4 e5 1-0`;
+    const ccPgn2 = `[Event "Daily game"]
+[Site "Chess.com"]
+[Date "2009.10.02"]
+[Round "-"]
+[White "other"]
+[Black "erik"]
+[Result "0-1"]
+[ECO "C40"]
+
+1. e4 e5 2. Nf3 0-1`;
+    const { fn, calls } = remoteFetchMock(() => ({
+        body: {
+            games: [
+                {
+                    url: 'https://www.chess.com/game/daily/111',
+                    pgn: ccPgn1,
+                    end_time: 1254438881,
+                    time_control: '600',
+                    time_class: 'rapid',
+                    rules: 'chess',
+                    rated: true,
+                    white: { username: 'erik', rating: 1800 },
+                    black: { username: 'other', rating: 1700 },
+                    accuracies: { white: 88.5, black: 81.2 },
+                },
+                {
+                    url: 'https://www.chess.com/game/daily/222',
+                    pgn: ccPgn2,
+                    end_time: 1254525281,
+                    time_control: '600+5',
+                    time_class: 'rapid',
+                    rules: 'chess',
+                    rated: true,
+                    white: { username: 'other', rating: 1700 },
+                    black: { username: 'erik', rating: 1810 },
+                    accuracies: { white: 75.1, black: 90.3 },
+                },
+            ],
+        },
+    }));
+    const ctx = await startTestApp({ remoteFetch: fn });
+    t.after(() => ctx.close());
+
+    const res = await ctx.request('/api/import/remote', {
+        method: 'POST',
+        body: {
+            platform: 'chesscom',
+            mode: 'user',
+            username: 'erik',
+            count: 1,
+            year: 2009,
+            month: 10,
+        },
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.data.games.length, 1);
+    assert.match(calls[0].url, /api\.chess\.com\/pub\/player\/erik\/games\/2009\/10/);
+    const meta = res.data.games[0].metadata;
+    assert.equal(meta.platform, 'chesscom');
+    assert.equal(meta.black, 'erik');
+    assert.equal(meta.blackElo, 1810);
+    assert.equal(meta.timeClass, 'rapid');
+    assert.equal(meta.blackAccuracy, 90.3);
+    assert.equal(meta.url, 'https://www.chess.com/game/daily/222');
+    assert.equal(meta.date, '2009-10-02');
+    assert.match(res.data.games[0].pgn, /2\. Nf3/);
+
+    const unsupported = await ctx.request('/api/import/remote', {
+        method: 'POST',
+        body: { platform: 'chesscom', mode: 'game', input: 'https://www.chess.com/game/daily/1' },
+    });
+    assert.equal(unsupported.status, 422);
+});
+
+test('loads the daily puzzle without saving a game', async (t) => {
+    const startAfterE5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+    const dailyPayload = {
+        game: {
+            id: 'nWorJXHw',
+            perf: { key: 'rapid', name: 'Rapid' },
+            rated: true,
+            players: [
+                { name: 'Alice', id: 'alice', color: 'white', rating: 1900 },
+                { name: 'Bob', id: 'bob', color: 'black', rating: 1850 },
+            ],
+            pgn: '1. e4 e5',
+            clock: '5+0',
+        },
+        puzzle: {
+            id: 'puz123',
+            rating: 1500,
+            plays: 100,
+            solution: ['g1f3', 'b8c6'],
+            themes: ['development', 'short'],
+            fen: startAfterE5,
+            lastMove: 'e7e5',
+            initialPly: 2,
+        },
+    };
+    const { fn } = remoteFetchMock(() => ({ body: dailyPayload }));
+    const ctx = await startTestApp({ remoteFetch: fn });
+    t.after(() => ctx.close());
+
+    const res = await ctx.request('/api/puzzles/daily');
+    assert.equal(res.status, 200);
+    assert.equal(res.data.puzzle.id, 'puz123');
+    assert.equal(res.data.puzzle.player_color, 'white');
+    assert.equal(res.data.puzzle.rating, 1500);
+    assert.equal(res.data.puzzle.line.length, 2);
+    assert.equal(res.data.puzzle.line[0].san, 'Nf3');
+    assert.equal(res.data.puzzle.line[1].san, 'Nc6');
+    assert.equal(res.data.game.id, null);
+    assert.equal(res.data.game.source, 'puzzle');
+    assert.equal(res.data.game.title, 'Daily puzzle');
+    assert.equal(res.data.game.moves.length, 2);
+    assert.equal(res.data.game.metadata.platform, 'lichess');
+    assert.equal(res.data.game.orientation, 'white');
+
+    const games = await ctx.request('/api/games');
+    assert.equal(games.data.length, 0);
+
+    const chat = await ctx.request('/api/chat', {
+        method: 'POST',
+        body: { message: 'What should I move?', fen: startAfterE5 },
+    });
+    assert.equal(chat.status, 200);
+    assert.equal(chat.data.user_message.content, 'What should I move?');
+    assert.equal(chat.data.assistant_message.role, 'assistant');
+    assert.equal(chat.data.assistant_message.content.length > 0, true);
+    assert.equal((await ctx.request('/api/games')).data.length, 0);
+});
+
+test('searches the seeded historical catalog and imports PGN collections', async (t) => {
+    const ctx = await startTestApp({ seedCatalog: true });
+    t.after(() => ctx.close());
+
+    const morphy = await ctx.request('/api/catalog/search?q=morphy');
+    assert.equal(morphy.status, 200);
+    assert.equal(morphy.data.total, 1);
+    assert.match(morphy.data.items[0].metadata.white, /Morphy/);
+    assert.equal(morphy.data.items[0].source, 'seed');
+
+    const byYear = await ctx.request('/api/catalog/search?year=1972');
+    assert.equal(byYear.status, 200);
+    assert.equal(byYear.data.total, 1);
+    assert.match(byYear.data.items[0].metadata.white, /Fischer/);
+
+    const detail = await ctx.request(`/api/catalog/${morphy.data.items[0].id}`);
+    assert.equal(detail.status, 200);
+    assert.match(detail.data.pgn, /\[Event /);
+    assert.match(detail.data.pgn, /1\.e4/);
+
+    const missing = await ctx.request('/api/catalog/999999');
+    assert.equal(missing.status, 404);
+
+    const extraPgn = `[Event "Test Event"]
+[Site "Test"]
+[Date "2020.01.02"]
+[Round "1"]
+[White "Alpha"]
+[Black "Beta"]
+[Result "1-0"]
+
+1. d4 d5 2. c4 1-0`;
+    const first = importPgnText(ctx.db, extraPgn, { source: 'test' });
+    assert.equal(first.created, 1);
+    const second = importPgnText(ctx.db, extraPgn, { source: 'test' });
+    assert.equal(second.created, 0);
+    assert.equal(second.updated, 1);
+
+    const alpha = await ctx.request('/api/catalog/search?q=alpha');
+    assert.equal(alpha.status, 200);
+    assert.equal(alpha.data.total, 1);
+    assert.equal(alpha.data.items[0].metadata.white, 'Alpha');
 });
