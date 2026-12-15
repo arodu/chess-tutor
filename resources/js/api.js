@@ -77,5 +77,20 @@ export const api = {
     explain: (payload) => request('/api/tutor/explain', { method: 'POST', body: payload }),
     engineMove: (payload) => request('/api/tutor/engine-move', { method: 'POST', body: payload }),
     chat: (gameId, payload) => request(`/api/games/${gameId}/chat`, { method: 'POST', body: payload }),
+    chatEphemeral: (payload) => request('/api/chat', { method: 'POST', body: payload }),
+    dailyPuzzle: () => request('/api/puzzles/daily'),
     importScreenshot: (form) => request('/api/import/screenshot', { method: 'POST', form }),
+    importRemoteGames: (payload) =>
+        request('/api/import/remote', { method: 'POST', body: payload }),
+    searchCatalog: (params = {}) => {
+        const search = new URLSearchParams();
+        for (const [key, value] of Object.entries(params)) {
+            if (value !== undefined && value !== null && String(value).trim() !== '') {
+                search.set(key, String(value));
+            }
+        }
+        const query = search.toString();
+        return request(`/api/catalog/search${query ? `?${query}` : ''}`);
+    },
+    getCatalogGame: (id) => request(`/api/catalog/${id}`),
 };

@@ -8,6 +8,7 @@ const routes = [
     { path: '/games', name: 'games', component: GamesView },
     { path: '/games/new', name: 'new-game', component: NewGameView },
     { path: '/games/:id', name: 'game', component: GameView, props: true },
+    { path: '/puzzles/daily', name: 'daily-puzzle', component: GameView, props: { puzzle: 'daily' } },
     // Legacy Spanish paths kept as redirects for old bookmarks.
     { path: '/partidas', redirect: '/games' },
     { path: '/partidas/nueva', redirect: { name: 'new-game' } },

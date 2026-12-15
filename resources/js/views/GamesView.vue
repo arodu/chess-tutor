@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { api } from '../api';
 import { engineLevelInfo, relativeTime } from '../chessUtils';
+import { formatMetadataDate } from '../metadata';
 
 const router = useRouter();
 const { t, locale } = useI18n();
@@ -17,7 +18,23 @@ function sourceLabel(source) {
     if (source === 'manual') return t('games.sourceManual');
     if (source === 'screenshot') return t('games.sourceScreenshot');
     if (source === 'fen') return t('games.sourceFen');
+    if (source === 'pgn') return t('games.sourcePgn');
+    if (source === 'lichess') return t('games.sourceLichess');
+    if (source === 'chesscom') return t('games.sourceChesscom');
+    if (source === 'catalog') return t('games.sourceCatalog');
     return source;
+}
+
+function metadataLine(game) {
+    const meta = game.metadata || {};
+    const parts = [];
+    if (meta.white || meta.black) {
+        parts.push(`${meta.white || '?'} vs ${meta.black || '?'}`);
+    }
+    const date = formatMetadataDate(meta, locale.value);
+    if (date) parts.push(date);
+    else if (meta.year) parts.push(String(meta.year));
+    return parts.join(' · ');
 }
 
 function levelText(level) {
@@ -77,6 +94,12 @@ onMounted(load);
                 <p class="mt-1 text-sm text-[var(--muted)]">{{ t('games.subtitle') }}</p>
             </div>
             <div class="flex flex-wrap gap-2">
+                <RouterLink
+                    to="/puzzles/daily"
+                    class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm font-semibold text-[var(--warn)] transition hover:bg-amber-500/20"
+                >
+                    {{ t('nav.puzzle') }}
+                </RouterLink>
                 <RouterLink
                     :to="{ name: 'new-game', query: { source: 'import' } }"
                     class="rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--ink-soft)] transition hover:bg-[var(--surface-hover)]"
@@ -159,7 +182,12 @@ onMounted(load);
                 @click="openGame(game)"
             >
                 <div class="flex items-start justify-between gap-3">
-                    <h2 class="line-clamp-2 font-semibold text-[var(--ink-strong)] group-hover:text-[var(--accent)]">{{ game.title }}</h2>
+                    <div class="min-w-0">
+                        <h2 class="line-clamp-2 font-semibold text-[var(--ink-strong)] group-hover:text-[var(--accent)]">{{ game.title }}</h2>
+                        <p v-if="metadataLine(game)" class="mt-1 truncate text-[11px] text-[var(--muted)]">
+                            {{ metadataLine(game) }}
+                        </p>
+                    </div>
                     <button
                         type="button"
                         class="rounded-lg px-2 py-1 text-xs text-[var(--muted-2)] transition hover:bg-red-500/10 hover:text-[var(--danger)]"

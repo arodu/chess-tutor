@@ -20,9 +20,11 @@ import {
 } from '../chessUtils';
 import ChessBoard from '../components/ChessBoard.vue';
 import EvalBar from '../components/EvalBar.vue';
+import { formatMetadataDate } from '../metadata';
 
 const props = defineProps({
-    id: { type: String, required: true },
+    id: { type: String, default: null },
+    puzzle: { type: String, default: null },
 });
 
 const router = useRouter();
@@ -31,7 +33,9 @@ const { t, locale } = useI18n();
 const game = ref(null);
 const loading = ref(true);
 const loadError = ref('');
-const moves = ref([]);
+const mainMoves = ref([]);
+const variations = ref([]);
+const activeLineId = ref('main');
 const viewIndex = ref(0);
 const flipped = ref(false);
 const arrows = ref([]);
@@ -52,6 +56,10 @@ const chatLoading = ref(false);
 const engineThinking = ref(false);
 const actionError = ref('');
 const feedbackEnabled = ref(true);
+const puzzleData = ref(null);
+const puzzleState = ref({ status: 'playing', nextIndex: 0, wrong: false, busy: false });
+
+const isPuzzle = computed(() => Boolean(props.puzzle));
 
 const quickQuestions = computed(() => [
     t('game.quickQuestion1'),
@@ -78,6 +86,10 @@ function sourceLabel(source) {
     if (source === 'manual') return t('games.sourceManual');
     if (source === 'screenshot') return t('games.sourceScreenshot');
     if (source === 'fen') return t('games.sourceFen');
+    if (source === 'pgn') return t('games.sourcePgn');
+    if (source === 'lichess') return t('games.sourceLichess');
+    if (source === 'chesscom') return t('games.sourceChesscom');
+    if (source === 'catalog') return t('games.sourceCatalog');
     return source;
 }
 
@@ -102,6 +114,103 @@ function classificationLabel(classification) {
     return t(`classifications.${classification}`);
 }
 
+function lineMovesFor(lineId, seen = new Set()) {
+    if (lineId === 'main') return mainMoves.value;
+    if (seen.has(lineId)) return [];
+    const variation = variations.value.find((item) => item.id === lineId);
+    if (!variation) return [];
+    const nextSeen = new Set(seen);
+    nextSeen.add(lineId);
+    const parentMoves = lineMovesFor(variation.parentId || 'main', nextSeen);
+    const branchAt = Math.max(0, Math.min(Number(variation.parentPly) || 0, parentMoves.length));
+    return [...parentMoves.slice(0, branchAt), ...(variation.moves || [])];
+}
+
+const moves = computed(() => lineMovesFor(activeLineId.value));
+
+function findMoveByUid(uid) {
+    if (!uid) return null;
+    const mainMatch = mainMoves.value.find((move) => move.uid === uid);
+    if (mainMatch) return mainMatch;
+    for (const variation of variations.value) {
+        const match = (variation.moves || []).find((move) => move.uid === uid);
+        if (match) return match;
+    }
+    return null;
+}
+
+const gameMetadata = computed(() => {
+    const raw = game.value?.metadata;
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+});
+const hasMetadata = computed(() => {
+    const m = gameMetadata.value;
+    return Boolean(
+        m.white ||
+            m.black ||
+            m.event ||
+            m.site ||
+            m.round ||
+            m.date ||
+            m.year ||
+            m.result ||
+            m.opening ||
+            m.eco ||
+            m.timeControl ||
+            m.timeClass ||
+            m.variant ||
+            m.termination ||
+            m.whiteAccuracy != null ||
+            m.blackAccuracy != null ||
+            m.url,
+    );
+});
+const metadataPlayers = computed(() => {
+    const m = gameMetadata.value;
+    if (!m.white && !m.black) return null;
+    const label = (name, elo) =>
+        `${name || t('common.white')}${elo !== null && elo !== undefined && elo !== '' ? ` (${elo})` : ''}`;
+    return `${label(m.white, m.whiteElo)} vs ${label(m.black, m.blackElo)}`;
+});
+const metadataDate = computed(() => formatMetadataDate(gameMetadata.value, locale.value));
+const metadataOpening = computed(() => {
+    const m = gameMetadata.value;
+    if (!m.opening && !m.eco) return null;
+    if (m.opening && m.eco) return `${m.opening} (${m.eco})`;
+    return m.opening || m.eco;
+});
+const metadataTime = computed(() => {
+    const m = gameMetadata.value;
+    const parts = [];
+    if (m.timeControl) parts.push(m.timeControl);
+    if (m.timeClass) parts.push(m.timeClass);
+    return parts.length ? parts.join(' · ') : null;
+});
+const metadataAccuracy = computed(() => {
+    const m = gameMetadata.value;
+    const fmt = (value) => {
+        const num = Number(value);
+        if (!Number.isFinite(num)) return null;
+        return `${num.toFixed(1).replace(/\.0$/, '')}%`;
+    };
+    const white = fmt(m.whiteAccuracy);
+    const black = fmt(m.blackAccuracy);
+    if (!white && !black) return null;
+    if (white && black) return `${t('common.white')} ${white} · ${t('common.black')} ${black}`;
+    return white || black;
+});
+const metadataSourceUrl = computed(() => {
+    const url = gameMetadata.value.url;
+    return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null;
+});
+const metadataSourceLabel = computed(() => {
+    const platform = gameMetadata.value.platform;
+    if (platform === 'lichess') return t('game.metadataLichess');
+    if (platform === 'chesscom') return t('game.metadataChesscom');
+    if (platform === 'catalog') return t('game.metadataCatalog');
+    return t('game.metadataSource');
+});
+
 const initialFen = computed(() => game.value?.initial_fen || START_FEN);
 const userColor = computed(() => game.value?.orientation || 'white');
 const boardOrientation = computed(() => {
@@ -118,7 +227,7 @@ const fen = computed(() => {
     return initialFen.value;
 });
 const latestFen = computed(() =>
-    moves.value.length ? moves.value[moves.value.length - 1].fen_after : initialFen.value,
+    mainMoves.value.length ? mainMoves.value[mainMoves.value.length - 1].fen_after : initialFen.value,
 );
 const lastMove = computed(() => {
     if (viewIndex.value === 0) return null;
@@ -131,7 +240,12 @@ const status = computed(() => positionStatus(fen.value));
 const isGameOver = computed(() => status.value.gameOver);
 
 const movable = computed(() => {
-    if (!game.value || isGameOver.value || engineThinking.value) return 'none';
+    if (!game.value || engineThinking.value) return 'none';
+    if (isPuzzle.value) {
+        if (puzzleState.value.status !== 'playing' || puzzleState.value.busy) return 'none';
+        return 'both';
+    }
+    if (isGameOver.value) return 'none';
     if (game.value.mode === 'engine') {
         const turnColor = status.value.turn === 'w' ? 'white' : 'black';
         return turnColor === userColor.value ? userColor.value : 'none';
@@ -245,17 +359,59 @@ function feedbackItemFromMove(move) {
 async function load() {
     loading.value = true;
     loadError.value = '';
+    if (isPuzzle.value) {
+        try {
+            const data = await api.dailyPuzzle();
+            game.value = data.game;
+            const loadedMoves = Array.isArray(data.game?.moves) ? data.game.moves : [];
+            mainMoves.value = loadedMoves.map((move, index) => ({
+                ...move,
+                uid: move.uid || `puzzle-${data.puzzle?.id || index}-${move.uci || move.san}`,
+            }));
+            variations.value = [];
+            activeLineId.value = 'main';
+            puzzleData.value = data.puzzle;
+            puzzleState.value = { status: 'playing', nextIndex: 0, wrong: false, busy: false };
+            viewIndex.value = moves.value.length;
+            feed.value = [];
+            loading.value = false;
+            scrollFeed();
+        } catch (e) {
+            loadError.value = t('game.puzzleError', { message: e.message });
+            loading.value = false;
+        }
+        return;
+    }
     try {
         const data = await api.getGame(props.id);
         game.value = data;
         const loadedMoves = Array.isArray(data.moves) ? data.moves : [];
-        moves.value = loadedMoves.map((move, index) => ({
+        mainMoves.value = loadedMoves.map((move, index) => ({
             ...move,
             uid: move.uid || `legacy-${data.id}-${index}-${move.uci || move.san}`,
         }));
+        variations.value = (Array.isArray(data.variations) ? data.variations : []).map(
+            (variation, variationIndex) => {
+                const id = variation.id || `legacy-var-${data.id}-${variationIndex}`;
+                return {
+                    id,
+                    parentId: variation.parentId || 'main',
+                    parentPly: Number.isInteger(variation.parentPly) ? variation.parentPly : 0,
+                    moves: (Array.isArray(variation.moves) ? variation.moves : []).map((move, index) => ({
+                        ...move,
+                        uid:
+                            move.uid ||
+                            `legacy-${data.id}-${id}-${index}-${move.uci || move.san}`,
+                    })),
+                };
+            },
+        );
+        activeLineId.value = 'main';
         viewIndex.value = moves.value.length;
 
-        const feedbackItems = moves.value.filter((move) => move.evaluation).map(feedbackItemFromMove);
+        const feedbackItems = mainMoves.value
+            .filter((move) => move.evaluation)
+            .map(feedbackItemFromMove);
         const chatItems = (data.messages || []).map((m) => ({
             kind: 'chat',
             id: m.id,
@@ -351,11 +507,15 @@ function manualAnalyze() {
 let saveQueue = Promise.resolve();
 
 function persistState() {
-    if (!game.value) return Promise.resolve();
+    if (!game.value || isPuzzle.value || !game.value.id) return Promise.resolve();
     const snapshot = {
         fen: latestFen.value,
-        moves: moves.value.map((m) => ({ ...m })),
-        pgn: buildPgn(initialFen.value, moves.value),
+        moves: mainMoves.value.map((m) => ({ ...m })),
+        variations: variations.value.map((variation) => ({
+            ...variation,
+            moves: (variation.moves || []).map((m) => ({ ...m })),
+        })),
+        pgn: buildPgn(initialFen.value, mainMoves.value),
     };
     const gameId = game.value.id;
     saveQueue = saveQueue
@@ -380,15 +540,18 @@ function resetBoardOverlays() {
     hintLevel.value = 0;
 }
 
-function dropDiscardedFeedback(list) {
-    const uids = new Set(list.map((m) => m.uid));
+function pruneStaleFeedback() {
+    const uids = new Set([
+        ...mainMoves.value.map((move) => move.uid),
+        ...variations.value.flatMap((variation) => (variation.moves || []).map((move) => move.uid)),
+    ]);
     feed.value = feed.value.filter(
         (item) => item.kind !== 'feedback' || (item.moveUid && uids.has(item.moveUid)),
     );
 }
 
-function pushMove(payload) {
-    const entry = {
+function buildMoveEntry(payload) {
+    return {
         uid: payload.uid || newMoveUid(),
         san: payload.san,
         uci: payload.uci,
@@ -399,24 +562,97 @@ function pushMove(payload) {
         color: payload.color,
         fen_after: payload.fen_after,
     };
-    moves.value = [...moves.value, entry];
+}
+
+function appendEntryToActiveLine(entry) {
+    if (activeLineId.value === 'main') {
+        mainMoves.value = [...mainMoves.value, entry];
+        return;
+    }
+    const variation = variations.value.find((item) => item.id === activeLineId.value);
+    if (!variation) {
+        mainMoves.value = [...mainMoves.value, entry];
+        activeLineId.value = 'main';
+        return;
+    }
+    variation.moves = [...(variation.moves || []), entry];
+}
+
+function createVariationFromCurrentPosition(entry) {
+    const variation = {
+        id: `var-${newMoveUid()}`,
+        parentId: activeLineId.value,
+        parentPly: viewIndex.value,
+        moves: [entry],
+    };
+    variations.value = [...variations.value, variation];
+    activeLineId.value = variation.id;
+}
+
+function placeMove(payload) {
+    const entry = buildMoveEntry(payload);
+    if (isViewingHistory.value) {
+        createVariationFromCurrentPosition(entry);
+    } else {
+        appendEntryToActiveLine(entry);
+    }
     viewIndex.value = moves.value.length;
     resetBoardOverlays();
     analysis.value = null;
-    return moves.value[moves.value.length - 1];
+    return entry;
+}
+
+async function applyPuzzleLineMove(index) {
+    const move = puzzleData.value?.line?.[index];
+    if (!move) return;
+    mainMoves.value = [...mainMoves.value, buildMoveEntry(move)];
+    viewIndex.value = moves.value.length;
+    resetBoardOverlays();
+    analysis.value = null;
+}
+
+function markPuzzleSolved() {
+    puzzleState.value = { ...puzzleState.value, status: 'solved', busy: false, wrong: false };
+    resetBoardOverlays();
+    autoAnalyze();
+}
+
+async function onPuzzleBoardMove(payload) {
+    if (!puzzleData.value || puzzleState.value.status !== 'playing' || puzzleState.value.busy) return;
+    actionError.value = '';
+    const expected = puzzleData.value.line?.[puzzleState.value.nextIndex];
+    if (!expected) return;
+    if (payload.uci !== expected.uci) {
+        puzzleState.value = { ...puzzleState.value, wrong: true };
+        return;
+    }
+
+    puzzleState.value = { ...puzzleState.value, wrong: false };
+    await applyPuzzleLineMove(puzzleState.value.nextIndex);
+    let next = puzzleState.value.nextIndex + 1;
+    puzzleState.value = { ...puzzleState.value, nextIndex: next };
+    const lineLength = puzzleData.value.line?.length || 0;
+    if (next >= lineLength) {
+        markPuzzleSolved();
+        return;
+    }
+
+    puzzleState.value = { ...puzzleState.value, busy: true };
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    if (!isPuzzle.value || !game.value || puzzleState.value.status !== 'playing') return;
+    await applyPuzzleLineMove(next);
+    next += 1;
+    puzzleState.value = { ...puzzleState.value, nextIndex: next, busy: false };
+    if (next >= lineLength) markPuzzleSolved();
 }
 
 async function onBoardMove(payload) {
+    if (isPuzzle.value) {
+        await onPuzzleBoardMove(payload);
+        return;
+    }
     if (!game.value || isGameOver.value || engineThinking.value) return;
     actionError.value = '';
-
-    // If viewing an earlier move, moving a piece starts a new branch
-    if (isViewingHistory.value) {
-        const kept = moves.value.slice(0, viewIndex.value);
-        moves.value = kept;
-        viewIndex.value = kept.length;
-        dropDiscardedFeedback(kept);
-    }
 
     const fenBefore = fen.value;
     const historyBefore = moves.value.map((m) => m.san).slice(-16);
@@ -424,7 +660,7 @@ async function onBoardMove(payload) {
     const isUserMove =
         game.value.mode !== 'engine' || moverColor === (userColor.value === 'white' ? 'w' : 'b');
 
-    const entry = pushMove(payload);
+    const entry = placeMove(payload);
     await persistState();
     autoAnalyze();
 
@@ -464,7 +700,7 @@ async function evaluateMove(fenBefore, moveEntry, historyBefore) {
             : null;
         proxy.result = res;
 
-        const target = moves.value.find((m) => m.uid === moveEntry.uid);
+        const target = findMoveByUid(moveEntry.uid);
         if (target) {
             target.evaluation = res;
             persistState();
@@ -478,7 +714,7 @@ async function evaluateMove(fenBefore, moveEntry, historyBefore) {
 }
 
 async function maybeEngineMove() {
-    if (!game.value || game.value.mode !== 'engine') return;
+    if (isPuzzle.value || !game.value || game.value.mode !== 'engine') return;
     if (isViewingHistory.value || engineThinking.value || !engineTurn.value) return;
 
     engineThinking.value = true;
@@ -500,7 +736,12 @@ async function maybeEngineMove() {
         if (isViewingHistory.value || fen.value !== fenNow) return;
 
         const engineDescription = describeLine(fenNow, [res.move.uci], 1, t, locale.value)[0]?.plain || null;
-        pushMove({ ...res.move, fen_after: res.fen_after, color: mover, description: engineDescription });
+        appendEntryToActiveLine(
+            buildMoveEntry({ ...res.move, fen_after: res.fen_after, color: mover, description: engineDescription }),
+        );
+        viewIndex.value = moves.value.length;
+        resetBoardOverlays();
+        analysis.value = null;
         await persistState();
         autoAnalyze();
     } catch (e) {
@@ -598,6 +839,7 @@ async function requestHint() {
 }
 
 function goToView(index) {
+    if (isPuzzle.value && puzzleState.value.status !== 'solved') return;
     const clamped = Math.max(0, Math.min(moves.value.length, index));
     if (clamped === viewIndex.value) return;
     viewIndex.value = clamped;
@@ -625,20 +867,48 @@ function goLast() {
     goToView(moves.value.length);
 }
 
-async function continueFromHere() {
-    if (!game.value || !isViewingHistory.value) return;
-    actionError.value = '';
-    const kept = moves.value.slice(0, viewIndex.value);
-    moves.value = kept;
-    viewIndex.value = kept.length;
-    dropDiscardedFeedback(kept);
+function switchLine(lineId) {
+    if (lineId === activeLineId.value) return;
+    if (lineId !== 'main' && !variations.value.some((item) => item.id === lineId)) return;
+    activeLineId.value = lineId;
+    viewIndex.value = moves.value.length;
     resetBoardOverlays();
     analysis.value = null;
-    await persistState();
     autoAnalyze();
-    if (game.value.mode === 'engine') {
-        await maybeEngineMove();
+    if (game.value?.mode === 'engine') {
+        maybeEngineMove();
     }
+}
+
+function popActiveMove() {
+    if (activeLineId.value === 'main') {
+        if (!mainMoves.value.length) return false;
+        mainMoves.value = mainMoves.value.slice(0, -1);
+        return true;
+    }
+    const variation = variations.value.find((item) => item.id === activeLineId.value);
+    if (!variation) {
+        activeLineId.value = 'main';
+        return false;
+    }
+    if ((variation.moves || []).length <= 1) {
+        const toRemove = new Set([variation.id]);
+        let changed = true;
+        while (changed) {
+            changed = false;
+            for (const item of variations.value) {
+                if (toRemove.has(item.parentId) && !toRemove.has(item.id)) {
+                    toRemove.add(item.id);
+                    changed = true;
+                }
+            }
+        }
+        variations.value = variations.value.filter((item) => !toRemove.has(item.id));
+        activeLineId.value = variation.parentId || 'main';
+        return true;
+    }
+    variation.moves = variation.moves.slice(0, -1);
+    return true;
 }
 
 function fenAfterList(list) {
@@ -649,24 +919,19 @@ async function undoMove() {
     if (!game.value || !moves.value.length || engineThinking.value) return;
     actionError.value = '';
 
-    const newMoves = moves.value.map((m) => ({ ...m }));
-    newMoves.pop();
+    let guard = 0;
+    do {
+        if (!popActiveMove()) break;
+        guard++;
+    } while (
+        game.value.mode === 'engine' &&
+        moves.value.length &&
+        positionStatus(fenAfterList(moves.value)).turn !== (userColor.value === 'white' ? 'w' : 'b') &&
+        guard < 3
+    );
 
-    if (game.value.mode === 'engine') {
-        let guard = 0;
-        while (
-            newMoves.length &&
-            positionStatus(fenAfterList(newMoves)).turn !== (userColor.value === 'white' ? 'w' : 'b') &&
-            guard < 3
-        ) {
-            newMoves.pop();
-            guard++;
-        }
-    }
-
-    moves.value = newMoves;
-    viewIndex.value = newMoves.length;
-    dropDiscardedFeedback(newMoves);
+    viewIndex.value = moves.value.length;
+    pruneStaleFeedback();
     resetBoardOverlays();
     analysis.value = null;
 
@@ -689,7 +954,14 @@ async function sendChat() {
     scrollFeed();
 
     try {
-        const res = await api.chat(game.value.id, { message, fen: fen.value });
+        const payload = {
+            message,
+            fen: fen.value,
+            move_history: moves.value.slice(0, viewIndex.value).map((m) => m.san).slice(-16),
+        };
+        const res = isPuzzle.value
+            ? await api.chatEphemeral(payload)
+            : await api.chat(game.value.id, payload);
         const index = feed.value.findIndex((item) => item.id === tempId);
         if (index !== -1) {
             feed.value[index].id = res.user_message?.id ?? tempId;
@@ -734,7 +1006,9 @@ async function deleteGame() {
 </script>
 
 <template>
-    <div v-if="loading" class="py-20 text-center text-sm text-[var(--muted)]">{{ t('game.loading') }}</div>
+    <div v-if="loading" class="py-20 text-center text-sm text-[var(--muted)]">
+        {{ isPuzzle ? t('game.puzzleLoading') : t('game.loading') }}
+    </div>
 
     <div v-else-if="loadError" class="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-center">
         <p class="text-sm text-[var(--danger)]">{{ loadError }}</p>
@@ -756,6 +1030,13 @@ async function deleteGame() {
                     <h1 class="truncate text-xl font-bold tracking-tight text-[var(--ink-strong)]">{{ game.title }}</h1>
                     <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
                         <span
+                            v-if="isPuzzle"
+                            class="rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-[var(--warn)] ring-1 ring-inset ring-amber-500/25"
+                        >
+                            {{ t('game.puzzleDailyTitle') }}
+                        </span>
+                        <span
+                            v-else
                             class="rounded-full px-2 py-0.5 font-medium ring-1 ring-inset"
                             :class="
                                 game.mode === 'engine'
@@ -772,7 +1053,10 @@ async function deleteGame() {
                                     : t('game.modeStudy')
                             }}
                         </span>
-                        <span class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--line)]">
+                        <span
+                            v-if="!isPuzzle"
+                            class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--line)]"
+                        >
                             {{ sourceLabel(game.source) }}
                         </span>
                         <span class="text-[var(--muted-2)]">{{ movesCountText(moves.length) }}</span>
@@ -789,6 +1073,7 @@ async function deleteGame() {
                     {{ t('game.flipBoard') }}
                 </button>
                 <button
+                    v-if="!isPuzzle"
                     type="button"
                     class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
                     :disabled="!moves.length || engineThinking"
@@ -797,6 +1082,7 @@ async function deleteGame() {
                     {{ t('game.undo') }}
                 </button>
                 <button
+                    v-if="!isPuzzle"
                     type="button"
                     class="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-1.5 text-xs font-medium text-[var(--danger)] transition hover:bg-red-500/15"
                     @click="deleteGame"
@@ -804,6 +1090,55 @@ async function deleteGame() {
                     {{ t('game.delete') }}
                 </button>
             </div>
+        </div>
+
+        <div
+            v-if="!isPuzzle && hasMetadata"
+            class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-xs"
+        >
+            <span v-if="metadataPlayers" class="font-semibold text-[var(--ink-strong)]">{{ metadataPlayers }}</span>
+            <span
+                v-if="gameMetadata.result"
+                class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 font-semibold text-[var(--ink)] ring-1 ring-inset ring-[var(--line)]"
+            >
+                {{ gameMetadata.result }}
+            </span>
+            <span v-if="metadataDate" class="text-[var(--ink-muted)]">
+                <span class="text-[var(--muted-2)]">{{ t('game.metadataDate') }}:</span> {{ metadataDate }}
+            </span>
+            <span v-if="gameMetadata.event" class="text-[var(--ink-muted)]">
+                <span class="text-[var(--muted-2)]">{{ t('game.metadataEvent') }}:</span> {{ gameMetadata.event }}
+            </span>
+            <span v-if="gameMetadata.round" class="text-[var(--ink-muted)]">
+                <span class="text-[var(--muted-2)]">{{ t('game.metadataRound') }}:</span> {{ gameMetadata.round }}
+            </span>
+            <span v-if="gameMetadata.site" class="text-[var(--ink-muted)]">
+                <span class="text-[var(--muted-2)]">{{ t('game.metadataSite') }}:</span> {{ gameMetadata.site }}
+            </span>
+            <span v-if="metadataOpening" class="text-[var(--ink-muted)]">
+                <span class="text-[var(--muted-2)]">{{ t('game.metadataOpening') }}:</span> {{ metadataOpening }}
+            </span>
+            <span v-if="metadataTime" class="text-[var(--ink-muted)]">
+                <span class="text-[var(--muted-2)]">{{ t('game.metadataTimeControl') }}:</span> {{ metadataTime }}
+            </span>
+            <span v-if="gameMetadata.variant" class="text-[var(--ink-muted)]">
+                <span class="text-[var(--muted-2)]">{{ t('game.metadataVariant') }}:</span> {{ gameMetadata.variant }}
+            </span>
+            <span v-if="gameMetadata.termination" class="text-[var(--ink-muted)]">
+                <span class="text-[var(--muted-2)]">{{ t('game.metadataTermination') }}:</span> {{ gameMetadata.termination }}
+            </span>
+            <span v-if="metadataAccuracy" class="text-[var(--ink-muted)]">
+                <span class="text-[var(--muted-2)]">{{ t('game.metadataAccuracy') }}:</span> {{ metadataAccuracy }}
+            </span>
+            <a
+                v-if="metadataSourceUrl"
+                :href="metadataSourceUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="font-medium text-[var(--accent)] hover:underline"
+            >
+                {{ metadataSourceLabel }} →
+            </a>
         </div>
 
         <div v-if="actionError" class="mb-4 flex items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-[var(--danger)]">
@@ -815,7 +1150,12 @@ async function deleteGame() {
             <section class="min-w-0">
                 <div class="mx-auto w-full max-w-[680px] lg:mx-0">
                 <div class="flex items-stretch gap-2">
-                    <EvalBar :eval-white="evalWhite" :turn="evalTurn" :orientation="boardOrientation" />
+                    <EvalBar
+                        v-if="!isPuzzle || puzzleState.status === 'solved'"
+                        :eval-white="evalWhite"
+                        :turn="evalTurn"
+                        :orientation="boardOrientation"
+                    />
                     <div class="min-w-0 flex-1">
                         <ChessBoard
                             :fen="fen"
@@ -839,13 +1179,78 @@ async function deleteGame() {
                             {{ t('game.thinking') }}
                         </span>
                         <span v-else-if="isGameOver" class="font-semibold text-[var(--warn)]">{{ banner }}</span>
+                        <span v-else-if="isPuzzle && puzzleState.busy" class="text-[var(--muted-2)]">
+                            {{ t('game.puzzleOpponentReply') }}
+                        </span>
+                        <span v-else-if="isPuzzle" class="text-[var(--muted-2)]">
+                            {{ status.turn === 'w' ? t('game.puzzlePlayWhite') : t('game.puzzlePlayBlack') }}
+                        </span>
                         <span v-else-if="game.mode === 'study'" class="text-[var(--muted-2)]">{{ t('game.studyMoveHint') }}</span>
                     </div>
                     <span class="font-mono text-[11px] text-[var(--muted-2)]">{{ status.inCheck && !isGameOver ? t('game.check') : '' }}</span>
                 </div>
 
                 <div
-                    v-if="isViewingHistory"
+                    v-if="isPuzzle && puzzleData"
+                    class="mt-3 rounded-xl border px-3 py-2.5 text-xs"
+                    :class="
+                        puzzleState.status === 'solved'
+                            ? 'border-emerald-500/30 bg-emerald-500/10'
+                            : puzzleState.wrong
+                              ? 'border-red-500/30 bg-red-500/10'
+                              : 'border-[var(--line)] bg-[var(--surface)]'
+                    "
+                >
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-semibold text-[var(--ink-strong)]">{{ t('game.puzzleDailyTitle') }}</span>
+                            <span
+                                v-if="puzzleData.rating"
+                                class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--line)]"
+                            >
+                                {{ t('game.puzzleRating', { rating: puzzleData.rating }) }}
+                            </span>
+                            <span
+                                v-for="theme in puzzleData.themes || []"
+                                :key="theme"
+                                class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[11px] text-[var(--muted)]"
+                            >
+                                {{ theme }}
+                            </span>
+                        </div>
+                        <a
+                            v-if="puzzleData.url"
+                            :href="puzzleData.url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="font-medium text-[var(--accent)] hover:underline"
+                        >
+                            {{ t('game.puzzleViewOnLichess') }}
+                        </a>
+                    </div>
+                    <p v-if="puzzleState.status === 'solved'" class="mt-2 font-semibold text-[var(--ok)]">
+                        {{ t('game.puzzleSolvedTitle') }}
+                        {{
+                            t('game.puzzleSolvedBody', {
+                                count: Math.ceil((puzzleData.line?.length || 0) / 2),
+                            })
+                        }}
+                    </p>
+                    <p v-else-if="puzzleState.wrong" class="mt-2 font-semibold text-[var(--danger)]">
+                        {{ t('game.puzzleWrong') }}
+                    </p>
+                    <p v-else-if="!puzzleState.busy" class="mt-2 text-[var(--muted)]">
+                        {{
+                            puzzleData.player_color === 'black'
+                                ? t('game.puzzlePlayBlack')
+                                : t('game.puzzlePlayWhite')
+                        }}
+                    </p>
+                    <p v-else class="mt-2 text-[var(--muted)]">{{ t('game.puzzleOpponentReply') }}</p>
+                </div>
+
+                <div
+                    v-if="isViewingHistory && !isPuzzle"
                     class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--warn)]"
                 >
                     <span>
@@ -853,11 +1258,12 @@ async function deleteGame() {
                     </span>
                     <div class="flex flex-wrap items-center gap-2">
                         <button
+                            v-if="activeLineId !== 'main'"
                             type="button"
                             class="rounded-lg bg-amber-500/20 px-2.5 py-1 font-semibold text-[var(--warn)] ring-1 ring-inset ring-amber-400/40 transition hover:bg-amber-500/30"
-                            @click="continueFromHere"
+                            @click="switchLine('main')"
                         >
-                            {{ t('game.continueFromHere') }}
+                            {{ t('game.backToMainLine') }}
                         </button>
                         <button
                             type="button"
@@ -876,7 +1282,7 @@ async function deleteGame() {
                             <button
                                 type="button"
                                 :title="t('game.goStart')"
-                                :disabled="viewIndex === 0"
+                                :disabled="(isPuzzle && puzzleState.status !== 'solved') || viewIndex === 0"
                                 class="h-6 w-6 rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-xs text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
                                 @click="goFirst"
                             >
@@ -885,7 +1291,7 @@ async function deleteGame() {
                             <button
                                 type="button"
                                 :title="t('game.prevMove')"
-                                :disabled="viewIndex === 0"
+                                :disabled="(isPuzzle && puzzleState.status !== 'solved') || viewIndex === 0"
                                 class="h-6 w-6 rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-xs text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
                                 @click="goPrev"
                             >
@@ -897,7 +1303,7 @@ async function deleteGame() {
                             <button
                                 type="button"
                                 :title="t('game.nextMove')"
-                                :disabled="viewIndex >= moves.length"
+                                :disabled="(isPuzzle && puzzleState.status !== 'solved') || viewIndex >= moves.length"
                                 class="h-6 w-6 rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-xs text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
                                 @click="goNext"
                             >
@@ -906,7 +1312,7 @@ async function deleteGame() {
                             <button
                                 type="button"
                                 :title="t('game.goEnd')"
-                                :disabled="viewIndex >= moves.length"
+                                :disabled="(isPuzzle && puzzleState.status !== 'solved') || viewIndex >= moves.length"
                                 class="h-6 w-6 rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-xs text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
                                 @click="goLast"
                             >
@@ -920,6 +1326,7 @@ async function deleteGame() {
                             <button
                                 v-if="pair.w"
                                 type="button"
+                                :disabled="isPuzzle && puzzleState.status !== 'solved'"
                                 class="ml-1 rounded px-1 py-0.5 transition hover:bg-[var(--surface-hover)]"
                                 :class="viewIndex - 1 === pair.w.index ? 'bg-sky-500/25 text-[var(--accent)]' : ''"
                                 :title="pair.w.move.description || formatSan(pair.w.move.san)"
@@ -936,6 +1343,7 @@ async function deleteGame() {
                             <button
                                 v-if="pair.b"
                                 type="button"
+                                :disabled="isPuzzle && puzzleState.status !== 'solved'"
                                 class="ml-1 rounded px-1 py-0.5 transition hover:bg-[var(--surface-hover)]"
                                 :class="viewIndex - 1 === pair.b.index ? 'bg-sky-500/25 text-[var(--accent)]' : ''"
                                 :title="pair.b.move.description || formatSan(pair.b.move.san)"
@@ -952,11 +1360,55 @@ async function deleteGame() {
                         </span>
                     </div>
                 </div>
+
+                <div
+                    v-if="variations.length || activeLineId !== 'main'"
+                    class="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3"
+                >
+                    <div class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                        {{ t('game.variations') }}
+                    </div>
+                    <div class="flex flex-wrap gap-2 text-xs">
+                        <button
+                            type="button"
+                            class="rounded-lg border px-2.5 py-1 font-medium transition"
+                            :class="
+                                activeLineId === 'main'
+                                    ? 'border-sky-500/60 bg-sky-500/10 text-[var(--accent)]'
+                                    : 'border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink-muted)] hover:bg-[var(--surface-hover)]'
+                            "
+                            @click="switchLine('main')"
+                        >
+                            {{ t('game.mainLine') }}
+                        </button>
+                        <button
+                            v-for="(variation, index) in variations"
+                            :key="variation.id"
+                            type="button"
+                            class="rounded-lg border px-2.5 py-1 font-medium transition"
+                            :class="
+                                activeLineId === variation.id
+                                    ? 'border-sky-500/60 bg-sky-500/10 text-[var(--accent)]'
+                                    : 'border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink-muted)] hover:bg-[var(--surface-hover)]'
+                            "
+                            @click="switchLine(variation.id)"
+                        >
+                            {{ t('game.variationName', { n: index + 1 }) }}:
+                            {{ formatSan(variation.moves?.[0]?.san) }}
+                            <span class="opacity-70">
+                                ({{ t('game.variationFrom', { ply: variation.parentPly }) }})
+                            </span>
+                        </button>
+                    </div>
+                </div>
                 </div>
             </section>
 
             <aside class="flex min-w-0 flex-col gap-4">
-                <div class="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xl">
+                <div
+                    v-if="!isPuzzle || puzzleState.status === 'solved'"
+                    class="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xl"
+                >
                     <div class="flex items-center justify-between gap-2">
                         <h2 class="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]">{{ t('game.analysisTitle') }}</h2>
                         <span class="text-[11px] text-[var(--muted)]">

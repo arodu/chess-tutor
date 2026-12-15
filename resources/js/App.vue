@@ -54,6 +54,17 @@ function toggleTheme() {
                         >
                             {{ t('nav.newGame') }}
                         </RouterLink>
+                        <RouterLink
+                            to="/puzzles/daily"
+                            class="rounded-lg px-3 py-1.5 font-medium transition"
+                            :class="
+                                route.name === 'daily-puzzle'
+                                    ? 'bg-[var(--surface-hover)] text-[var(--ink-strong)]'
+                                    : 'text-[var(--ink-muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
+                            "
+                        >
+                            {{ t('nav.puzzle') }}
+                        </RouterLink>
                     </nav>
 
                     <div class="ml-1 flex items-center gap-1">
