@@ -1,12 +1,26 @@
+import { settings } from './settings.js';
+import { i18n } from './i18n/index.js';
+
 const BASE = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
 
 function url(path) {
     return `${BASE}${path.replace(/^\//, '')}`;
 }
 
+function requestHeaders(extra = {}) {
+    const headers = {
+        Accept: 'application/json',
+        'X-App-Language': settings.language,
+        ...extra,
+    };
+    const apiKey = String(settings.llmApiKey || '').trim();
+    if (apiKey) headers['X-LLM-API-Key'] = apiKey;
+    return headers;
+}
+
 async function request(path, { method = 'GET', body, form } = {}) {
     const target = url(path);
-    const opts = { method, headers: { Accept: 'application/json' } };
+    const opts = { method, headers: requestHeaders() };
 
     if (form) {
         opts.body = form;
@@ -19,7 +33,7 @@ async function request(path, { method = 'GET', body, form } = {}) {
     try {
         response = await fetch(target, opts);
     } catch {
-        throw new Error('No se pudo conectar con el servidor.');
+        throw new Error(i18n.global.t('errors.connection'));
     }
 
     if (response.status === 204) {

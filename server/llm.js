@@ -1,4 +1,5 @@
 import { ServiceError } from './errors.js';
+import { t } from './i18n.js';
 
 export class LlmClient {
     constructor(config) {
@@ -23,35 +24,41 @@ export class LlmClient {
         );
     }
 
-    async chat(messages, model = null, maxTokens = 800, temperature = 0.3) {
-        return this.complete({
-            model: model || this.config.llm.model,
-            messages,
-            max_tokens: maxTokens,
-            temperature,
-        });
+    async chat(messages, model = null, maxTokens = 800, temperature = 0.3, lang = 'en') {
+        return this.complete(
+            {
+                model: model || this.config.llm.model,
+                messages,
+                max_tokens: maxTokens,
+                temperature,
+            },
+            lang,
+        );
     }
 
-    async vision(imageDataUrl, prompt, maxTokens = 1000) {
-        return this.complete({
-            model: this.config.llm.visionModel,
-            messages: [
-                {
-                    role: 'user',
-                    content: [
-                        { type: 'text', text: prompt },
-                        { type: 'image_url', image_url: { url: imageDataUrl } },
-                    ],
-                },
-            ],
-            max_tokens: maxTokens,
-            temperature: 0.1,
-        });
+    async vision(imageDataUrl, prompt, maxTokens = 1000, lang = 'en') {
+        return this.complete(
+            {
+                model: this.config.llm.visionModel,
+                messages: [
+                    {
+                        role: 'user',
+                        content: [
+                            { type: 'text', text: prompt },
+                            { type: 'image_url', image_url: { url: imageDataUrl } },
+                        ],
+                    },
+                ],
+                max_tokens: maxTokens,
+                temperature: 0.1,
+            },
+            lang,
+        );
     }
 
-    async complete(payload) {
+    async complete(payload, lang = 'en') {
         if (!this.configured()) {
-            throw new ServiceError('El tutor IA no está configurado (faltan LLM_BASE_URL y/o LLM_API_KEY).');
+            throw new ServiceError(t(lang, 'llm.not_configured'));
         }
 
         const llm = this.config.llm;
@@ -75,7 +82,7 @@ export class LlmClient {
                 signal: controller.signal,
             });
         } catch (error) {
-            throw new ServiceError(`No se pudo contactar al proveedor de IA: ${error.message}`);
+            throw new ServiceError(t(lang, 'llm.contact_failed', { message: error.message }));
         } finally {
             clearTimeout(timer);
         }
@@ -83,14 +90,14 @@ export class LlmClient {
         const bodyText = await response.text();
         if (!response.ok) {
             const body = String(bodyText || '').slice(0, 300);
-            throw new ServiceError(`El proveedor de IA respondió HTTP ${response.status}: ${body}`);
+            throw new ServiceError(t(lang, 'llm.http_error', { status: response.status, body }));
         }
 
         let json;
         try {
             json = JSON.parse(bodyText);
         } catch {
-            throw new ServiceError('El proveedor de IA devolvió una respuesta inválida.');
+            throw new ServiceError(t(lang, 'llm.invalid_response'));
         }
 
         let content = json?.choices?.[0]?.message?.content;
@@ -111,10 +118,8 @@ export class LlmClient {
                 usage: json?.usage,
             });
             const hint =
-                finishReason === 'length'
-                    ? ' El modelo agotó max_tokens antes de responder; subí LLM_VISION_MAX_TOKENS o usá un modelo sin razonamiento.'
-                    : '';
-            throw new ServiceError(`El proveedor de IA devolvió una respuesta vacía.${hint}`);
+                finishReason === 'length' ? t(lang, 'llm.empty_response_hint') : '';
+            throw new ServiceError(`${t(lang, 'llm.empty_response')}${hint}`);
         }
 
         return content.trim();

@@ -1,7 +1,10 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { Chess } from 'chess.js';
+import { useI18n } from 'vue-i18n';
 import { describeMove } from '../chessUtils';
+
+const { t } = useI18n();
 
 const props = defineProps({
     fen: { type: String, required: true },
@@ -112,7 +115,7 @@ function onSquareClick(square) {
                     to: applied.to,
                     promotion: applied.promotion || null,
                     san: applied.san,
-                    description: describeMove(applied),
+                    description: describeMove(applied, t),
                     uci: applied.from + applied.to + (applied.promotion || ''),
                     fen_after: chess.fen(),
                     color: applied.color,
@@ -187,7 +190,7 @@ const arrowShapes = computed(() =>
 </script>
 
 <template>
-    <div class="relative aspect-square w-full select-none overflow-hidden rounded-xl shadow-2xl ring-1 ring-white/10">
+    <div class="relative aspect-square w-full select-none overflow-hidden rounded-xl shadow-2xl ring-1 ring-[var(--line)]">
         <div class="grid h-full w-full grid-cols-8 grid-rows-8">
             <button
                 v-for="sq in squares"

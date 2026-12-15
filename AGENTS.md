@@ -19,7 +19,9 @@ bin/install-stockfish.sh      # download Stockfish GPLv3 to bin/stockfish (gitig
 
 - `server/app.js`: Express routes for CRUD `/api/games`, `/api/games/:id/chat`, `/api/analyze`,
   `/api/tutor/hint|explain|engine-move`, `/api/import/screenshot`, `/api/health`, `/up`, static SPA
-  serving.
+  serving. Reads `X-App-Language` for responses and optional `X-LLM-API-Key` for per-request BYOK.
+- `server/i18n.js`: English (default) and Spanish server messages, prompts and deterministic
+  fallbacks.
 - `server/stockfish.js`: UCI client via `child_process.spawn` (1 thread, hash 16 MB). Always returns
   evaluation from White's perspective (`eval_white`) and `lines[].pv_san`.
 - `server/tutor.js`: 3-level hints, move classification by evaluation loss
@@ -31,14 +33,19 @@ bin/install-stockfish.sh      # download Stockfish GPLv3 to bin/stockfish (gitig
   never assumes the model's FEN is valid.
 - `server/chess.js`: uses `chess.js` (BSD-2-Clause) for FEN, legality, SAN and position status.
 - Frontend: `resources/js/views/GameView.vue` orchestrates board, analysis, hints, feedback and chat;
-  `components/ChessBoard.vue` renders the board, selection, legal moves, arrows (`arrows`) and
-  highlights (`highlights`). Client-side move legality uses `chess.js`; the frontend persists `fen`,
-  `moves` and `pgn` via `PATCH /api/games/:id`.
+  `views/NewGameView.vue` unifies creating a game and importing a screenshot; `components/ChessBoard.vue`
+  renders the board, selection, legal moves, arrows (`arrows`) and highlights (`highlights`).
+  `settings.js` stores user preferences in `localStorage` (theme, language, default Stockfish level,
+  optional LLM API key). `i18n/` provides English (base) and Spanish messages; URLs are English
+  (`/games`, `/games/new`, `/games/:id`) with redirects for legacy Spanish routes. Client-side move
+  legality uses `chess.js`; the frontend persists `fen`, `moves` and `pgn` via
+  `PATCH /api/games/:id`.
 
 ## Conventions
 
-- Code, comments, tests and documentation are in English. UI copy, prompts and user-facing API
-  messages are in Spanish.
+- Code, comments, tests and documentation are in English. UI copy is internationalized through
+  `vue-i18n` (English default, Spanish translation); prompts and user-facing API messages are
+  selected from the `X-App-Language` request header (`en`/`es`).
 - The frontend must use `import.meta.env.BASE_URL` for API routes, router and pieces (the app is
   served under `/chess/` in the homelab; in local dev it is `/`). Do not hardcode absolute `/api` or
   `/pieces` paths.

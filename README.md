@@ -4,19 +4,26 @@ Personal chess tutor powered by AI. Backend **Node.js 26** (Express 5 + built-in
 frontend **Vue 3** (Vite + Tailwind CSS), with **Stockfish** as the analysis engine and an
 OpenAI-compatible LLM (text and vision) for explanations and screenshot recognition.
 
-Designed for the homelab (`https://priv.arodu.dev/chess/`), with no built-in authentication: access
-is controlled by Cloudflare Access.
+Designed for self-hosting, with no built-in authentication: put it behind your own reverse proxy
+and access control (for example Cloudflare Access, Authelia, or a private network). The UI and AI
+responses support English and Spanish, with English as the default; users can switch theme,
+language, default Stockfish level and optionally provide their own LLM API key from the Settings
+panel.
 
 ## Features
 
-- **Games from scratch**: initial position or custom FEN, study mode (move both sides) or play
-  against Stockfish (pick your color and a level 0–20, from beginner to expert, with an approximate
-  Elo label per level).
+- **Games from scratch**: one unified *New game* screen for starting from the initial position,
+  custom FEN or importing a screenshot, in study mode (move both sides) or against Stockfish (pick
+  your color and a level 0–20, from beginner to expert, with an approximate Elo label per level).
 - **Import screenshot**: upload a board screenshot (Lichess, Chess.com, etc.), a vision model
-  returns the position as FEN, and it loads into an **editable board**. You can also build the
-  position by hand without AI: drag/click to move pieces freely, add pieces from the palette, remove
-  them with "Quitar", clear the board, reset to the initial position, choose who moves, and edit the
-  FEN directly.
+  returns the position as FEN, and it loads into an **editable board** in the same new-game flow.
+  You can also build the position by hand without AI: drag/click to move pieces freely, add pieces
+  from the palette, remove them, clear the board, reset to the initial position, choose who moves,
+  and edit the FEN directly.
+- **Settings and i18n**: light/dark theme, English/Spanish language, default Stockfish level, and an
+  optional per-user LLM API key (kept in browser `localStorage` and sent only with tutor requests).
+  All UI labels, routes and pages are in English in code, with translations for Spanish; the
+  selected language is also sent to the backend so tutor responses and fallbacks use it.
 - **Analysis**: evaluation (from White's perspective), evaluation bar, top 3 moves in SAN with
   their evaluation, depth, and a deep-analysis button. The **Show arrows** button draws the best
   moves on the board with **colors and numbers** (1 green, 2 blue, 3 amber).
@@ -25,14 +32,15 @@ is controlled by Cloudflare Access.
     solution (exact move with a green arrow).
   - **Move feedback**: after each player move (can be disabled), the engine classifies it (Best
     move, Excellent, Good, Inaccuracy, Mistake, Blunder), shows before/after evaluation, the best
-    alternative, and an explanation in Spanish. The *Show move arrows* button draws your move
-    (marked **T**, colored by classification) and the best move (green, marked **1**). The
-    evaluation is stored with the move and shown as a mark (★, ✓, ?!, ?, ??) in the move list.
+    alternative, and an explanation in the selected language. The *Show arrows on board* button
+    draws your move (marked **T**, colored by classification) and the best move (green, marked
+    **1**). The evaluation is stored with the move and shown as a mark (★, ✓, ?!, ?, ??) in the
+    move list.
   - **Chat**: ask anything about the position; the tutor receives the engine analysis and history,
     and replies are stored per game.
 - **History and branches**: browse moves with « ‹ › » or by clicking the move list. Jump to any
   earlier position, see its analysis, and **keep playing from there**: moving a piece discards later
-  moves and starts a new branch (or use *Seguir jugando desde acá*).
+  moves and starts a new branch (or use *Continue from here*).
 - **Board arrows and highlights**: last move, check, hint-suggested move, best analysis move, and
   comparison arrows for move feedback.
 
@@ -44,27 +52,27 @@ difficulty; level 20 is full strength.
 
 | Level | Label        | Approx. Elo |
 | ----- | ------------ | ----------- |
-| 0     | Principiante | 600         |
-| 1     | Principiante | 750         |
-| 2     | Principiante | 900         |
-| 3     | Principiante | 1050        |
-| 4     | Fácil        | 1200        |
-| 5     | Fácil        | 1350        |
-| 6     | Fácil        | 1500        |
-| 7     | Fácil        | 1650        |
-| 8     | Medio        | 1800        |
-| 9     | Medio        | 1950        |
-| 10    | Medio        | 2100        |
-| 11    | Medio        | 2250        |
-| 12    | Difícil      | 2400        |
-| 13    | Difícil      | 2500        |
-| 14    | Difícil      | 2600        |
-| 15    | Difícil      | 2700        |
-| 16    | Experto      | 2780        |
-| 17    | Experto      | 2850        |
-| 18    | Experto      | 2920        |
-| 19    | Experto      | 3000        |
-| 20    | Experto      | 3200+       |
+| 0     | Beginner | 600         |
+| 1     | Beginner | 750         |
+| 2     | Beginner | 900         |
+| 3     | Beginner | 1050        |
+| 4     | Easy     | 1200        |
+| 5     | Easy     | 1350        |
+| 6     | Easy     | 1500        |
+| 7     | Easy     | 1650        |
+| 8     | Medium   | 1800        |
+| 9     | Medium   | 1950        |
+| 10    | Medium   | 2100        |
+| 11    | Medium   | 2250        |
+| 12    | Hard     | 2400        |
+| 13    | Hard     | 2500        |
+| 14    | Hard     | 2600        |
+| 15    | Hard     | 2700        |
+| 16    | Expert   | 2780        |
+| 17    | Expert   | 2850        |
+| 18    | Expert   | 2920        |
+| 19    | Expert   | 3000        |
+| 20    | Expert   | 3200+       |
 
 ## How the AI works
 
@@ -126,8 +134,8 @@ Notes:
   in `.env` (for example, directly to OpenCode Console) and restart the server.
 - The SQLite database is created automatically on first start at `DB_DATABASE` (default
   `./data/database.sqlite`).
-- UI copy, prompts and user-facing API messages are in Spanish; code, comments, tests and
-  documentation are in English.
+- UI copy, prompts and user-facing API messages are internationalized in English (default) and
+  Spanish (`X-App-Language`); code, comments, tests and documentation are in English.
 
 ## API
 
@@ -147,60 +155,64 @@ Notes:
 | `POST`   | `/api/import/screenshot`     | Vision screenshot to FEN (multipart `image`)  |
 | `GET`    | `/up`                        | Health check for containers                   |
 
-## Homelab deploy
+The language header `X-App-Language` (`en` default, `es` supported) localizes API messages, hints,
+explanations, chat fallbacks and LLM prompts. The optional `X-LLM-API-Key` header overrides the
+server LLM key for that request (used by the Settings panel BYOK field).
+
+## Self-hosting
 
 Files included:
 
 | File                       | Role                                                                                         |
 | -------------------------- | -------------------------------------------------------------------------------------------- |
-| `Dockerfile`               | Multi-stage: assets with `node:26-slim` and runtime `node:26-slim` + Stockfish (cached homelab image) |
+| `Dockerfile`               | Multi-stage: assets and runtime with `node:26-slim` + Stockfish (Debian apt package)          |
 | `docker-compose.yml`       | Stack `chess-tutor`, persistent SQLite volume, healthcheck on port 3000                      |
-| `docker-compose.edge.yml`  | Connects the service to the `edge` network with alias `chess-tutor`                          |
-| `.github/workflows/ci.yml` | Tests, frontend build, and deploy via the homelab panel webhook                              |
+| `docker-compose.edge.yml`  | Optional overlay to join an external `edge` Docker network (for reverse proxies)             |
+| `.github/workflows/ci.yml` | Tests, frontend build, and optional deploy webhook                                           |
 
-The frontend is built with base `/chess/` (`VITE_BASE_PATH=/chess/`): Vite writes `dist/` and
-assets under `/chess/assets/...`. Caddy's `handle_path /chess/*` strips `/chess` before proxying to
-the Node server, which serves `dist/` and `public/` static files plus the API. The Node container
-listens on port 3000.
+The Node server serves the API, the built Vite SPA (`dist/`) and static files (`public/pieces`,
+favicon, robots) on port 3000. It has no built-in authentication, so keep it on a private network
+or put it behind an authenticating reverse proxy.
 
-Steps in the homelab:
+### Docker Compose quick start
 
-1. Clone the repo at `~/labs/chess-tutor` (for example via GitHub + panel deploys).
-2. Create `.env` from `.env.example` and fill in the LLM variables:
+1. Clone the repository and create `.env` from `.env.example`.
+2. Optional: configure a server-side LLM (or leave the API key empty and let each user enter their
+   own key in Settings):
    ```dotenv
-   DB_DATABASE=/var/lib/chess-tutor/database.sqlite
-   STOCKFISH_PATH=/usr/games/stockfish
    LLM_BASE_URL=http://llm-gateway:4010/v1
-   LLM_API_KEY=<GATEWAY_TOKEN>
+   LLM_API_KEY=<your token>
    LLM_MODEL=fast
    LLM_VISION_MODEL=vision
    ```
 3. Start the stack:
    ```bash
-   docker compose -f docker-compose.yml -f docker-compose.edge.yml up -d --build
+   docker compose up -d --build
    ```
-4. In `~/edge/caddy/Caddyfile`, inside the `priv.arodu.dev` host routes:
+4. Put your reverse proxy in front of `http://127.0.0.1:3000` or join an external `edge` network
+   with `docker compose -f docker-compose.yml -f docker-compose.edge.yml up -d --build`. For a
+   path prefix such as `/chess`, build with `VITE_BASE_PATH=/chess/` (the Docker Compose file already
+   passes that build arg) and strip the prefix in the proxy. Example Caddy snippet:
    ```caddy
    handle_path /chess/* {
        reverse_proxy chess-tutor:3000
    }
    ```
-   Then restart Caddy:
-   ```bash
-   cd ~/edge && docker compose restart caddy
-   ```
-5. Cloudflare Access protects all of `priv.arodu.dev` (single application `homelab-privado`); the
-   app has no login of its own.
-6. In the `homelab-home` panel, register the app in `build` mode with repo
-   `git@github.com:arodu/chess-tutor.git`, compose files `docker-compose.yml,
-   docker-compose.edge.yml`, and health URL `http://chess-tutor:3000/up`.
+   Alternatively, serve it at the root of its own hostname with the default `/` base by building
+   with `VITE_BASE_PATH=/` and proxying `/` to `chess-tutor:3000`.
+5. Optional: protect it with Cloudflare Access, Authelia, or any other access layer. Do not expose
+   the container directly to the Internet without authentication.
 
-Automatic deploy uses GitHub Actions (`.github/workflows/ci.yml`): it runs Node tests and the
-frontend build and, on `main`, calls the panel webhook (`arodu/webhook-deploy@v1`). Configure the
-`WEBHOOK_URL` and `WEBHOOK_SECRET` secrets in GitHub with the values shown by the panel app page
-(`/home/apps/chess-tutor`). The `chess-tutor-data` volume keeps the SQLite database between rebuilds.
-Consistent database backups are written by `bin/backup-db.sh` to `data/backups/` and are integrated
-into the homelab-wide backup.
+The `chess-tutor-data` volume keeps the SQLite database between rebuilds. Consistent database
+backups are written by `bin/backup-db.sh` to `data/backups/` (run it with the stack up).
+
+### Optional CI/deploy webhook
+
+`.github/workflows/ci.yml` runs Node tests and the frontend build on every push/PR. On `main`, the
+deploy job calls the `arodu/webhook-deploy@v1` action only if `WEBHOOK_URL` and `WEBHOOK_SECRET`
+repository secrets are configured; remove or adapt that job when using another deploy target. In
+this homelab it triggers the `homelab-home` panel (mode `build`, health URL
+`http://chess-tutor:3000/up`).
 
 ## Structure
 
@@ -209,6 +221,7 @@ server/
   index.js                       HTTP server entrypoint and graceful shutdown
   app.js                         Express app, routes, validation, static SPA serving
   config.js                      Environment configuration
+  i18n.js                        English/Spanish server messages, prompts and fallbacks
   db.js                          SQLite schema and queries (node:sqlite)
   chess.js                       FEN validation/normalization, legal moves, UCI/SAN (chess.js)
   stockfish.js                   UCI client via child_process.spawn (1 thread, 16 MB hash)
@@ -219,12 +232,14 @@ server/
 test/
   api.test.js                    API and tutor tests (real Stockfish, mocked LLM/vision)
 resources/js/
-  App.vue, router.js, api.js, chessUtils.js
+  App.vue, router.js, api.js, chessUtils.js, settings.js
+  i18n/en.js, i18n/es.js         English (default) and Spanish messages; i18n/index.js
   components/ChessBoard.vue      Board, selection, legal moves, arrows and highlights
   components/SetupBoard.vue      Free editable board for building positions by hand
   components/EvalBar.vue
-  views/GamesView.vue, NewGameView.vue, ImportView.vue, GameView.vue
-resources/css/app.css            Tailwind v4 styles
+  components/SettingsModal.vue   Theme, language, default level and BYOK API key
+  views/GamesView.vue, NewGameView.vue (unified create + screenshot import), GameView.vue
+resources/css/app.css            Tailwind v4 styles and light/dark CSS variables
 public/pieces/cburnett/          Piece SVGs (Lichess, GPLv3)
 bin/install-stockfish.sh         Downloads Stockfish
 bin/backup-db.sh                 Consistent SQLite dump (VACUUM INTO) to data/backups/
@@ -232,7 +247,10 @@ bin/backup-db.sh                 Consistent SQLite dump (VACUUM INTO) to data/ba
 
 ## Decisions and limits
 
-- **No authentication**: access is handled by Cloudflare Access at the edge.
+- **No authentication**: access must be handled at the edge or private network. User preferences
+  (theme, language, default level and optional LLM API key) live in browser `localStorage`.
+- **BYOK**: the optional per-user API key is sent in the `X-LLM-API-Key` request header and used
+  instead of the server key for that request; it is never stored in SQLite.
 - **SQLite via `node:sqlite`**: enough for personal use; no queues or workers. Engine and LLM calls
   run inside the request; the asynchronous Node server handles concurrent requests, while Stockfish
   runs as a short-lived child process per query.

@@ -3,19 +3,19 @@ import { Chess } from 'chess.js';
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 export function validateFen(fen) {
-    if (typeof fen !== 'string') return 'FEN inválido.';
+    if (typeof fen !== 'string') return 'Invalid FEN.';
 
     const placement = fen.split(' ')[0] || '';
     const whiteKings = (placement.match(/K/g) || []).length;
     const blackKings = (placement.match(/k/g) || []).length;
     if (whiteKings !== 1 || blackKings !== 1) {
-        return 'La posición debe tener exactamente un rey blanco y un rey negro.';
+        return 'The position must have exactly one white king and one black king.';
     }
 
     try {
         void new Chess(fen);
     } catch (error) {
-        return `FEN inválido: ${error.message}`;
+        return `Invalid FEN: ${error.message}`;
     }
 
     return null;

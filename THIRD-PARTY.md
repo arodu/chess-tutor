@@ -8,6 +8,7 @@
 | Express                           | Node.js HTTP server framework                             | MIT — https://github.com/expressjs/express                               |
 | multer                            | Multipart screenshot upload handling                      | MIT — https://github.com/expressjs/multer                                |
 | Vue / Vue Router / Vite / Tailwind | Frontend, routing and build                              | MIT                                                                      |
+| vue-i18n                          | Frontend internationalization (English/Spanish)           | MIT — https://github.com/intlify/vue-i18n                                |
 
 Stockfish is downloaded to `bin/stockfish` with `bin/install-stockfish.sh` (not versioned) or
 installed from system repositories (`apt install stockfish`, path `/usr/games/stockfish`). In Docker

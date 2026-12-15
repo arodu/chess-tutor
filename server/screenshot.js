@@ -1,5 +1,6 @@
 import * as ChessHelper from './chess.js';
 import { ServiceError } from './errors.js';
+import { t } from './i18n.js';
 
 export class ScreenshotImporter {
     constructor(llm, config) {
@@ -11,40 +12,27 @@ export class ScreenshotImporter {
         return this.llm.visionAvailable();
     }
 
-    async recognize(imageDataUrl, bottomColor = null, sideToMove = null) {
+    async recognize(imageDataUrl, bottomColor = null, sideToMove = null, lang = 'en') {
         if (!this.llm.visionAvailable()) {
-            throw new ServiceError(
-                'El reconocimiento por visión no está configurado (faltan LLM_BASE_URL y/o LLM_API_KEY).',
-            );
+            throw new ServiceError(t(lang, 'screenshot.vision_not_configured'));
         }
 
         let hints = '';
         if (bottomColor === 'white' || bottomColor === 'black') {
-            const side = bottomColor === 'white' ? 'las blancas' : 'las negras';
-            hints += `El usuario indica que en el borde inferior del tablero están ${side}.\n`;
+            const side = t(lang, bottomColor === 'white' ? 'screenshot.side_white' : 'screenshot.side_black');
+            hints += t(lang, 'screenshot.bottom_hint', { side });
         }
         if (sideToMove === 'w' || sideToMove === 'b') {
-            const side = sideToMove === 'w' ? 'las blancas' : 'las negras';
-            hints += `El usuario indica que mueven ${side}.\n`;
+            const side = t(lang, sideToMove === 'w' ? 'screenshot.side_white' : 'screenshot.side_black');
+            hints += t(lang, 'screenshot.side_hint', { side });
         }
 
-        const prompt = `Sos un experto en reconocimiento de posiciones de ajedrez a partir de capturas de pantalla (Lichess, Chess.com, tableros impresos, etc.).
-
-Analizá la imagen y devolvé la posición en formato FEN. ${hints}
-Reglas para el FEN:
-- Primer campo: colocación de piezas, 8 filas separadas por "/" desde la fila 8 hasta la fila 1. Piezas blancas en mayúsculas (K Q R B N P), negras en minúsculas (k q r b n p), casillas vacías con números del 1 al 8. Ejemplo de posición inicial: rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR.
-- Segundo campo: "w" si mueven las blancas o "b" si mueven las negras. Si no es evidente por el reloj, el último movimiento resaltado o el indicador de turno, usá "w".
-- Tercer campo: derechos de enroque. Si el rey y las torres están en sus casillas iniciales, asumí los derechos estándar que correspondan (KQkq, o solo los que sigan teniendo sentido); si la posición no es claramente inicial o faltan torres, usá "-".
-- Cuarto campo: casilla de captura al paso, o "-" si no estás seguro.
-- Quinto campo: contador de medios movimientos, usá "0" si no es visible. Sexto campo: número de jugada completa, usá "1" si no es visible.
-
-Respondé ÚNICAMENTE con un objeto JSON válido, sin markdown, con esta forma exacta:
-{"fen":"<FEN completo>","confidence":0.0,"notes":"<observación breve en español, o cadena vacía>","bottom_color":"white|black|unknown"}`;
-
+        const prompt = t(lang, 'screenshot.prompt', { hints });
         const raw = await this.llm.vision(
             imageDataUrl,
             prompt,
             Number(this.config.llm.visionMaxTokens) || 4000,
+            lang,
         );
         const parsed = this.extractJson(raw);
 
@@ -80,10 +68,7 @@ Respondé ÚNICAMENTE con un objeto JSON válido, sin markdown, con esta forma e
         }
 
         if (fen === null) {
-            error =
-                rawFen === null
-                    ? 'La IA no devolvió una posición reconocible.'
-                    : 'El FEN devuelto no es válido; revisalo o corregilo manualmente.';
+            error = t(lang, rawFen === null ? 'screenshot.no_position' : 'screenshot.invalid_fen');
         }
 
         return {

@@ -1,16 +1,18 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import GamesView from './views/GamesView.vue';
 import NewGameView from './views/NewGameView.vue';
-import ImportView from './views/ImportView.vue';
 import GameView from './views/GameView.vue';
 
 const routes = [
-    { path: '/', redirect: '/partidas' },
-    { path: '/partidas', name: 'games', component: GamesView },
-    { path: '/partidas/nueva', name: 'new-game', component: NewGameView },
-    { path: '/importar', name: 'import', component: ImportView },
-    { path: '/partidas/:id', name: 'game', component: GameView, props: true },
-    { path: '/:pathMatch(.*)*', redirect: '/partidas' },
+    { path: '/', redirect: '/games' },
+    { path: '/games', name: 'games', component: GamesView },
+    { path: '/games/new', name: 'new-game', component: NewGameView },
+    { path: '/games/:id', name: 'game', component: GameView, props: true },
+    // Legacy Spanish paths kept as redirects for old bookmarks.
+    { path: '/partidas', redirect: '/games' },
+    { path: '/partidas/nueva', redirect: { name: 'new-game' } },
+    { path: '/importar', redirect: { name: 'new-game', query: { source: 'import' } } },
+    { path: '/:pathMatch(.*)*', redirect: '/games' },
 ];
 
 export default createRouter({

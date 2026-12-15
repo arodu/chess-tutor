@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { ServiceError } from './errors.js';
+import { t } from './i18n.js';
 import * as ChessHelper from './chess.js';
 
 function parseInfoLine(line) {
@@ -55,7 +56,7 @@ export class Stockfish {
         return this.binaryPath() !== null;
     }
 
-    async analyze(fen, depth = null, multipv = 3) {
+    async analyze(fen, depth = null, multipv = 3, lang = 'en') {
         const safeDepth = Math.max(1, Math.min(24, depth ?? (this.config.stockfish.analysisDepth || 12)));
         const safeMultipv = Math.max(1, Math.min(5, multipv));
 
@@ -64,12 +65,13 @@ export class Stockfish {
             { MultiPV: safeMultipv, 'Skill Level': 20 },
             `go depth ${safeDepth}`,
             this.config.stockfish.engineTimeout || 25,
+            lang,
         );
 
         return this.formatAnalysis(fen, raw);
     }
 
-    async bestMove(fen, skillLevel = 5, movetimeMs = 700) {
+    async bestMove(fen, skillLevel = 5, movetimeMs = 700, lang = 'en') {
         const safeSkill = Math.max(0, Math.min(20, skillLevel));
         const safeMovetime = Math.max(100, Math.min(5000, movetimeMs));
 
@@ -78,20 +80,17 @@ export class Stockfish {
             { MultiPV: 1, 'Skill Level': safeSkill },
             `go movetime ${safeMovetime}`,
             this.config.stockfish.engineTimeout || 25,
+            lang,
         );
 
         const best = raw.bestmove;
         return best === null || best === '' || best === '(none)' ? null : best;
     }
 
-    query(fen, options, go, timeoutSeconds) {
+    query(fen, options, go, timeoutSeconds, lang = 'en') {
         const binary = this.binaryPath();
         if (binary === null) {
-            return Promise.reject(
-                new ServiceError(
-                    'Stockfish no está instalado. Configurá STOCKFISH_PATH o ejecutá bin/install-stockfish.sh.',
-                ),
-            );
+            return Promise.reject(new ServiceError(t(lang, 'stockfish.missing')));
         }
 
         return new Promise((resolve, reject) => {
@@ -102,7 +101,7 @@ export class Stockfish {
                     stdio: ['pipe', 'pipe', 'pipe'],
                 });
             } catch {
-                reject(new ServiceError('No se pudo iniciar Stockfish.'));
+                reject(new ServiceError(t(lang, 'stockfish.start_failed')));
                 return;
             }
 
@@ -146,10 +145,10 @@ export class Stockfish {
             };
 
             const timer = setTimeout(() => {
-                fail('El motor de ajedrez tardó demasiado en responder.');
+                fail(t(lang, 'stockfish.timeout'));
             }, timeoutMs);
 
-            child.on('error', () => fail('No se pudo iniciar Stockfish.'));
+            child.on('error', () => fail(t(lang, 'stockfish.start_failed')));
             child.stderr.on('data', () => {
                 // Drain stderr so the process cannot block on a full pipe.
             });
@@ -179,7 +178,7 @@ export class Stockfish {
             child.on('close', () => {
                 if (settled) return;
                 if (finished || bestmove !== null) finish();
-                else fail('Stockfish terminó inesperadamente.');
+                else fail(t(lang, 'stockfish.exited'));
             });
 
             const commands = [
@@ -195,7 +194,7 @@ export class Stockfish {
             try {
                 child.stdin.write(`${commands.join('\n')}\n`);
             } catch {
-                fail('No se pudo comunicar con Stockfish.');
+                fail(t(lang, 'stockfish.comm_failed'));
             }
         });
     }

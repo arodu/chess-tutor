@@ -1,6 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { evaluatePosition } from '../chessUtils';
+
+const { t } = useI18n();
 
 const props = defineProps({
     fen: { type: String, default: '' },
@@ -127,12 +130,12 @@ function emitFen(map) {
     emit('update:fen', fenForPieces(map));
 }
 
-const sense = computed(() => evaluatePosition(fenForPieces(pieces.value)));
+const sense = computed(() => evaluatePosition(fenForPieces(pieces.value), t));
 
 const senseClasses = computed(() => {
-    if (sense.value.status === 'ok') return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-100';
-    if (sense.value.status === 'warning') return 'border-amber-500/30 bg-amber-500/10 text-amber-100';
-    return 'border-red-500/30 bg-red-500/10 text-red-100';
+    if (sense.value.status === 'ok') return 'border-emerald-500/30 bg-emerald-500/10 text-[var(--ok)]';
+    if (sense.value.status === 'warning') return 'border-amber-500/30 bg-amber-500/10 text-[var(--warn)]';
+    return 'border-red-500/30 bg-red-500/10 text-[var(--danger)]';
 });
 
 
@@ -298,25 +301,30 @@ function clearBoard() {
 }
 
 const pieceCount = computed(() => Object.keys(pieces.value).length);
+const pieceCountLabel = computed(() =>
+    pieceCount.value === 1
+        ? t('board.pieceOne', { count: pieceCount.value })
+        : t('board.pieceMany', { count: pieceCount.value }),
+);
 
 const hintText = computed(() => {
-    if (tool.value === 'erase') return 'Clic en una pieza para quitarla';
-    if (tool.value) return 'Clic en una casilla para colocar la pieza';
-    return 'Arrastrá una pieza o hacé clic en ella y después en el destino';
+    if (tool.value === 'erase') return t('board.hintErase');
+    if (tool.value) return t('board.hintPlace');
+    return t('board.hintMove');
 });
 </script>
 
 <template>
     <div>
         <div class="mb-3 flex flex-wrap items-center gap-1.5">
-            <div class="flex items-center gap-0.5 rounded-lg border border-white/10 bg-slate-950/60 p-1">
+            <div class="flex items-center gap-0.5 rounded-lg border border-[var(--line)] bg-[var(--surface-inset)] p-1">
                 <button
                     v-for="p in whitePalette"
                     :key="`w-${p.type}`"
                     type="button"
                     class="flex h-8 w-8 items-center justify-center rounded-md bg-[#f0d9b5] transition hover:bg-[#f6e3c4]"
                     :class="isToolActive(p) ? 'ring-2 ring-sky-400' : ''"
-                    :title="`Agregar pieza blanca (${p.type.toUpperCase()})`"
+                    :title="t('board.addWhiteTitle', { piece: p.type.toUpperCase() })"
                     @click="toggleTool(p)"
                 >
                     <img
@@ -328,14 +336,14 @@ const hintText = computed(() => {
                 </button>
             </div>
 
-            <div class="flex items-center gap-0.5 rounded-lg border border-white/10 bg-slate-950/60 p-1">
+            <div class="flex items-center gap-0.5 rounded-lg border border-[var(--line)] bg-[var(--surface-inset)] p-1">
                 <button
                     v-for="p in blackPalette"
                     :key="`b-${p.type}`"
                     type="button"
                     class="flex h-8 w-8 items-center justify-center rounded-md bg-[#f0d9b5] transition hover:bg-[#f6e3c4]"
                     :class="isToolActive(p) ? 'ring-2 ring-sky-400' : ''"
-                    :title="`Agregar pieza negra (${p.type})`"
+                    :title="t('board.addBlackTitle', { piece: p.type.toUpperCase() })"
                     @click="toggleTool(p)"
                 >
                     <img
@@ -352,19 +360,19 @@ const hintText = computed(() => {
                 class="rounded-lg border px-2.5 py-1.5 text-xs font-medium transition"
                 :class="
                     isToolActive('erase')
-                        ? 'border-red-400/60 bg-red-500/20 text-red-200'
-                        : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                        ? 'border-red-400/60 bg-red-500/20 text-[var(--danger)]'
+                        : 'border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink-muted)] hover:bg-[var(--surface-hover)]'
                 "
-                title="Quitar piezas: activalo y hacé clic en una pieza, o arrastrá una pieza acá"
+                :title="t('board.removeTitle')"
                 @click="toggleTool('erase')"
                 @dragover.prevent
                 @drop.prevent="onEraseDrop"
             >
-                Quitar
+                {{ t('board.remove') }}
             </button>
         </div>
 
-        <div class="relative aspect-square w-full select-none overflow-hidden rounded-xl shadow-2xl ring-1 ring-white/10">
+        <div class="relative aspect-square w-full select-none overflow-hidden rounded-xl shadow-2xl ring-1 ring-[var(--line)]">
             <div class="grid h-full w-full grid-cols-8 grid-rows-8">
                 <button
                     v-for="sq in squares"
@@ -416,7 +424,7 @@ const hintText = computed(() => {
         <div class="mt-3 rounded-xl border px-3 py-2.5 text-xs" :class="senseClasses" role="status" :aria-label="sense.title">
             <div class="flex items-start gap-2.5">
                 <div
-                    class="flex shrink-0 items-center gap-1 rounded-full bg-slate-950/85 px-1.5 py-1.5 ring-1 ring-white/15"
+                    class="flex shrink-0 items-center gap-1 rounded-full bg-[var(--surface-inset)] px-1.5 py-1.5 ring-1 ring-[var(--line-strong)]"
                     :title="sense.title"
                 >
                     <span
@@ -453,24 +461,24 @@ const hintText = computed(() => {
             </div>
         </div>
 
-        <div class="mt-2.5 flex items-start justify-between gap-2 text-[11px] text-slate-500">
-            <span>{{ pieceCount }} {{ pieceCount === 1 ? 'pieza' : 'piezas' }} · {{ hintText }}</span>
+        <div class="mt-2.5 flex items-start justify-between gap-2 text-[11px] text-[var(--muted-2)]">
+            <span>{{ pieceCountLabel }} · {{ hintText }}</span>
         </div>
 
         <div class="mt-2 flex flex-wrap items-center gap-2">
             <button
                 type="button"
-                class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:bg-white/10"
+                class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
                 @click="resetStart"
             >
-                Posición inicial
+                {{ t('board.startPosition') }}
             </button>
             <button
                 type="button"
-                class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:bg-white/10"
+                class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
                 @click="clearBoard"
             >
-                Vaciar tablero
+                {{ t('board.clearBoard') }}
             </button>
         </div>
     </div>

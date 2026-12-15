@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import { api } from '../api';
 import {
     CANDIDATE_ARROW_COLORS,
@@ -11,11 +12,11 @@ import {
     buildPgn,
     describeEval,
     describeLine,
-    engineLevelShortLabel,
+    engineLevelInfo,
     evalWhiteToPawns,
     formatEval,
+    localizedSan,
     positionStatus,
-    spanishSan,
 } from '../chessUtils';
 import ChessBoard from '../components/ChessBoard.vue';
 import EvalBar from '../components/EvalBar.vue';
@@ -25,6 +26,7 @@ const props = defineProps({
 });
 
 const router = useRouter();
+const { t, locale } = useI18n();
 
 const game = ref(null);
 const loading = ref(true);
@@ -51,7 +53,11 @@ const engineThinking = ref(false);
 const actionError = ref('');
 const feedbackEnabled = ref(true);
 
-const quickQuestions = ['¿Qué debería mover?', '¿Qué amenaza tiene el rival?', '¿Cómo está la posición?'];
+const quickQuestions = computed(() => [
+    t('game.quickQuestion1'),
+    t('game.quickQuestion2'),
+    t('game.quickQuestion3'),
+]);
 
 try {
     const stored = window.localStorage.getItem('chess-tutor-feedback');
@@ -68,7 +74,33 @@ watch(feedbackEnabled, (value) => {
     }
 });
 
-const sourceLabels = { manual: 'Manual', screenshot: 'Captura', fen: 'FEN' };
+function sourceLabel(source) {
+    if (source === 'manual') return t('games.sourceManual');
+    if (source === 'screenshot') return t('games.sourceScreenshot');
+    if (source === 'fen') return t('games.sourceFen');
+    return source;
+}
+
+function levelText(level) {
+    const info = engineLevelInfo(level);
+    return t('levels.short', { level: info.level, elo: info.eloLabel });
+}
+
+function formatSan(san) {
+    return localizedSan(san, locale.value);
+}
+
+function localizedLine(list) {
+    return (list || []).map((san) => formatSan(san)).join(' ');
+}
+
+function movesCountText(count) {
+    return count === 1 ? t('game.moveCountOne', { count }) : t('game.moveCountMany', { count });
+}
+
+function classificationLabel(classification) {
+    return t(`classifications.${classification}`);
+}
 
 const initialFen = computed(() => game.value?.initial_fen || START_FEN);
 const userColor = computed(() => game.value?.orientation || 'white');
@@ -119,18 +151,18 @@ const evalWhite = computed(() => analysis.value?.eval_white || null);
 const evalTurn = computed(() => analysis.value?.turn || status.value.turn);
 const evalLabel = computed(() => formatEval(evalWhite.value, evalTurn.value));
 const evalTextClass = computed(() => {
-    if (!evalWhite.value) return 'text-slate-300';
+    if (!evalWhite.value) return 'text-[var(--ink-muted)]';
     const pawns = evalWhiteToPawns(evalWhite.value, evalTurn.value);
-    if (pawns > 0.35) return 'text-emerald-300';
-    if (pawns < -0.35) return 'text-rose-300';
-    return 'text-slate-100';
+    if (pawns > 0.35) return 'text-[var(--ok)]';
+    if (pawns < -0.35) return 'text-[var(--danger)]';
+    return 'text-[var(--ink-soft)]';
 });
 
 const candidateLines = computed(() => {
     const currentFen = fen.value;
     return (analysis.value?.lines || []).slice(0, 3).map((line) => ({
         ...line,
-        described: describeLine(currentFen, line.pv, 7),
+        described: describeLine(currentFen, line.pv, 7, t, locale.value),
     }));
 });
 const candidateArrows = computed(() =>
@@ -144,24 +176,25 @@ const candidateArrows = computed(() =>
         })),
 );
 
-const turnLabel = computed(() => (status.value.turn === 'w' ? 'Blancas' : 'Negras'));
+const turnLabel = computed(() =>
+    status.value.turn === 'w' ? t('common.white') : t('common.black'),
+);
 
 const banner = computed(() => {
     if (!status.value.gameOver) return null;
     if (status.value.checkmate) {
-        const winner = status.value.turn === 'w' ? 'negras' : 'blancas';
-        return `Jaque mate. Ganaron las ${winner}.`;
+        return status.value.turn === 'w' ? t('game.checkmateBlack') : t('game.checkmateWhite');
     }
-    if (status.value.stalemate) return 'Tablas por ahogado.';
-    return 'Tablas.';
+    if (status.value.stalemate) return t('game.stalemate');
+    return t('game.draw');
 });
 
 const hintButtonLabel = computed(() => {
-    if (hintLoading.value) return 'Pensando…';
-    if (hintLevel.value === 0) return 'Pedir pista';
-    if (hintLevel.value === 1) return 'Más concreto';
-    if (hintLevel.value === 2) return 'Decime la jugada';
-    return 'Nueva pista';
+    if (hintLoading.value) return t('game.hintThinking');
+    if (hintLevel.value === 0) return t('game.hint');
+    if (hintLevel.value === 1) return t('game.hintMore');
+    if (hintLevel.value === 2) return t('game.hintSolution');
+    return t('game.hintNew');
 });
 
 const movePairs = computed(() => {
@@ -274,10 +307,6 @@ function evalText(evalValue) {
     return formatEval(evalValue, 'w');
 }
 
-function spanishLine(list) {
-    return (list || []).map(spanishSan).join(' ');
-}
-
 function toggleLine(index) {
     if (expandedLines.value.includes(index)) {
         expandedLines.value = expandedLines.value.filter((i) => i !== index);
@@ -300,7 +329,7 @@ async function runAnalysis(depth = 12, multipv = 3, reportError = false) {
         }
     } catch (e) {
         if (reportError) {
-            actionError.value = `No se pudo analizar la posición: ${e.message}`;
+            actionError.value = t('game.analyzeError', { message: e.message });
         }
     } finally {
         if (seq === analysisSeq) {
@@ -337,7 +366,7 @@ function persistState() {
             }
         })
         .catch((e) => {
-            actionError.value = `No se pudo guardar la partida: ${e.message}`;
+            actionError.value = t('game.saveError', { message: e.message });
         });
     return saveQueue;
 }
@@ -428,10 +457,10 @@ async function evaluateMove(fenBefore, moveEntry, historyBefore) {
             uci: moveEntry.uci,
             move_history: historyBefore,
         });
-        const playedDescription = describeLine(fenBefore, [moveEntry.uci], 1)[0];
+        const playedDescription = describeLine(fenBefore, [moveEntry.uci], 1, t, locale.value)[0];
         res.plain_played = playedDescription?.plain || null;
         res.plain_best = res.best_move
-            ? describeLine(fenBefore, [res.best_move.uci], 1)[0]?.plain || null
+            ? describeLine(fenBefore, [res.best_move.uci], 1, t, locale.value)[0]?.plain || null
             : null;
         proxy.result = res;
 
@@ -466,16 +495,16 @@ async function maybeEngineMove() {
             movetime: level <= 3 ? 350 : 700,
         });
         if (!res || !res.move || !res.fen_after) {
-            throw new Error('El motor devolvió una respuesta inválida.');
+            throw new Error(t('game.engineInvalidResponse'));
         }
         if (isViewingHistory.value || fen.value !== fenNow) return;
 
-        const engineDescription = describeLine(fenNow, [res.move.uci], 1)[0]?.plain || null;
+        const engineDescription = describeLine(fenNow, [res.move.uci], 1, t, locale.value)[0]?.plain || null;
         pushMove({ ...res.move, fen_after: res.fen_after, color: mover, description: engineDescription });
         await persistState();
         autoAnalyze();
     } catch (e) {
-        actionError.value = `No se pudo mover Stockfish: ${e.message}`;
+        actionError.value = t('game.engineMoveError', { message: e.message });
     } finally {
         engineThinking.value = false;
     }
@@ -548,7 +577,7 @@ async function requestHint() {
         });
         hintLevel.value = res.level;
         const hintDescription = res.move
-            ? describeLine(fen.value, [res.move.uci], 1)[0]?.plain || null
+            ? describeLine(fen.value, [res.move.uci], 1, t, locale.value)[0]?.plain || null
             : null;
         hint.value = { ...res, plain: hintDescription };
         highlights.value = res.highlight?.squares || [];
@@ -562,7 +591,7 @@ async function requestHint() {
             arrows.value = [];
         }
     } catch (e) {
-        actionError.value = `No se pudo pedir la pista: ${e.message}`;
+        actionError.value = t('game.hintError', { message: e.message });
     } finally {
         hintLoading.value = false;
     }
@@ -694,10 +723,10 @@ function flipBoard() {
 
 async function deleteGame() {
     if (!game.value) return;
-    if (!window.confirm(`¿Eliminar "${game.value.title}"? Las jugadas y el chat se borran para siempre.`)) return;
+    if (!window.confirm(t('game.deleteConfirm', { title: game.value.title }))) return;
     try {
         await api.deleteGame(game.value.id);
-        router.push('/partidas');
+        router.push('/games');
     } catch (e) {
         actionError.value = e.message;
     }
@@ -705,12 +734,12 @@ async function deleteGame() {
 </script>
 
 <template>
-    <div v-if="loading" class="py-20 text-center text-sm text-slate-400">Cargando partida…</div>
+    <div v-if="loading" class="py-20 text-center text-sm text-[var(--muted)]">{{ t('game.loading') }}</div>
 
     <div v-else-if="loadError" class="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-center">
-        <p class="text-sm text-red-200">{{ loadError }}</p>
-        <RouterLink to="/partidas" class="mt-3 inline-block text-sm font-semibold text-sky-300 hover:text-sky-200">
-            ← Volver a partidas
+        <p class="text-sm text-[var(--danger)]">{{ loadError }}</p>
+        <RouterLink to="/games" class="mt-3 inline-block text-sm font-semibold text-[var(--accent)] hover:text-[var(--accent)]">
+            {{ t('common.backToGames') }}
         </RouterLink>
     </div>
 
@@ -718,32 +747,35 @@ async function deleteGame() {
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
                 <RouterLink
-                    to="/partidas"
-                    class="shrink-0 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                    to="/games"
+                    class="shrink-0 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
                 >
-                    ← Partidas
+                    {{ t('common.backToGames') }}
                 </RouterLink>
                 <div class="min-w-0">
-                    <h1 class="truncate text-xl font-bold tracking-tight text-white">{{ game.title }}</h1>
+                    <h1 class="truncate text-xl font-bold tracking-tight text-[var(--ink-strong)]">{{ game.title }}</h1>
                     <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
                         <span
                             class="rounded-full px-2 py-0.5 font-medium ring-1 ring-inset"
                             :class="
                                 game.mode === 'engine'
-                                    ? 'bg-violet-500/10 text-violet-300 ring-violet-500/25'
-                                    : 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/25'
+                                    ? 'bg-violet-500/10 text-[var(--violet)] ring-violet-500/25'
+                                    : 'bg-emerald-500/10 text-[var(--ok)] ring-emerald-500/25'
                             "
                         >
                             {{
                                 game.mode === 'engine'
-                                    ? `Contra Stockfish · ${engineLevelShortLabel(game.engine_level)} · vos: ${userColor === 'white' ? 'blancas' : 'negras'}`
-                                    : 'Estudio / análisis'
+                                    ? t('game.modeEngine', {
+                                          level: levelText(game.engine_level),
+                                          color: userColor === 'white' ? t('common.whiteLower') : t('common.blackLower'),
+                                      })
+                                    : t('game.modeStudy')
                             }}
                         </span>
-                        <span class="rounded-full bg-white/5 px-2 py-0.5 text-slate-300 ring-1 ring-inset ring-white/10">
-                            {{ sourceLabels[game.source] || game.source }}
+                        <span class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--line)]">
+                            {{ sourceLabel(game.source) }}
                         </span>
-                        <span class="text-slate-500">{{ moves.length }} {{ moves.length === 1 ? 'jugada' : 'jugadas' }}</span>
+                        <span class="text-[var(--muted-2)]">{{ movesCountText(moves.length) }}</span>
                     </div>
                 </div>
             </div>
@@ -751,32 +783,32 @@ async function deleteGame() {
             <div class="flex flex-wrap items-center gap-2">
                 <button
                     type="button"
-                    class="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10"
+                    class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
                     @click="flipBoard"
                 >
-                    Girar tablero
+                    {{ t('game.flipBoard') }}
                 </button>
                 <button
                     type="button"
-                    class="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+                    class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
                     :disabled="!moves.length || engineThinking"
                     @click="undoMove"
                 >
-                    Deshacer
+                    {{ t('game.undo') }}
                 </button>
                 <button
                     type="button"
-                    class="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-1.5 text-xs font-medium text-red-300 transition hover:bg-red-500/15"
+                    class="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-1.5 text-xs font-medium text-[var(--danger)] transition hover:bg-red-500/15"
                     @click="deleteGame"
                 >
-                    Eliminar
+                    {{ t('game.delete') }}
                 </button>
             </div>
         </div>
 
-        <div v-if="actionError" class="mb-4 flex items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+        <div v-if="actionError" class="mb-4 flex items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-[var(--danger)]">
             <span>{{ actionError }}</span>
-            <button type="button" class="text-xs text-red-300/80 hover:text-red-100" @click="actionError = ''">Cerrar</button>
+            <button type="button" class="text-xs text-[var(--danger)] hover:text-[var(--danger)]" @click="actionError = ''">{{ t('game.closeError') }}</button>
         </div>
 
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]">
@@ -797,126 +829,124 @@ async function deleteGame() {
                     </div>
                 </div>
 
-                <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-900/40 px-3 py-2 text-xs">
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs">
                     <div class="flex flex-wrap items-center gap-3">
-                        <span class="text-slate-400">
-                            Turno: <span class="font-semibold text-slate-200">{{ turnLabel }}</span>
+                        <span class="text-[var(--muted)]">
+                            {{ t('game.turn') }} <span class="font-semibold text-[var(--ink)]">{{ turnLabel }}</span>
                         </span>
-                        <span v-if="engineThinking" class="inline-flex items-center gap-1.5 text-violet-300">
+                        <span v-if="engineThinking" class="inline-flex items-center gap-1.5 text-[var(--violet)]">
                             <span class="h-3 w-3 animate-spin rounded-full border-2 border-violet-400/40 border-t-violet-300"></span>
-                            Stockfish está pensando…
+                            {{ t('game.thinking') }}
                         </span>
-                        <span v-else-if="isGameOver" class="font-semibold text-amber-300">{{ banner }}</span>
-                        <span v-else-if="game.mode === 'study'" class="text-slate-500">Podés mover ambos bandos</span>
+                        <span v-else-if="isGameOver" class="font-semibold text-[var(--warn)]">{{ banner }}</span>
+                        <span v-else-if="game.mode === 'study'" class="text-[var(--muted-2)]">{{ t('game.studyMoveHint') }}</span>
                     </div>
-                    <span class="font-mono text-[11px] text-slate-500">{{ status.inCheck && !isGameOver ? 'Jaque' : '' }}</span>
+                    <span class="font-mono text-[11px] text-[var(--muted-2)]">{{ status.inCheck && !isGameOver ? t('game.check') : '' }}</span>
                 </div>
 
                 <div
                     v-if="isViewingHistory"
-                    class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100"
+                    class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--warn)]"
                 >
                     <span>
-                        Estás viendo una posición anterior (después de {{ viewIndex }}
-                        {{ viewIndex === 1 ? 'jugada' : 'jugadas' }} de {{ moves.length }}). Podés mover una pieza para
-                        empezar una rama nueva.
+                        {{ t('game.historyBanner', { index: viewIndex, total: moves.length }) }}
                     </span>
                     <div class="flex flex-wrap items-center gap-2">
                         <button
                             type="button"
-                            class="rounded-lg bg-amber-500/20 px-2.5 py-1 font-semibold text-amber-100 ring-1 ring-inset ring-amber-400/40 transition hover:bg-amber-500/30"
+                            class="rounded-lg bg-amber-500/20 px-2.5 py-1 font-semibold text-[var(--warn)] ring-1 ring-inset ring-amber-400/40 transition hover:bg-amber-500/30"
                             @click="continueFromHere"
                         >
-                            Seguir jugando desde acá
+                            {{ t('game.continueFromHere') }}
                         </button>
                         <button
                             type="button"
-                            class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 font-medium text-slate-100 transition hover:bg-white/10"
+                            class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1 font-medium text-[var(--ink-soft)] transition hover:bg-[var(--surface-hover)]"
                             @click="goLast"
                         >
-                            Volver al final
+                            {{ t('game.backToEnd') }}
                         </button>
                     </div>
                 </div>
 
-                <div v-if="movePairs.length" class="mt-3 rounded-xl border border-white/10 bg-slate-900/40 p-3">
+                <div v-if="movePairs.length" class="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
                     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Jugadas</span>
+                        <span class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">{{ t('game.moves') }}</span>
                         <div class="flex items-center gap-1">
                             <button
                                 type="button"
-                                title="Ir al inicio"
+                                :title="t('game.goStart')"
                                 :disabled="viewIndex === 0"
-                                class="h-6 w-6 rounded-md border border-white/10 bg-white/5 text-xs text-slate-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-30"
+                                class="h-6 w-6 rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-xs text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
                                 @click="goFirst"
                             >
                                 «
                             </button>
                             <button
                                 type="button"
-                                title="Jugada anterior"
+                                :title="t('game.prevMove')"
                                 :disabled="viewIndex === 0"
-                                class="h-6 w-6 rounded-md border border-white/10 bg-white/5 text-xs text-slate-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-30"
+                                class="h-6 w-6 rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-xs text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
                                 @click="goPrev"
                             >
                                 ‹
                             </button>
-                            <span class="min-w-[4.5rem] text-center text-[11px] tabular-nums text-slate-400">
+                            <span class="min-w-[4.5rem] text-center text-[11px] tabular-nums text-[var(--muted)]">
                                 {{ viewIndex }} / {{ moves.length }}
                             </span>
                             <button
                                 type="button"
-                                title="Jugada siguiente"
+                                :title="t('game.nextMove')"
                                 :disabled="viewIndex >= moves.length"
-                                class="h-6 w-6 rounded-md border border-white/10 bg-white/5 text-xs text-slate-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-30"
+                                class="h-6 w-6 rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-xs text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
                                 @click="goNext"
                             >
                                 ›
                             </button>
                             <button
                                 type="button"
-                                title="Ir al final"
+                                :title="t('game.goEnd')"
                                 :disabled="viewIndex >= moves.length"
-                                class="h-6 w-6 rounded-md border border-white/10 bg-white/5 text-xs text-slate-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-30"
+                                class="h-6 w-6 rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-xs text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
                                 @click="goLast"
                             >
                                 »
                             </button>
                         </div>
                     </div>
-                    <div class="thin-scroll flex max-h-28 flex-wrap content-start gap-x-3 gap-y-1 overflow-y-auto font-mono text-xs text-slate-300">
+                    <div class="thin-scroll flex max-h-28 flex-wrap content-start gap-x-3 gap-y-1 overflow-y-auto font-mono text-xs text-[var(--ink-muted)]">
                         <span v-for="pair in movePairs" :key="pair.n" class="whitespace-nowrap">
-                            <span class="text-slate-500">{{ pair.n }}.</span>
+                            <span class="text-[var(--muted-2)]">{{ pair.n }}.</span>
                             <button
                                 v-if="pair.w"
                                 type="button"
-                                class="ml-1 rounded px-1 py-0.5 transition hover:bg-white/10"
-                                :class="viewIndex - 1 === pair.w.index ? 'bg-sky-500/25 text-sky-100' : ''"
-                                :title="pair.w.move.description || spanishSan(pair.w.move.san)"
+                                class="ml-1 rounded px-1 py-0.5 transition hover:bg-[var(--surface-hover)]"
+                                :class="viewIndex - 1 === pair.w.index ? 'bg-sky-500/25 text-[var(--accent)]' : ''"
+                                :title="pair.w.move.description || formatSan(pair.w.move.san)"
                                 @click="goToView(pair.w.index + 1)"
                             >
-                                {{ spanishSan(pair.w.move.san) }}
+                                {{ formatSan(pair.w.move.san) }}
                                 <span
                                     v-if="pair.w.move.evaluation"
                                     class="ml-0.5 font-bold"
                                     :style="{ color: classArrowColor(pair.w.move.evaluation.classification) }"
-                                    :title="pair.w.move.evaluation.label"
+                                    :title="classificationLabel(pair.w.move.evaluation.classification)"
                                 >{{ classMark(pair.w.move.evaluation.classification) }}</span>
                             </button>
                             <button
                                 v-if="pair.b"
                                 type="button"
-                                class="ml-1 rounded px-1 py-0.5 transition hover:bg-white/10"
-                                :class="viewIndex - 1 === pair.b.index ? 'bg-sky-500/25 text-sky-100' : ''"
-                                :title="pair.b.move.description || spanishSan(pair.b.move.san)"
+                                class="ml-1 rounded px-1 py-0.5 transition hover:bg-[var(--surface-hover)]"
+                                :class="viewIndex - 1 === pair.b.index ? 'bg-sky-500/25 text-[var(--accent)]' : ''"
+                                :title="pair.b.move.description || formatSan(pair.b.move.san)"
                                 @click="goToView(pair.b.index + 1)"
                             >
-                                {{ spanishSan(pair.b.move.san) }}
+                                {{ formatSan(pair.b.move.san) }}
                                 <span
                                     v-if="pair.b.move.evaluation"
                                     class="ml-0.5 font-bold"
                                     :style="{ color: classArrowColor(pair.b.move.evaluation.classification) }"
-                                    :title="pair.b.move.evaluation.label"
+                                    :title="classificationLabel(pair.b.move.evaluation.classification)"
                                 >{{ classMark(pair.b.move.evaluation.classification) }}</span>
                             </button>
                         </span>
@@ -926,57 +956,57 @@ async function deleteGame() {
             </section>
 
             <aside class="flex min-w-0 flex-col gap-4">
-                <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 shadow-xl">
+                <div class="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xl">
                     <div class="flex items-center justify-between gap-2">
-                        <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Análisis</h2>
-                        <span class="text-[11px] text-slate-400">
-                            {{ analyzing ? 'Analizando…' : analysis ? `Profundidad ${analysis.depth}` : 'Sin análisis' }}
+                        <h2 class="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]">{{ t('game.analysisTitle') }}</h2>
+                        <span class="text-[11px] text-[var(--muted)]">
+                            {{ analyzing ? t('game.analyzing') : analysis ? t('game.depth', { depth: analysis.depth }) : t('game.noAnalysis') }}
                         </span>
                     </div>
 
                     <div class="mt-3 flex items-center gap-3">
                         <div class="text-2xl font-bold tabular-nums" :class="evalTextClass">{{ evalLabel }}</div>
-                        <div class="text-[11px] leading-snug text-slate-400">
-                            {{ describeEval(evalWhite, evalTurn) || 'Evaluación (blancas)' }}<br />
-                            Turno: {{ turnLabel }}
+                        <div class="text-[11px] leading-snug text-[var(--muted)]">
+                            {{ describeEval(evalWhite, evalTurn, t) || t('game.evalFallback') }}<br />
+                            {{ t('game.turn') }} {{ turnLabel }}
                         </div>
                         <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
                             <button
                                 type="button"
                                 :disabled="!candidateArrows.length"
-                                title="Muestra las mejores jugadas con flechas numeradas y de colores"
+                                :title="t('game.showArrows')"
                                 class="rounded-lg border px-3 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40"
                                 :class="
                                     showCandidateArrows
-                                        ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
-                                        : 'border-white/10 bg-white/5 text-slate-200 hover:bg-white/10'
+                                        ? 'border-sky-500/50 bg-sky-500/15 text-[var(--accent)]'
+                                        : 'border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] hover:bg-[var(--surface-hover)]'
                                 "
                                 @click="toggleCandidateArrows"
                             >
-                                {{ showCandidateArrows ? 'Ocultar flechas' : 'Ver flechas' }}
+                                {{ showCandidateArrows ? t('game.hideArrows') : t('game.showArrows') }}
                             </button>
                             <button
                                 type="button"
                                 :disabled="analyzing"
-                                class="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+                                class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
                                 @click="manualAnalyze"
                             >
-                                Analizar a fondo
+                                {{ t('game.analyzeDeeply') }}
                             </button>
                         </div>
                     </div>
 
-                    <div v-if="candidateLines.length" class="mt-3 space-y-2 rounded-lg bg-slate-950/60 px-3 py-2 text-xs">
+                    <div v-if="candidateLines.length" class="mt-3 space-y-2 rounded-lg bg-[var(--surface-inset)] px-3 py-2 text-xs">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                                Mejores jugadas ({{ candidateLines.length }})
+                            <span class="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-2)]">
+                                {{ t('game.bestMoves', { count: candidateLines.length }) }}
                             </span>
                             <button
                                 type="button"
-                                class="text-[10px] text-slate-400 underline decoration-dotted underline-offset-2 transition hover:text-slate-200"
+                                class="text-[10px] text-[var(--muted)] underline decoration-dotted underline-offset-2 transition hover:text-[var(--ink)]"
                                 @click="showNotation = !showNotation"
                             >
-                                {{ showNotation ? 'Ocultar notación' : 'Mostrar notación' }}
+                                {{ showNotation ? t('game.hideNotation') : t('game.showNotation') }}
                             </button>
                         </div>
                         <div
@@ -985,43 +1015,43 @@ async function deleteGame() {
                             class="flex items-start gap-2"
                         >
                             <span
-                                class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold leading-none text-white"
+                                class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold leading-none text-[var(--ink-strong)]"
                                 :style="{ backgroundColor: candidateColor(index) }"
                             >
                                 {{ index + 1 }}
                             </span>
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-baseline gap-x-1.5">
-                                    <span class="font-semibold text-slate-100">
-                                        {{ line.described[0]?.plain || spanishSan(line.pv_san?.[0]) }}
+                                    <span class="font-semibold text-[var(--ink-soft)]">
+                                        {{ line.described[0]?.plain || formatSan(line.pv_san?.[0]) }}
                                     </span>
-                                    <span v-if="showNotation" class="font-mono text-[10px] text-slate-500">
-                                        {{ line.described[0]?.san || spanishSan(line.pv_san?.[0]) }}
+                                    <span v-if="showNotation" class="font-mono text-[10px] text-[var(--muted-2)]">
+                                        {{ line.described[0]?.san || formatSan(line.pv_san?.[0]) }}
                                     </span>
                                 </div>
-                                <div class="mt-0.5 text-[11px] text-slate-400">
-                                    {{ describeEval(line.score_white, analysis?.turn) }}
+                                <div class="mt-0.5 text-[11px] text-[var(--muted)]">
+                                    {{ describeEval(line.score_white, analysis?.turn, t) }}
                                 </div>
                                 <template v-if="line.described.length > 1">
                                     <button
                                         type="button"
-                                        class="mt-1 text-[11px] text-sky-400 transition hover:text-sky-300"
+                                        class="mt-1 text-[11px] text-[var(--accent)] transition hover:text-[var(--accent)]"
                                         @click="toggleLine(index)"
                                     >
-                                        {{ expandedLines.includes(index) ? 'Ocultar continuación' : 'Ver continuación' }}
+                                        {{ expandedLines.includes(index) ? t('game.hideContinuation') : t('game.showContinuation') }}
                                     </button>
                                     <div
                                         v-if="expandedLines.includes(index)"
-                                        class="mt-1 space-y-0.5 text-[11px] text-slate-400"
+                                        class="mt-1 space-y-0.5 text-[11px] text-[var(--muted)]"
                                     >
                                         <div v-for="(move, j) in line.described.slice(1)" :key="j">
                                             · {{ move.plain }}
-                                            <span v-if="showNotation" class="font-mono text-slate-500">{{ move.san }}</span>
+                                            <span v-if="showNotation" class="font-mono text-[var(--muted-2)]">{{ move.san }}</span>
                                         </div>
                                     </div>
                                 </template>
                             </div>
-                            <span class="ml-auto shrink-0 rounded-full bg-white/5 px-2 py-0.5 text-[11px] tabular-nums text-slate-300">
+                            <span class="ml-auto shrink-0 rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[11px] tabular-nums text-[var(--ink-muted)]">
                                 {{ evalText(line.score_white) }}
                             </span>
                         </div>
@@ -1031,58 +1061,55 @@ async function deleteGame() {
                         <button
                             type="button"
                             :disabled="hintLoading || isGameOver"
-                            class="flex-1 rounded-lg bg-emerald-500/15 px-3 py-2 text-sm font-semibold text-emerald-300 ring-1 ring-inset ring-emerald-500/30 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+                            class="flex-1 rounded-lg bg-emerald-500/15 px-3 py-2 text-sm font-semibold text-[var(--ok)] ring-1 ring-inset ring-emerald-500/30 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-40"
                             @click="requestHint"
                         >
                             {{ hintButtonLabel }}
                         </button>
-                        <span v-if="hint" class="text-xs text-slate-400">Pista {{ hint.level }}/3</span>
+                        <span v-if="hint" class="text-xs text-[var(--muted)]">{{ t('game.hintLevel', { level: hint.level }) }}</span>
                     </div>
 
-                    <div v-if="hint" class="mt-3 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-sm leading-relaxed text-emerald-100">
+                    <div v-if="hint" class="mt-3 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-sm leading-relaxed text-[var(--ok)]">
                         {{ hint.text }}
-                        <div v-if="hint.move" class="mt-1 text-xs text-emerald-300/80">
-                            Jugada sugerida:
-                            <span class="font-semibold">{{ hint.plain || spanishSan(hint.move.san) }}</span>
-                            <span class="font-mono">({{ spanishSan(hint.move.san) }})</span>
-                            · flecha verde con el número 1 en el tablero
+                        <div v-if="hint.move" class="mt-1 text-xs text-[var(--ok)]">
+                            {{ t('game.suggestedMove') }}
+                            <span class="font-semibold">{{ hint.plain || formatSan(hint.move.san) }}</span>
+                            <span class="font-mono">({{ formatSan(hint.move.san) }})</span>
+                            · {{ t('game.arrowHint') }}
                         </div>
-                        <div v-else-if="hint.level === 2" class="mt-1 text-xs text-emerald-300/80">
-                            La casilla resaltada en ámbar indica la pieza que conviene mover.
+                        <div v-else-if="hint.level === 2" class="mt-1 text-xs text-[var(--ok)]">
+                            {{ t('game.amberHint') }}
                         </div>
                     </div>
 
-                    <div v-if="banner" class="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-200">
+                    <div v-if="banner" class="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-[var(--warn)]">
                         {{ banner }}
                     </div>
                 </div>
 
-                <div class="flex min-h-[24rem] flex-1 flex-col rounded-2xl border border-white/10 bg-slate-900/60 p-4 shadow-xl">
+                <div class="flex min-h-[24rem] flex-1 flex-col rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xl">
                     <div class="flex items-center justify-between gap-2">
-                        <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Tutor</h2>
-                        <label class="flex cursor-pointer select-none items-center gap-2 text-xs text-slate-400">
+                        <h2 class="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]">{{ t('game.tutorTitle') }}</h2>
+                        <label class="flex cursor-pointer select-none items-center gap-2 text-xs text-[var(--muted)]">
                             <input
                                 type="checkbox"
                                 :checked="feedbackEnabled"
                                 class="accent-emerald-500"
                                 @change="toggleFeedback($event.target.checked)"
                             />
-                            Explicar mis jugadas
+                            {{ t('game.explainMoves') }}
                         </label>
                     </div>
 
                     <div ref="feedEl" class="thin-scroll mt-3 flex max-h-[27rem] min-h-[16rem] flex-1 flex-col gap-3 overflow-y-auto pr-1">
-                        <div v-if="feed.length === 0" class="text-sm text-slate-400">
-                            <p>
-                                Preguntale lo que quieras sobre la posición actual. El tutor usa el análisis de Stockfish para
-                                responderte.
-                            </p>
+                        <div v-if="feed.length === 0" class="text-sm text-[var(--muted)]">
+                            <p>{{ t('game.emptyChat') }}</p>
                             <div class="mt-3 flex flex-wrap gap-2">
                                 <button
                                     v-for="q in quickQuestions"
                                     :key="q"
                                     type="button"
-                                    class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-200 transition hover:bg-white/10"
+                                    class="rounded-full border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1 text-xs text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
                                     @click="quickAsk(q)"
                                 >
                                     {{ q }}
@@ -1101,77 +1128,77 @@ async function deleteGame() {
                                     :class="
                                         item.role === 'user'
                                             ? 'rounded-br-sm bg-sky-600/80 text-white'
-                                            : 'rounded-bl-sm bg-slate-800 text-slate-100 ring-1 ring-white/5'
+                                            : 'rounded-bl-sm bg-[var(--surface-2)] text-[var(--ink-soft)] ring-1 ring-[var(--line-soft)]'
                                     "
                                 >
                                     {{ item.content }}
                                     <span
                                         v-if="item.role === 'assistant' && item.source === 'engine'"
-                                        class="mt-1 block text-[10px] text-slate-500"
+                                        class="mt-1 block text-[10px] text-[var(--muted-2)]"
                                     >
-                                        Respuesta sin IA (motor local)
+                                        {{ t('game.localEngineReply') }}
                                     </span>
                                 </div>
                             </div>
 
-                            <div v-else-if="item.kind === 'feedback'" class="rounded-xl border border-white/10 bg-slate-950/50 p-3 text-sm">
-                                <div v-if="item.loading" class="flex items-center gap-2 text-slate-400">
+                            <div v-else-if="item.kind === 'feedback'" class="rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] p-3 text-sm">
+                                <div v-if="item.loading" class="flex items-center gap-2 text-[var(--muted)]">
                                     <span class="h-3 w-3 animate-spin rounded-full border-2 border-slate-500 border-t-transparent"></span>
-                                    Evaluando {{ item.san }}…
+                                    {{ t('game.evaluating', { san: item.san }) }}
                                 </div>
-                                <div v-else-if="item.error" class="text-xs text-amber-300">
-                                    No se pudo evaluar {{ item.san }}: {{ item.error }}
+                                <div v-else-if="item.error" class="text-xs text-[var(--warn)]">
+                                    {{ t('game.evalFailed', { san: item.san, error: item.error }) }}
                                 </div>
                                 <div v-else-if="item.result">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <span class="text-sm font-semibold text-white">{{ spanishSan(item.result.played?.san) }}</span>
+                                        <span class="text-sm font-semibold text-[var(--ink-strong)]">{{ formatSan(item.result.played?.san) }}</span>
                                         <span
                                             class="rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset"
                                             :class="classStyle(item.result.classification)"
                                         >
-                                            {{ item.result.label }}
+                                            {{ classificationLabel(item.result.classification) }}
                                         </span>
-                                        <span class="ml-auto text-[11px] tabular-nums text-slate-400">
+                                        <span class="ml-auto text-[11px] tabular-nums text-[var(--muted)]">
                                             {{ evalText(item.result.eval_before_white) }} → {{ evalText(item.result.eval_after_white) }}
                                         </span>
                                     </div>
-                                    <div v-if="item.result.plain_played" class="mt-1 text-[11px] text-slate-400">
+                                    <div v-if="item.result.plain_played" class="mt-1 text-[11px] text-[var(--muted)]">
                                         {{ item.result.plain_played }}
                                     </div>
-                                    <p class="mt-2 leading-relaxed text-slate-200">{{ item.result.explanation }}</p>
+                                    <p class="mt-2 leading-relaxed text-[var(--ink)]">{{ item.result.explanation }}</p>
                                     <p
                                         v-if="
                                             item.result.best_move &&
                                             item.result.classification !== 'best' &&
                                             item.result.classification !== 'excellent'
                                         "
-                                        class="mt-1.5 text-xs text-slate-400"
+                                        class="mt-1.5 text-xs text-[var(--muted)]"
                                     >
-                                        Mejor jugada:
-                                        <span class="font-semibold text-slate-200">{{ spanishSan(item.result.best_move.san) }}</span>
+                                        {{ t('game.bestMove') }}
+                                        <span class="font-semibold text-[var(--ink)]">{{ formatSan(item.result.best_move.san) }}</span>
                                         <span v-if="item.result.plain_best">— {{ item.result.plain_best }}</span>
                                         <span v-if="item.result.best_line_san?.length">
-                                            · línea {{ spanishLine(item.result.best_line_san.slice(0, 5)) }}
+                                            · {{ t('game.line', { line: localizedLine(item.result.best_line_san.slice(0, 5)) }) }}
                                         </span>
                                     </p>
                                     <div class="mt-2 flex flex-wrap items-center gap-2">
                                         <button
                                             type="button"
-                                            class="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-white/10"
+                                            class="rounded-md border border-[var(--line)] bg-[var(--surface-soft)] px-2 py-1 text-[11px] font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
                                             @click="toggleFeedbackArrows(item)"
                                         >
-                                            {{ activeFeedbackId === item.id ? 'Ocultar flechas' : 'Ver flechas en tablero' }}
+                                            {{ activeFeedbackId === item.id ? t('game.hideFeedbackArrows') : t('game.showFeedbackArrows') }}
                                         </button>
                                         <span
                                             v-if="activeFeedbackId === item.id"
-                                            class="inline-flex flex-wrap items-center gap-3 text-[10px] text-slate-400"
+                                            class="inline-flex flex-wrap items-center gap-3 text-[10px] text-[var(--muted)]"
                                         >
                                             <span class="inline-flex items-center gap-1">
                                                 <span
                                                     class="h-2 w-2 rounded-full"
                                                     :style="{ backgroundColor: classArrowColor(item.result.classification) }"
                                                 ></span>
-                                                tu jugada (T)
+                                                {{ t('game.legendYourMove') }}
                                             </span>
                                             <span
                                                 v-if="
@@ -1181,22 +1208,22 @@ async function deleteGame() {
                                                 class="inline-flex items-center gap-1"
                                             >
                                                 <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
-                                                mejor jugada (1)
+                                                {{ t('game.legendBestMove') }}
                                             </span>
                                         </span>
                                     </div>
-                                    <span v-if="item.result.source === 'engine'" class="mt-1 block text-[10px] text-slate-500">
-                                        Explicación del motor local
+                                    <span v-if="item.result.source === 'engine'" class="mt-1 block text-[10px] text-[var(--muted-2)]">
+                                        {{ t('game.localEngineExplanation') }}
                                     </span>
                                 </div>
                             </div>
                         </template>
 
                         <div v-if="chatLoading" class="flex justify-start">
-                            <div class="rounded-2xl rounded-bl-sm bg-slate-800 px-3 py-2 text-sm text-slate-300 ring-1 ring-white/5">
+                            <div class="rounded-2xl rounded-bl-sm bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--ink-muted)] ring-1 ring-[var(--line-soft)]">
                                 <span class="inline-flex items-center gap-2">
                                     <span class="h-3 w-3 animate-spin rounded-full border-2 border-slate-500 border-t-transparent"></span>
-                                    Pensando…
+                                    {{ t('game.thinkingChat') }}
                                 </span>
                             </div>
                         </div>
@@ -1206,8 +1233,8 @@ async function deleteGame() {
                         <textarea
                             v-model="chatInput"
                             rows="2"
-                            placeholder="Preguntale al tutor: ¿qué muevo?, ¿por qué?"
-                            class="thin-scroll flex-1 resize-none rounded-xl border border-white/10 bg-slate-950/70 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500/60 focus:outline-none"
+                            :placeholder="t('game.chatPlaceholder')"
+                            class="thin-scroll flex-1 resize-none rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 text-sm text-[var(--ink-soft)] placeholder:text-[var(--muted-2)] focus:border-sky-500/60 focus:outline-none"
                             @keydown.enter.exact.prevent="sendChat"
                         ></textarea>
                         <button
@@ -1215,7 +1242,7 @@ async function deleteGame() {
                             :disabled="chatLoading || !chatInput.trim()"
                             class="rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
                         >
-                            Enviar
+                            {{ t('game.send') }}
                         </button>
                     </form>
                 </div>

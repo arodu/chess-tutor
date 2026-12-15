@@ -12,29 +12,19 @@ export const ENGINE_LEVEL_ELO = [600, 750, 900, 1050, 1200, 1350, 1500, 1650, 18
 export function engineLevelInfo(level) {
     const raw = Number(level);
     const value = Number.isFinite(raw) ? Math.max(0, Math.min(20, Math.round(raw))) : 5;
-    let label = 'Experto';
-    if (value <= 3) label = 'Principiante';
-    else if (value <= 7) label = 'Fácil';
-    else if (value <= 11) label = 'Medio';
-    else if (value <= 15) label = 'Difícil';
+    let bandKey = 'expert';
+    if (value <= 3) bandKey = 'beginner';
+    else if (value <= 7) bandKey = 'easy';
+    else if (value <= 11) bandKey = 'medium';
+    else if (value <= 15) bandKey = 'hard';
 
     const elo = ENGINE_LEVEL_ELO[value];
     return {
         level: value,
-        label,
+        bandKey,
         elo,
         eloLabel: value === 20 ? `${elo}+` : String(elo),
     };
-}
-
-export function engineLevelLabel(level) {
-    const info = engineLevelInfo(level);
-    return `${info.label} · nivel ${info.level} · ≈ ${info.eloLabel} Elo`;
-}
-
-export function engineLevelShortLabel(level) {
-    const info = engineLevelInfo(level);
-    return `nivel ${info.level} (≈ ${info.eloLabel} Elo)`;
 }
 
 export function normalizeFenInput(fen) {
@@ -153,15 +143,16 @@ export function buildPgn(initialFen, moves) {
     }
 }
 
-export function relativeTime(value) {
+export function relativeTime(value, locale = 'en') {
     if (!value) return '';
     const date = new Date(value);
     const diff = (Date.now() - date.getTime()) / 1000;
-    if (diff < 60) return 'recién';
-    if (diff < 3600) return `hace ${Math.floor(diff / 60)} min`;
-    if (diff < 86400) return `hace ${Math.floor(diff / 3600)} h`;
-    if (diff < 86400 * 7) return `hace ${Math.floor(diff / 86400)} d`;
-    return date.toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' });
+    const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+    if (diff < 60) return rtf.format(0, 'second');
+    if (diff < 3600) return rtf.format(-Math.floor(diff / 60), 'minute');
+    if (diff < 86400) return rtf.format(-Math.floor(diff / 3600), 'hour');
+    if (diff < 86400 * 7) return rtf.format(-Math.floor(diff / 86400), 'day');
+    return new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
 }
 
 export const CANDIDATE_ARROW_COLORS = ['#22c55e', '#3b82f6', '#f59e0b'];
@@ -185,19 +176,19 @@ export const CLASSIFICATION_ARROW_COLORS = {
 };
 
 export const CLASSIFICATION_STYLES = {
-    best: { label: 'Mejor jugada', classes: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30' },
-    excellent: { label: 'Excelente', classes: 'bg-green-500/15 text-green-300 ring-green-500/30' },
-    good: { label: 'Buena', classes: 'bg-lime-500/15 text-lime-300 ring-lime-500/30' },
-    inaccuracy: { label: 'Imprecisión', classes: 'bg-amber-500/15 text-amber-300 ring-amber-500/30' },
-    mistake: { label: 'Error', classes: 'bg-orange-500/15 text-orange-300 ring-orange-500/30' },
-    blunder: { label: 'Error grave', classes: 'bg-red-500/15 text-red-300 ring-red-500/30' },
+    best: 'bg-emerald-500/15 text-[var(--ok)] ring-emerald-500/30',
+    excellent: 'bg-green-500/15 text-[var(--ok)] ring-green-500/30',
+    good: 'bg-lime-500/15 text-[var(--ok)] ring-lime-500/30',
+    inaccuracy: 'bg-amber-500/15 text-[var(--warn)] ring-amber-500/30',
+    mistake: 'bg-orange-500/15 text-[var(--warn)] ring-orange-500/30',
+    blunder: 'bg-red-500/15 text-[var(--danger)] ring-red-500/30',
 };
 
 /**
  * Checks whether a chess position "makes sense" (plausible/legal).
  * It does not block practice: it only returns a diagnostic for the UI.
  */
-export function evaluatePosition(fen) {
+export function evaluatePosition(fen, t) {
     const raw = (fen || '').trim();
     const parts = raw ? raw.split(/\s+/) : [];
     const placement = parts[0] || '';
@@ -248,26 +239,25 @@ export function evaluatePosition(fen) {
 
     const errors = [];
     const warnings = [];
-    const colorName = (color) => (color === 'w' ? 'blancas' : 'negras');
-    const colorMasc = (color) => (color === 'w' ? 'blancos' : 'negros');
-    const promoText = (n) => (n === 1 ? '1 promoción' : `${n} promociones`);
-    const pawnText = (n) => (n === 1 ? '1 peón' : `${n} peones`);
+    const colorName = (color) => t(color === 'w' ? 'position.colorWhite' : 'position.colorBlack');
+    const colorMasc = (color) => t(color === 'w' ? 'position.colorWhiteM' : 'position.colorBlackM');
+    const colorFem = (color) => t(color === 'w' ? 'position.colorWhiteF' : 'position.colorBlackF');
+    const promoText = (n) => t(n === 1 ? 'position.promoOne' : 'position.promoMany', { count: n });
+    const pawnText = (n) => t(n === 1 ? 'position.pawnOne' : 'position.pawnMany', { count: n });
 
     if (counts.w.k !== 1 || counts.b.k !== 1) {
-        errors.push(
-            `Tiene que haber exactamente un rey por bando (hay ${counts.w.k} rey blanco y ${counts.b.k} rey negro).`,
-        );
+        errors.push(t('position.errorKings', { white: counts.w.k, black: counts.b.k }));
     }
 
     for (const color of ['w', 'b']) {
         const c = counts[color];
         if (c.p > 8) {
-            errors.push(`Hay ${c.p} peones ${colorMasc(color)}: el máximo posible es 8.`);
+            errors.push(t('position.errorPawnsMax', { count: c.p, color: colorMasc(color) }));
         }
 
         const total = c.k + c.q + c.r + c.b + c.n + c.p;
         if (total > 16) {
-            errors.push(`Hay ${total} piezas ${colorName(color)}: el máximo posible es 16.`);
+            errors.push(t('position.errorPiecesMax', { count: total, color: colorName(color) }));
         }
 
         const reqQ = Math.max(0, c.q - 1);
@@ -281,54 +271,87 @@ export function evaluatePosition(fen) {
 
         if (required > missingPawns) {
             const excess = [];
-            if (reqQ > 0) excess.push(`${c.q} damas`);
-            if (reqR > 0) excess.push(`${c.r} torres`);
-            if (reqN > 0) excess.push(`${c.n} caballos`);
+            if (reqQ > 0) excess.push(t('position.queens', { count: c.q }));
+            if (reqR > 0) excess.push(t('position.rooks', { count: c.r }));
+            if (reqN > 0) excess.push(t('position.knights', { count: c.n }));
             if (reqB > 0) {
                 const light = bishopColors[color].light;
                 const dark = bishopColors[color].dark;
                 const detail = [];
-                if (light > 1) detail.push(`${light} en casillas claras`);
-                if (dark > 1) detail.push(`${dark} en casillas oscuras`);
-                excess.push(`${c.b} alfiles (${detail.join(' y ')})`);
+                if (light > 1) detail.push(t('position.bishopLight', { count: light }));
+                if (dark > 1) detail.push(t('position.bishopDark', { count: dark }));
+                excess.push(
+                    t('position.bishops', {
+                        count: c.b,
+                        detail: detail.join(` ${t('position.and')} `),
+                    }),
+                );
             }
             const missingText =
                 missingPawns === 0
-                    ? 'no falta ningún peón para promocionar'
-                    : `solo ${missingPawns === 1 ? 'falta 1 peón' : `faltan ${missingPawns} peones`} para promocionar`;
+                    ? t('position.missingNone')
+                    : missingPawns === 1
+                      ? t('position.missingOne')
+                      : t('position.missingMany', { count: missingPawns });
 
             errors.push(
-                `Material de las ${colorName(color)} imposible: ${excess.join(', ')} requiere ${promoText(required)}, pero ${missingText}.`,
+                t('position.errorMaterial', {
+                    color: colorFem(color),
+                    excess: excess.join(', '),
+                    promotions: promoText(required),
+                    missing: missingText,
+                }),
             );
         } else if (required > 0) {
             if (reqQ > 0) {
                 warnings.push(
-                    `${c.q} damas ${colorName(color)}: posible solo con ${promoText(reqQ)} (${pawnText(missingPawns)} menos).`,
+                    t('position.warnQueens', {
+                        count: c.q,
+                        color: colorFem(color),
+                        promotions: promoText(reqQ),
+                        pawns: pawnText(missingPawns),
+                    }),
                 );
             }
             if (reqR > 0) {
-                warnings.push(`${c.r} torres ${colorName(color)}: posible solo con ${promoText(reqR)}.`);
+                warnings.push(
+                    t('position.warnRooks', {
+                        count: c.r,
+                        color: colorFem(color),
+                        promotions: promoText(reqR),
+                    }),
+                );
             }
             if (reqN > 0) {
-                warnings.push(`${c.n} caballos ${colorMasc(color)}: posible solo con ${promoText(reqN)}.`);
+                warnings.push(
+                    t('position.warnKnights', {
+                        count: c.n,
+                        color: colorMasc(color),
+                        promotions: promoText(reqN),
+                    }),
+                );
             }
             if (reqBLight > 0) {
                 warnings.push(
-                    `${bishopColors[color].light} alfiles ${colorMasc(color)} en casillas claras: uno tendría que ser promocionado.`,
+                    t('position.warnBishopsLight', {
+                        count: bishopColors[color].light,
+                        color: colorMasc(color),
+                    }),
                 );
             }
             if (reqBDark > 0) {
                 warnings.push(
-                    `${bishopColors[color].dark} alfiles ${colorMasc(color)} en casillas oscuras: uno tendría que ser promocionado.`,
+                    t('position.warnBishopsDark', {
+                        count: bishopColors[color].dark,
+                        color: colorMasc(color),
+                    }),
                 );
             }
         }
     }
 
     if (badPawns.length > 0) {
-        errors.push(
-            `Hay peones en la primera o última fila (${badPawns.join(', ')}): no es una posición legal.`,
-        );
+        errors.push(t('position.errorBadPawns', { squares: badPawns.join(', ') }));
     }
 
     const whiteKing = pieces.find((p) => p.color === 'w' && p.type === 'k');
@@ -340,7 +363,7 @@ export function evaluatePosition(fen) {
         const dr = Math.abs(whiteKing.rank - blackKing.rank);
         if (df <= 1 && dr <= 1) {
             kingsAdjacent = true;
-            errors.push('Los reyes están en casillas adyacentes: es imposible.');
+            errors.push(t('position.errorKingsAdjacent'));
         }
     }
 
@@ -372,7 +395,10 @@ export function evaluatePosition(fen) {
             if (otherInCheck) {
                 const otherColor = turn === 'w' ? 'b' : 'w';
                 errors.push(
-                    `El rey de las ${colorName(otherColor)} está en jaque pero mueven las ${colorName(turn)}: la posición sería ilegal.`,
+                    t('position.errorKingInCheck', {
+                        other: colorFem(otherColor),
+                        turn: colorFem(turn),
+                    }),
                 );
             }
         } catch {
@@ -381,49 +407,58 @@ export function evaluatePosition(fen) {
     }
 
     if (errors.length > 0) {
-        return { status: 'invalid', title: 'Posición sin sentido', details: [...errors, ...warnings] };
+        return {
+            status: 'invalid',
+            title: t('position.invalid'),
+            details: [...errors, ...warnings],
+        };
     }
     if (warnings.length > 0) {
-        return { status: 'warning', title: 'Posición posible, pero inusual', details: warnings };
+        return { status: 'warning', title: t('position.warning'), details: warnings };
     }
-    return { status: 'ok', title: 'Posición con sentido', details: [] };
+    return { status: 'ok', title: t('position.ok'), details: [] };
 }
 
-const PIECE_NAMES_ES = { p: 'Peón', n: 'Caballo', b: 'Alfil', r: 'Torre', q: 'Dama', k: 'Rey' };
-const PIECE_LOWER_ES = { p: 'peón', n: 'caballo', b: 'alfil', r: 'torre', q: 'dama', k: 'rey' };
+const PIECE_KEYS = { p: 'p', n: 'n', b: 'b', r: 'r', q: 'q', k: 'k' };
 
 /** Converts English SAN notation (Nf3, Qxd4, Bb5) to Spanish notation (Cf3, Dxd4, Ab5). */
-export function spanishSan(san) {
+export function localizedSan(san, lang = 'en') {
     if (!san) return '';
+    if (lang !== 'es') return san;
     if (san.startsWith('O-O')) return san;
 
     const map = { K: 'R', Q: 'D', R: 'T', B: 'A', N: 'C' };
     let out = san.replace(/^[KQRBN]/, (ch) => map[ch] || ch);
     out = out.replace(/=([QRBN])/g, (_, ch) => `=${map[ch]}`);
-
     return out;
 }
 
-/** Describes a chess.js move in plain Spanish: "Caballo g1 → f3", "Peón e2 → e4". */
-export function describeMove(move) {
+/** Describes a chess.js move in plain language: "Knight g1 → f3". */
+export function describeMove(move, t) {
     const san = move.san || '';
-    if (san.startsWith('O-O-O')) return 'Enroque largo (rey y torre)';
-    if (san.startsWith('O-O')) return 'Enroque corto (rey y torre)';
+    if (san.startsWith('O-O-O')) return t('move.castleLong');
+    if (san.startsWith('O-O')) return t('move.castleShort');
 
-    const piece = PIECE_NAMES_ES[move.piece] || 'Pieza';
+    const piece = t(`pieces.${PIECE_KEYS[move.piece] || 'unknown'}`);
     let text = `${piece} ${move.from} → ${move.to}`;
-    if (move.promotion) text += ` (corona ${PIECE_LOWER_ES[move.promotion] || 'dama'})`;
-    if (move.captured) text += ` · captura ${PIECE_LOWER_ES[move.captured] || 'pieza'}`;
-    if (san.includes('#')) text += ' · ¡jaque mate!';
-    else if (san.includes('+')) text += ' · jaque';
+    if (move.promotion) {
+        const promoPiece = t(`pieces.${PIECE_KEYS[move.promotion] || 'unknown'}`).toLowerCase();
+        text += t('move.promotes', { piece: promoPiece });
+    }
+    if (move.captured) {
+        const capturedPiece = t(`pieces.${PIECE_KEYS[move.captured] || 'unknown'}`).toLowerCase();
+        text += t('move.captures', { piece: capturedPiece });
+    }
+    if (san.includes('#')) text += t('move.checkmate');
+    else if (san.includes('+')) text += t('move.check');
 
     return text;
 }
 
 /**
- * Walks a UCI line from a FEN and returns plain-Spanish descriptions and Spanish SAN.
+ * Walks a UCI line from a FEN and returns plain-language descriptions and localized SAN.
  */
-export function describeLine(fen, pv, limit = 6) {
+export function describeLine(fen, pv, limit = 6, t, lang = 'en') {
     const out = [];
     try {
         const chess = new Chess(fen);
@@ -435,8 +470,8 @@ export function describeLine(fen, pv, limit = 6) {
             const move = chess.move(input);
             if (!move) break;
             out.push({
-                plain: describeMove(move),
-                san: spanishSan(move.san),
+                plain: describeMove(move, t),
+                san: localizedSan(move.san, lang),
                 uci,
                 from: move.from,
                 to: move.to,
@@ -450,20 +485,22 @@ export function describeLine(fen, pv, limit = 6) {
 }
 
 /** Plain-language phrase for an evaluation expressed from White's perspective. */
-export function describeEval(evalWhite, turn = 'w') {
+export function describeEval(evalWhite, turn = 'w', t) {
     if (!evalWhite) return '';
     if (evalWhite.type === 'mate') {
         const value = evalWhite.value;
         if (value === 0) {
-            return turn === 'w' ? 'Jaque mate de las negras' : 'Jaque mate de las blancas';
+            return t(turn === 'w' ? 'eval.checkmateBlack' : 'eval.checkmateWhite');
         }
-        return value > 0 ? `Mate para las blancas en ${value}` : `Mate para las negras en ${Math.abs(value)}`;
+        return value > 0
+            ? t('eval.mateWhite', { value })
+            : t('eval.mateBlack', { value: Math.abs(value) });
     }
     const pawns = evalWhite.value / 100;
     const abs = Math.abs(pawns);
-    if (abs < 0.4) return 'Posición equilibrada';
-    const side = pawns > 0 ? 'las blancas' : 'las negras';
-    if (abs < 1) return `Ligera ventaja de ${side}`;
-    if (abs < 3) return `Ventaja de ${side}`;
-    return `Ventaja decisiva de ${side}`;
+    if (abs < 0.4) return t('eval.balanced');
+    const side = pawns > 0 ? 'White' : 'Black';
+    if (abs < 1) return t('eval.slight' + side);
+    if (abs < 3) return t('eval.advantage' + side);
+    return t('eval.decisive' + side);
 }

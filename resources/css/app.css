@@ -5,10 +5,76 @@
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
 
+:root {
+    color-scheme: dark;
+    --app-bg: #020617;
+    --header: rgba(2, 6, 23, 0.8);
+    --surface: rgba(15, 23, 42, 0.5);
+    --surface-2: #1e293b;
+    --surface-inset: rgba(2, 6, 23, 0.65);
+    --surface-hover: rgba(255, 255, 255, 0.1);
+    --surface-soft: rgba(255, 255, 255, 0.05);
+    --surface-soft-2: rgba(255, 255, 255, 0.03);
+    --overlay: rgba(2, 6, 23, 0.7);
+    --line: rgba(255, 255, 255, 0.1);
+    --line-strong: rgba(255, 255, 255, 0.15);
+    --line-soft: rgba(255, 255, 255, 0.05);
+    --ink: #f8fafc;
+    --ink-strong: #ffffff;
+    --ink-soft: #e2e8f0;
+    --ink-muted: #cbd5e1;
+    --muted: #94a3b8;
+    --muted-2: #64748b;
+    --accent: #7dd3fc;
+    --accent-strong: #38bdf8;
+    --ok: #6ee7b7;
+    --warn: #fcd34d;
+    --danger: #fca5a5;
+    --violet: #c4b5fd;
+    --glow-1: rgba(59, 130, 246, 0.12);
+    --glow-2: rgba(16, 185, 129, 0.08);
+}
+
+html.light {
+    color-scheme: light;
+    --app-bg: #f8fafc;
+    --header: rgba(248, 250, 252, 0.85);
+    --surface: rgba(255, 255, 255, 0.88);
+    --surface-2: #e2e8f0;
+    --surface-inset: rgba(241, 245, 249, 0.9);
+    --surface-hover: rgba(15, 23, 42, 0.06);
+    --surface-soft: rgba(15, 23, 42, 0.045);
+    --surface-soft-2: rgba(15, 23, 42, 0.03);
+    --overlay: rgba(15, 23, 42, 0.45);
+    --line: rgba(15, 23, 42, 0.12);
+    --line-strong: rgba(15, 23, 42, 0.22);
+    --line-soft: rgba(15, 23, 42, 0.06);
+    --ink: #0f172a;
+    --ink-strong: #020617;
+    --ink-soft: #1e293b;
+    --ink-muted: #334155;
+    --muted: #475569;
+    --muted-2: #64748b;
+    --accent: #0369a1;
+    --accent-strong: #0284c7;
+    --ok: #047857;
+    --warn: #b45309;
+    --danger: #b91c1c;
+    --violet: #6d28d9;
+    --glow-1: rgba(59, 130, 246, 0.08);
+    --glow-2: rgba(16, 185, 129, 0.06);
+}
+
+html {
+    background-color: var(--app-bg);
+}
+
 body {
+    background-color: var(--app-bg);
+    color: var(--ink);
     background-image:
-        radial-gradient(circle at 15% 0%, rgba(59, 130, 246, 0.12), transparent 40%),
-        radial-gradient(circle at 85% 10%, rgba(16, 185, 129, 0.08), transparent 35%);
+        radial-gradient(circle at 15% 0%, var(--glow-1), transparent 40%),
+        radial-gradient(circle at 85% 10%, var(--glow-2), transparent 35%);
     background-attachment: fixed;
 }
 
@@ -17,7 +83,7 @@ body {
     width: 6px;
 }
 .thin-scroll::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.3);
+    background: color-mix(in srgb, var(--muted) 40%, transparent);
     border-radius: 9999px;
 }
 .thin-scroll::-webkit-scrollbar-track {

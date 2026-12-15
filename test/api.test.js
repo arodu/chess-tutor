@@ -35,8 +35,8 @@ async function startTestApp(overrides = {}) {
         fs.rmSync(dir, { recursive: true, force: true });
     };
 
-    const request = async (pathname, { method = 'GET', body } = {}) => {
-        const headers = { Accept: 'application/json' };
+    const request = async (pathname, { method = 'GET', body, headers: extraHeaders = {} } = {}) => {
+        const headers = { Accept: 'application/json', ...extraHeaders };
         if (body !== undefined) headers['Content-Type'] = 'application/json';
         const response = await fetch(`${baseUrl}${pathname}`, {
             method,
@@ -192,7 +192,7 @@ test('generates a default title when missing', async (t) => {
     assert.equal(data.mode, 'study');
     assert.equal(data.source, 'manual');
     assert.equal(data.orientation, 'white');
-    assert.match(data.title, /^Partida \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
+    assert.match(data.title, /^Game \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
 });
 
 test('chat uses the local engine fallback and persists messages', async (t) => {
@@ -211,7 +211,7 @@ test('chat uses the local engine fallback and persists messages', async (t) => {
     assert.equal(chat.data.user_message.role, 'user');
     assert.equal(chat.data.user_message.content, '¿Qué debería mover?');
     assert.equal(chat.data.assistant_message.role, 'assistant');
-    assert.match(chat.data.assistant_message.content, /El tutor conversacional con IA no está configurado/);
+    assert.match(chat.data.assistant_message.content, /The conversational AI tutor is not configured/);
 
     const show = await ctx.request(`/api/games/${gameId}`);
     assert.equal(show.data.messages.length, 2);
@@ -270,7 +270,7 @@ test('hint levels progress from concept to exact move', async (t) => {
     assert.equal(level1.data.level, 1);
     assert.equal(level1.data.move, null);
     assert.equal(level1.data.source, 'engine');
-    assert.match(level1.data.text, /^Pista:/);
+    assert.match(level1.data.text, /^Hint:/);
 
     const level2 = await ctx.request('/api/tutor/hint', {
         method: 'POST',
@@ -278,7 +278,7 @@ test('hint levels progress from concept to exact move', async (t) => {
     });
     assert.equal(level2.status, 200);
     assert.equal(level2.data.move, null);
-    assert.match(level2.data.text, /(peón|caballo|dama|torre|alfil|rey|enroque)/);
+    assert.match(level2.data.text, /(pawn|knight|queen|rook|bishop|king|castle)/);
 
     const level3 = await ctx.request('/api/tutor/hint', {
         method: 'POST',
@@ -306,7 +306,7 @@ test('explain classifies a blunder and shows a better move', async (t) => {
     assert.ok(data.explanation.length > 0);
     assert.ok(data.best_move.san);
     assert.ok(data.loss_pawns > 0);
-    assert.match(data.explanation, /puntos de evaluación/);
+    assert.match(data.explanation, /evaluation points/);
 
     const analysis = await ctx.request('/api/analyze', {
         method: 'POST',
@@ -414,6 +414,58 @@ async function uploadScreenshot(baseUrl, fields = {}, includeFile = true) {
     const response = await fetch(`${baseUrl}/api/import/screenshot`, { method: 'POST', body: form });
     return { status: response.status, data: await response.json() };
 }
+
+test('supports Spanish responses via the app language header', async (t) => {
+    const ctx = await startTestApp();
+    t.after(() => ctx.close());
+    const headers = { 'X-App-Language': 'es' };
+
+    const created = await ctx.request('/api/games', { method: 'POST', body: {}, headers });
+    assert.equal(created.status, 201);
+    assert.match(created.data.title, /^Partida \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
+
+    const hint = await ctx.request('/api/tutor/hint', {
+        method: 'POST',
+        body: { fen: START_FEN, level: 1 },
+        headers,
+    });
+    assert.equal(hint.status, 200);
+    assert.match(hint.data.text, /^Pista:/);
+
+    const explain = await ctx.request('/api/tutor/explain', {
+        method: 'POST',
+        body: { fen: START_FEN, uci: 'f2f3' },
+        headers,
+    });
+    assert.equal(explain.status, 200);
+    assert.match(explain.data.explanation, /puntos de evaluación/);
+});
+
+test('accepts a per-user LLM API key from the request header', async (t) => {
+    const { fn, calls } = mockFetchOnce(llmResponse('BYOK hint'));
+    const ctx = await startTestApp({
+        llm: { baseUrl: 'http://llm.test/v1', apiKey: '', model: 'fast' },
+        fetch: fn,
+    });
+    t.after(() => ctx.close());
+
+    const withoutKey = await ctx.request('/api/health');
+    assert.equal(withoutKey.data.llm_available, false);
+
+    const withKey = await ctx.request('/api/health', { headers: { 'X-LLM-API-Key': 'user-key' } });
+    assert.equal(withKey.data.llm_available, true);
+
+    const hint = await ctx.request('/api/tutor/hint', {
+        method: 'POST',
+        body: { fen: START_FEN, level: 1 },
+        headers: { 'X-LLM-API-Key': 'user-key' },
+    });
+    assert.equal(hint.status, 200);
+    assert.equal(hint.data.source, 'llm');
+    assert.equal(hint.data.text, 'BYOK hint');
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].options.headers.Authorization, 'Bearer user-key');
+});
 
 test('screenshot import returns 503 when vision is not configured', async (t) => {
     const ctx = await startTestApp();
