@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue';
 import { Chess } from 'chess.js';
 import { useI18n } from 'vue-i18n';
 import { describeMove } from '../chessUtils';
+import { settings } from '../settings';
+import { getBoardTheme } from '../boardThemes';
 
 const { t } = useI18n();
 
@@ -19,6 +21,7 @@ const emit = defineEmits(['move']);
 
 const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const base = import.meta.env.BASE_URL || '/';
+const boardTheme = computed(() => getBoardTheme(settings.boardTheme));
 const selected = ref(null);
 const targets = ref([]);
 
@@ -197,7 +200,7 @@ const arrowShapes = computed(() =>
                 :key="sq.square"
                 type="button"
                 class="relative flex items-center justify-center outline-none"
-                :style="{ backgroundColor: sq.isLight ? '#f0d9b5' : '#b58863' }"
+                :style="{ backgroundColor: sq.isLight ? boardTheme.light : boardTheme.dark }"
                 :aria-label="sq.square"
                 @click="onSquareClick(sq.square)"
             >
@@ -216,7 +219,7 @@ const arrowShapes = computed(() =>
 
                 <img
                     v-if="sq.piece"
-                    :src="`${base}pieces/cburnett/${sq.piece.color}${sq.piece.type.toUpperCase()}.svg`"
+                    :src="`${base}pieces/${settings.pieceSet}/${sq.piece.color}${sq.piece.type.toUpperCase()}.svg`"
                     alt=""
                     draggable="false"
                     class="pointer-events-none relative z-10 h-[88%] w-[88%] select-none"

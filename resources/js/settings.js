@@ -1,4 +1,5 @@
 import { reactive, watch } from 'vue';
+import { BOARD_THEME_IDS, PIECE_SETS } from './boardThemes.js';
 
 const STORAGE_KEY = 'chess-tutor-settings';
 
@@ -7,6 +8,8 @@ const DEFAULT_SETTINGS = {
     language: 'en',
     defaultEngineLevel: 5,
     llmApiKey: '',
+    boardTheme: 'classic',
+    pieceSet: 'cburnett',
 };
 
 function normalizeSettings(raw) {
@@ -16,8 +19,10 @@ function normalizeSettings(raw) {
     const level = Number.parseInt(String(input.defaultEngineLevel ?? 5), 10);
     const defaultEngineLevel = Number.isFinite(level) ? Math.max(0, Math.min(20, level)) : 5;
     const llmApiKey = typeof input.llmApiKey === 'string' ? input.llmApiKey : '';
+    const boardTheme = BOARD_THEME_IDS.includes(input.boardTheme) ? input.boardTheme : 'classic';
+    const pieceSet = PIECE_SETS.includes(input.pieceSet) ? input.pieceSet : 'cburnett';
 
-    return { theme, language, defaultEngineLevel, llmApiKey };
+    return { theme, language, defaultEngineLevel, llmApiKey, boardTheme, pieceSet };
 }
 
 function loadSettings() {

@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { evaluatePosition } from '../chessUtils';
+import { settings } from '../settings';
+import { getBoardTheme } from '../boardThemes';
 
 const { t } = useI18n();
 
@@ -15,6 +17,7 @@ const emit = defineEmits(['update:fen']);
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const base = import.meta.env.BASE_URL || '/';
+const boardTheme = computed(() => getBoardTheme(settings.boardTheme));
 const VALID_PIECES = new Set(['p', 'n', 'b', 'r', 'q', 'k']);
 const PALETTE = [
     { color: 'w', type: 'k' },
@@ -322,13 +325,14 @@ const hintText = computed(() => {
                     v-for="p in whitePalette"
                     :key="`w-${p.type}`"
                     type="button"
-                    class="flex h-8 w-8 items-center justify-center rounded-md bg-[#f0d9b5] transition hover:bg-[#f6e3c4]"
+                    class="flex h-8 w-8 items-center justify-center rounded-md transition hover:brightness-105"
+                    :style="{ backgroundColor: boardTheme.light }"
                     :class="isToolActive(p) ? 'ring-2 ring-sky-400' : ''"
                     :title="t('board.addWhiteTitle', { piece: p.type.toUpperCase() })"
                     @click="toggleTool(p)"
                 >
                     <img
-                        :src="`${base}pieces/cburnett/w${p.type.toUpperCase()}.svg`"
+                        :src="`${base}pieces/${settings.pieceSet}/w${p.type.toUpperCase()}.svg`"
                         alt=""
                         draggable="false"
                         class="h-6 w-6 select-none"
@@ -341,13 +345,14 @@ const hintText = computed(() => {
                     v-for="p in blackPalette"
                     :key="`b-${p.type}`"
                     type="button"
-                    class="flex h-8 w-8 items-center justify-center rounded-md bg-[#f0d9b5] transition hover:bg-[#f6e3c4]"
+                    class="flex h-8 w-8 items-center justify-center rounded-md transition hover:brightness-105"
+                    :style="{ backgroundColor: boardTheme.light }"
                     :class="isToolActive(p) ? 'ring-2 ring-sky-400' : ''"
                     :title="t('board.addBlackTitle', { piece: p.type.toUpperCase() })"
                     @click="toggleTool(p)"
                 >
                     <img
-                        :src="`${base}pieces/cburnett/b${p.type.toUpperCase()}.svg`"
+                        :src="`${base}pieces/${settings.pieceSet}/b${p.type.toUpperCase()}.svg`"
                         alt=""
                         draggable="false"
                         class="h-6 w-6 select-none"
@@ -379,7 +384,7 @@ const hintText = computed(() => {
                     :key="sq.square"
                     type="button"
                     class="relative flex items-center justify-center outline-none"
-                    :style="{ backgroundColor: sq.isLight ? '#f0d9b5' : '#b58863' }"
+                    :style="{ backgroundColor: sq.isLight ? boardTheme.light : boardTheme.dark }"
                     :aria-label="sq.square"
                     :draggable="!!sq.piece && !tool"
                     @dragstart="onDragStart(sq.square, $event)"
@@ -392,7 +397,7 @@ const hintText = computed(() => {
 
                     <img
                         v-if="sq.piece"
-                        :src="`${base}pieces/cburnett/${sq.piece.color}${sq.piece.type.toUpperCase()}.svg`"
+                        :src="`${base}pieces/${settings.pieceSet}/${sq.piece.color}${sq.piece.type.toUpperCase()}.svg`"
                         alt=""
                         draggable="false"
                         class="pointer-events-none relative z-10 h-[88%] w-[88%] select-none"
