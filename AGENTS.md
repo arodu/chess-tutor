@@ -1,0 +1,56 @@
+# AGENTS — chess-tutor
+
+Chess tutor with a Node.js 26 backend (Express 5 + built-in `node:sqlite`) and a Vue 3 SPA
+(Vite + Tailwind v4), using Stockfish and an optional OpenAI-compatible LLM.
+Repo lives at `~/labs/chess-tutor` and is deployed in the homelab at
+`https://priv.arodu.dev/chess/` (no app auth; Cloudflare Access at the edge).
+
+## Commands
+
+```bash
+npm test                      # API/tutor tests (real Stockfish, mocked LLM/vision)
+npm run build                 # build frontend to dist/
+npm run dev                   # Node API on :3000 + Vite dev server
+npm start                     # serve API + built frontend on :3000
+bin/install-stockfish.sh      # download Stockfish GPLv3 to bin/stockfish (gitignored)
+```
+
+## Architecture
+
+- `server/app.js`: Express routes for CRUD `/api/games`, `/api/games/:id/chat`, `/api/analyze`,
+  `/api/tutor/hint|explain|engine-move`, `/api/import/screenshot`, `/api/health`, `/up`, static SPA
+  serving.
+- `server/stockfish.js`: UCI client via `child_process.spawn` (1 thread, hash 16 MB). Always returns
+  evaluation from White's perspective (`eval_white`) and `lines[].pv_san`.
+- `server/tutor.js`: 3-level hints, move classification by evaluation loss
+  (best/excellent/good/inaccuracy/mistake/blunder), chat and prompts. There is **always** a
+  deterministic fallback if the LLM is not configured or fails.
+- `server/llm.js`: OpenAI-compatible client (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`,
+  `LLM_VISION_MODEL`). In the homelab it points to `http://llm-gateway:4010/v1`.
+- `server/screenshot.js`: vision → JSON with FEN → normalization/validation with `server/chess.js`;
+  never assumes the model's FEN is valid.
+- `server/chess.js`: uses `chess.js` (BSD-2-Clause) for FEN, legality, SAN and position status.
+- Frontend: `resources/js/views/GameView.vue` orchestrates board, analysis, hints, feedback and chat;
+  `components/ChessBoard.vue` renders the board, selection, legal moves, arrows (`arrows`) and
+  highlights (`highlights`). Client-side move legality uses `chess.js`; the frontend persists `fen`,
+  `moves` and `pgn` via `PATCH /api/games/:id`.
+
+## Conventions
+
+- Code, comments, tests and documentation are in English. UI copy, prompts and user-facing API
+  messages are in Spanish.
+- The frontend must use `import.meta.env.BASE_URL` for API routes, router and pieces (the app is
+  served under `/chess/` in the homelab; in local dev it is `/`). Do not hardcode absolute `/api` or
+  `/pieces` paths.
+- Styles use Tailwind v4 in `resources/css/app.css`; Vue components use `<script setup>`.
+- Do not commit or push without an explicit request (`~/.config/opencode/ALWAYS.md`).
+- Do not version `bin/stockfish` (GPLv3 binary, downloaded) or `.env`.
+
+## Deploy
+
+`Dockerfile` is multi-stage using the cached homelab `node:26-slim` image: the assets stage builds
+the frontend with `VITE_BASE_PATH=/chess/` and the runtime stage installs Stockfish via apt, serves
+`server/` plus built `dist/`, and listens on port 3000. `docker-compose.yml` uses SQLite in volume
+`chess-tutor-data`; `docker-compose.edge.yml` connects alias `chess-tutor` to the `edge` network.
+Caddy needs `handle_path /chess/*` → `chess-tutor:3000` (host `priv.arodu.dev`). Deploy is via
+GitHub Actions + the panel webhook (`homelab-home`, `build` mode).

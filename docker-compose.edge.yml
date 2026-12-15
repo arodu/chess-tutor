@@ -1,0 +1,12 @@
+services:
+  app:
+    networks:
+      default: {}
+      edge:
+        aliases:
+          - chess-tutor
+
+networks:
+  edge:
+    external: true
+    name: edge

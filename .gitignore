@@ -1,0 +1,22 @@
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+/.vscode
+/.idea
+/auth.json
+/dist
+/node_modules
+/public/build
+/public/hot
+/public/storage
+_ide_helper.php
+Homestead.json
+Homestead.yaml
+Thumbs.db
+
+# Chess Tutor
+/bin/stockfish
+/bin/engine/
+/data/

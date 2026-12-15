@@ -1,0 +1,122 @@
+import { ServiceError } from './errors.js';
+
+export class LlmClient {
+    constructor(config) {
+        this.config = config;
+    }
+
+    textAvailable() {
+        return this.configured();
+    }
+
+    visionAvailable() {
+        return this.configured();
+    }
+
+    configured() {
+        const llm = this.config.llm;
+        return (
+            typeof llm.baseUrl === 'string' &&
+            llm.baseUrl !== '' &&
+            typeof llm.apiKey === 'string' &&
+            llm.apiKey !== ''
+        );
+    }
+
+    async chat(messages, model = null, maxTokens = 800, temperature = 0.3) {
+        return this.complete({
+            model: model || this.config.llm.model,
+            messages,
+            max_tokens: maxTokens,
+            temperature,
+        });
+    }
+
+    async vision(imageDataUrl, prompt, maxTokens = 1000) {
+        return this.complete({
+            model: this.config.llm.visionModel,
+            messages: [
+                {
+                    role: 'user',
+                    content: [
+                        { type: 'text', text: prompt },
+                        { type: 'image_url', image_url: { url: imageDataUrl } },
+                    ],
+                },
+            ],
+            max_tokens: maxTokens,
+            temperature: 0.1,
+        });
+    }
+
+    async complete(payload) {
+        if (!this.configured()) {
+            throw new ServiceError('El tutor IA no está configurado (faltan LLM_BASE_URL y/o LLM_API_KEY).');
+        }
+
+        const llm = this.config.llm;
+        const url = `${String(llm.baseUrl).replace(/\/+$/, '')}/chat/completions`;
+        const timeoutMs = Math.max(1, Number(llm.timeout) || 60) * 1000;
+        const fetchImpl = llm.fetch || globalThis.fetch;
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+        let response;
+        try {
+            response = await fetchImpl(url, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${llm.apiKey}`,
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(payload),
+                signal: controller.signal,
+            });
+        } catch (error) {
+            throw new ServiceError(`No se pudo contactar al proveedor de IA: ${error.message}`);
+        } finally {
+            clearTimeout(timer);
+        }
+
+        const bodyText = await response.text();
+        if (!response.ok) {
+            const body = String(bodyText || '').slice(0, 300);
+            throw new ServiceError(`El proveedor de IA respondió HTTP ${response.status}: ${body}`);
+        }
+
+        let json;
+        try {
+            json = JSON.parse(bodyText);
+        } catch {
+            throw new ServiceError('El proveedor de IA devolvió una respuesta inválida.');
+        }
+
+        let content = json?.choices?.[0]?.message?.content;
+        if (Array.isArray(content)) {
+            const parts = [];
+            for (const part of content) {
+                if (part && typeof part === 'object' && typeof part.text === 'string') parts.push(part.text);
+                else if (typeof part === 'string') parts.push(part);
+            }
+            content = parts.join('');
+        }
+
+        if (typeof content !== 'string' || content.trim() === '') {
+            const finishReason = json?.choices?.[0]?.finish_reason;
+            console.warn('LLM returned an empty response', {
+                model: payload.model ?? null,
+                finish_reason: finishReason,
+                usage: json?.usage,
+            });
+            const hint =
+                finishReason === 'length'
+                    ? ' El modelo agotó max_tokens antes de responder; subí LLM_VISION_MAX_TOKENS o usá un modelo sin razonamiento.'
+                    : '';
+            throw new ServiceError(`El proveedor de IA devolvió una respuesta vacía.${hint}`);
+        }
+
+        return content.trim();
+    }
+}

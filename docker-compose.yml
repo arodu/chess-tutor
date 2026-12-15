@@ -1,0 +1,45 @@
+name: chess-tutor
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        VITE_BASE_PATH: /chess/
+    image: chess-tutor:local
+    container_name: chess-tutor
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DB_DATABASE: /var/lib/chess-tutor/database.sqlite
+      STOCKFISH_PATH: /usr/games/stockfish
+      CHESS_ANALYSIS_DEPTH: ${CHESS_ANALYSIS_DEPTH:-12}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://llm-gateway:4010/v1}
+      LLM_MODEL: ${LLM_MODEL:-fast}
+      LLM_VISION_MODEL: ${LLM_VISION_MODEL:-vision}
+    expose:
+      - "3000"
+    volumes:
+      - chess-tutor-data:/var/lib/chess-tutor
+    mem_limit: 768m
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/up').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  chess-tutor-data:
