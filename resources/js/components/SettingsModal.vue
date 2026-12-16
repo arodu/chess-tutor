@@ -1,14 +1,15 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Gauge, LayoutGrid, Moon, Palette, Sun, X } from '@lucide/vue';
+import { api } from '../api';
 import { settings } from '../settings.js';
 import { engineLevelInfo } from '../chessUtils.js';
 import { BOARD_THEMES, BOARD_THEME_IDS, PIECE_SETS } from '../themes/boards.js';
 import { THEMES, themeDescription, themeLabel } from '../themes/index.js';
 import { LOCALES } from '../locales/index.js';
 
-defineProps({
+const props = defineProps({
     open: { type: Boolean, default: false },
 });
 
@@ -17,6 +18,37 @@ const emit = defineEmits(['close']);
 const { t, locale } = useI18n();
 const activeTab = ref('appearance');
 const base = import.meta.env.BASE_URL || '/';
+const health = ref(null);
+
+const llmAvailable = computed(() => !health.value || health.value.llm_available !== false);
+
+async function refreshHealth() {
+    try {
+        health.value = await api.health();
+    } catch {
+        health.value = null;
+    }
+}
+
+watch(
+    () => props.open,
+    (isOpen) => {
+        if (isOpen) refreshHealth();
+    },
+    { immediate: true },
+);
+
+watch(llmAvailable, (available) => {
+    if (!available) settings.explainMoves = false;
+});
+
+function onExplainMovesChange(event) {
+    if (!llmAvailable.value) {
+        settings.explainMoves = false;
+        return;
+    }
+    settings.explainMoves = event.target.checked;
+}
 
 const levelInfo = computed(() => engineLevelInfo(settings.defaultEngineLevel));
 const bandLabel = computed(() => t(`levels.bands.${levelInfo.value.bandKey}`));
@@ -398,6 +430,35 @@ function selectTheme(theme) {
                         />
                         <span class="mt-1 block text-xs text-[var(--muted-2)]">
                             {{ t('settings.defaultLevelHelp') }} {{ t('levels.eloHint') }}
+                        </span>
+                    </label>
+
+                    <label
+                        class="flex items-start gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface-soft-2)] px-3 py-2.5 transition"
+                        :class="
+                            llmAvailable
+                                ? 'cursor-pointer hover:bg-[var(--surface-soft)]'
+                                : 'cursor-not-allowed opacity-60'
+                        "
+                    >
+                        <input
+                            type="checkbox"
+                            class="mt-0.5 accent-sky-500 disabled:cursor-not-allowed"
+                            :checked="llmAvailable && settings.explainMoves"
+                            :disabled="!llmAvailable"
+                            @change="onExplainMovesChange"
+                        />
+                        <span class="min-w-0">
+                            <span class="block text-xs font-medium text-[var(--ink-muted)]">
+                                {{ t('settings.explainMoves') }}
+                            </span>
+                            <span class="mt-0.5 block text-[11px] leading-snug text-[var(--muted)]">
+                                {{
+                                    llmAvailable
+                                        ? t('settings.explainMovesHelp')
+                                        : t('settings.explainMovesUnavailable')
+                                }}
+                            </span>
                         </span>
                     </label>
                 </section>

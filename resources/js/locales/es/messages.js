@@ -70,6 +70,9 @@ export default {
         quickGameColorWhite: 'Blancas',
         quickGameColorBlack: 'Negras',
         quickGameColorRandom: 'Aleatorio',
+        explainMoves: 'Explicar mis jugadas automáticamente',
+        explainMovesHelp: 'Valor predeterminado para nuevas partidas. También puedes activarlo solo para una partida desde el panel Tutor.',
+        explainMovesUnavailable: 'No disponible: el tutor IA no está configurado en el servidor.',
         savedAutomatically: 'Los cambios se guardan automáticamente.',
         open: 'Abrir configuración',
     },
@@ -421,6 +424,9 @@ export default {
         amberHint: 'La casilla resaltada en ámbar indica la pieza que conviene mover.',
         tutorTitle: 'Tutor',
         explainMoves: 'Explicar mis jugadas',
+        tutorNotConfiguredTitle: 'Tutor IA no configurado',
+        tutorNotConfiguredBody:
+            'El chat y las explicaciones automáticas de jugadas están deshabilitados porque el servidor no tiene un LLM configurado. El análisis y las pistas de Stockfish siguen disponibles.',
         emptyChat:
             'Pregúntale lo que quieras sobre la posición actual. El tutor usa el análisis de Stockfish para responderte.',
         evaluating: 'Evaluando {san}…',

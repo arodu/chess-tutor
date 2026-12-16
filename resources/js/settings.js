@@ -12,6 +12,7 @@ const DEFAULT_SETTINGS = {
     defaultEngineLevel: 5,
     quickMode: 'engine',
     quickColor: 'random',
+    explainMoves: false,
     boardTheme: 'classic',
     pieceSet: 'cburnett',
 };
@@ -27,6 +28,7 @@ function normalizeSettings(raw) {
     const quickColor = ['white', 'black', 'random'].includes(input.quickColor)
         ? input.quickColor
         : DEFAULT_SETTINGS.quickColor;
+    const explainMoves = input.explainMoves === true;
     const linkBoardToTheme = input.linkBoardToTheme === true;
     const boardTheme = BOARD_THEME_IDS.includes(input.boardTheme) ? input.boardTheme : 'classic';
     const pieceSet = PIECE_SETS.includes(input.pieceSet) ? input.pieceSet : 'cburnett';
@@ -38,6 +40,7 @@ function normalizeSettings(raw) {
         defaultEngineLevel,
         quickMode,
         quickColor,
+        explainMoves,
         linkBoardToTheme,
         boardTheme,
         pieceSet,

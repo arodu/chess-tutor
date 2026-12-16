@@ -70,6 +70,9 @@ export default {
         quickGameColorWhite: 'White',
         quickGameColorBlack: 'Black',
         quickGameColorRandom: 'Random',
+        explainMoves: 'Explain my moves automatically',
+        explainMovesHelp: 'Default for new games. You can still enable it for a specific game from the Tutor panel.',
+        explainMovesUnavailable: 'Unavailable: the AI tutor is not configured on the server.',
         savedAutomatically: 'Changes are saved automatically.',
         open: 'Open settings',
     },
@@ -421,6 +424,9 @@ export default {
         amberHint: 'The amber highlighted square shows the piece to move.',
         tutorTitle: 'Tutor',
         explainMoves: 'Explain my moves',
+        tutorNotConfiguredTitle: 'AI tutor not configured',
+        tutorNotConfiguredBody:
+            'Chat and automatic move explanations are disabled because the server has no LLM configured. Stockfish analysis and hints are still available.',
         emptyChat:
             'Ask anything about the current position. The tutor uses the Stockfish analysis to answer.',
         evaluating: 'Evaluating {san}…',

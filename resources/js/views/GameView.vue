@@ -87,7 +87,8 @@ const chatInput = ref('');
 const chatLoading = ref(false);
 const engineThinking = ref(false);
 const actionError = ref('');
-const feedbackEnabled = ref(true);
+const llmAvailable = ref(true);
+const feedbackEnabled = ref(settings.explainMoves === true);
 const downloadOpen = ref(false);
 const downloadMenuEl = ref(null);
 const editingTitle = ref(false);
@@ -108,21 +109,6 @@ const quickQuestions = computed(() => [
     t('game.quickQuestion2'),
     t('game.quickQuestion3'),
 ]);
-
-try {
-    const stored = window.localStorage.getItem('chess-tutor-feedback');
-    if (stored !== null) feedbackEnabled.value = stored === '1';
-} catch {
-    // localStorage unavailable
-}
-
-watch(feedbackEnabled, (value) => {
-    try {
-        window.localStorage.setItem('chess-tutor-feedback', value ? '1' : '0');
-    } catch {
-        // ignore
-    }
-});
 
 function sourceLabel(source) {
     if (source === 'manual') return t('games.sourceManual');
@@ -410,9 +396,17 @@ function feedbackItemFromMove(move) {
 async function load() {
     loading.value = true;
     loadError.value = '';
+    const healthPromise = api.health().catch(() => null);
+    const applyHealth = (healthData) => {
+        if (healthData && typeof healthData.llm_available === 'boolean') {
+            llmAvailable.value = healthData.llm_available;
+        }
+        if (!llmAvailable.value) feedbackEnabled.value = false;
+    };
     if (isPuzzle.value) {
         try {
-            const data = await api.dailyPuzzle();
+            const [data, healthData] = await Promise.all([api.dailyPuzzle(), healthPromise]);
+            applyHealth(healthData);
             game.value = data.game;
             const loadedMoves = Array.isArray(data.game?.moves) ? data.game.moves : [];
             mainMoves.value = loadedMoves.map((move, index) => ({
@@ -423,6 +417,7 @@ async function load() {
             activeLineId.value = 'main';
             puzzleData.value = data.puzzle;
             puzzleState.value = { status: 'playing', nextIndex: 0, wrong: false, busy: false };
+            feedbackEnabled.value = settings.explainMoves === true && llmAvailable.value;
             viewIndex.value = moves.value.length;
             feed.value = [];
             loading.value = false;
@@ -434,8 +429,13 @@ async function load() {
         return;
     }
     try {
-        const data = takePendingGame(props.id) || (await api.getGame(props.id));
+        const [data, healthData] = await Promise.all([
+            takePendingGame(props.id) || api.getGame(props.id),
+            healthPromise,
+        ]);
+        applyHealth(healthData);
         game.value = data;
+        feedbackEnabled.value = settings.explainMoves === true && llmAvailable.value;
         const loadedMoves = Array.isArray(data.moves) ? data.moves : [];
         mainMoves.value = loadedMoves.map((move, index) => ({
             ...move,
@@ -491,8 +491,16 @@ function scrollFeed() {
 }
 
 function toggleFeedback(on) {
+    if (!llmAvailable.value) {
+        feedbackEnabled.value = false;
+        return;
+    }
     feedbackEnabled.value = on;
 }
+
+watch(llmAvailable, (available) => {
+    if (!available) feedbackEnabled.value = false;
+});
 
 function classStyle(classification) {
     return (CLASSIFICATION_STYLES[classification] || CLASSIFICATION_STYLES.good).classes;
@@ -715,7 +723,7 @@ async function onBoardMove(payload) {
     await persistState();
     autoAnalyze();
 
-    if (isUserMove && feedbackEnabled.value) {
+    if (isUserMove && feedbackEnabled.value && llmAvailable.value) {
         evaluateMove(fenBefore, entry, historyBefore);
     }
 
@@ -994,6 +1002,7 @@ async function undoMove() {
 }
 
 async function sendChat() {
+    if (!llmAvailable.value) return;
     const message = chatInput.value.trim();
     if (!message || chatLoading.value || !game.value) return;
 
@@ -2002,17 +2011,31 @@ async function deleteGame() {
                 >
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]">{{ t('game.tutorTitle') }}</h2>
-                        <label class="flex cursor-pointer select-none items-center gap-2 text-xs text-[var(--muted)]">
+                        <label
+                            class="flex items-center gap-2 text-xs text-[var(--muted)]"
+                            :class="llmAvailable ? 'cursor-pointer select-none' : 'cursor-not-allowed opacity-60'"
+                            :title="llmAvailable ? undefined : t('game.tutorNotConfiguredTitle')"
+                        >
                             <input
                                 type="checkbox"
-                                :checked="feedbackEnabled"
-                                class="accent-emerald-500"
+                                :checked="llmAvailable && feedbackEnabled"
+                                :disabled="!llmAvailable"
+                                class="accent-emerald-500 disabled:cursor-not-allowed"
                                 @change="toggleFeedback($event.target.checked)"
                             />
                             {{ t('game.explainMoves') }}
                         </label>
                     </div>
 
+                    <div
+                        v-if="!llmAvailable"
+                        class="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-3 text-sm text-[var(--warn)]"
+                    >
+                        <p class="font-semibold">{{ t('game.tutorNotConfiguredTitle') }}</p>
+                        <p class="mt-1 text-xs leading-relaxed">{{ t('game.tutorNotConfiguredBody') }}</p>
+                    </div>
+
+                    <template v-else>
                     <div ref="feedEl" class="thin-scroll mt-3 flex max-h-[22rem] min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1 lg:max-h-[27rem] lg:min-h-[16rem]">
                         <div v-if="feed.length === 0" class="text-sm text-[var(--muted)]">
                             <p>{{ t('game.emptyChat') }}</p>
@@ -2162,6 +2185,7 @@ async function deleteGame() {
                             <span class="hidden sm:inline">{{ t('game.send') }}</span>
                         </button>
                     </form>
+                    </template>
                 </div>
             </aside>
         </div>

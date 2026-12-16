@@ -26,11 +26,15 @@ with colors and numbers (1 green, 2 blue, 3 amber).
 
 - **3-level hints:** soft (idea), medium (which piece to move, highlighted on
   the board) and solution (exact move with a green arrow).
-- **Move feedback:** after each player move (can be disabled), Stockfish
-  classifies it as Best move, Excellent, Good, Inaccuracy, Mistake or Blunder,
-  showing before/after evaluation, best alternative and an explanation in the
-  selected language. Stored with the move and shown in the move list. The board
-  can show arrows for your move (`T`) and the best move (`1`).
+- **Move feedback:** disabled by default to avoid unnecessary LLM calls. It can
+  be enabled for new games in **Settings → Game** or toggled for a specific game
+  from the Tutor panel. When the server has no LLM configured, the setting is
+  disabled and the Tutor panel shows a notice instead of chat. When enabled,
+  Stockfish classifies each move as Best move, Excellent, Good, Inaccuracy,
+  Mistake or Blunder, showing before/after evaluation, best alternative and an
+  explanation in the selected language. Stored with the move and shown in the
+  move list. The board can show arrows for your move (`T`) and the best move
+  (`1`).
 
 ## Tutor chat
 

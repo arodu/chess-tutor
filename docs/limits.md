@@ -2,8 +2,8 @@
 
 - **No authentication:** access must be handled at the edge or private network.
   User preferences (color mode, visual theme, language, board theme, piece set,
-  default level, quick-game mode/color and board-theme link flag) live in
-  browser `localStorage`.
+  default level, quick-game mode/color, move-explanation default and
+  board-theme link flag) live in browser `localStorage`.
 - **Server-side LLM key:** configured once with `LLM_API_KEY` (and
   `LLM_BASE_URL`, `LLM_MODEL`, `LLM_VISION_MODEL`) in `.env`; there is no
   per-user key field in the UI.
