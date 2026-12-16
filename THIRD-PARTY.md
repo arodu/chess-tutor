@@ -9,6 +9,7 @@
 | multer                             | Multipart screenshot upload handling                         | MIT — https://github.com/expressjs/multer               |
 | Vue / Vue Router / Vite / Tailwind | Frontend, routing and build                                  | MIT                                                     |
 | vue-i18n                           | Frontend internationalization (English/Spanish)              | MIT — https://github.com/intlify/vue-i18n               |
+| @lucide/vue (Lucide)               | Frontend icon set                                            | ISC — https://github.com/lucide-icons/lucide            |
 
 ## Piece sets
 
@@ -16,17 +17,22 @@ All piece SVGs were copied from `public/piece/` in the
 [lichess-org/lila](https://github.com/lichess-org/lila/tree/master/public/piece) repository and keep
 their original licenses and authors (see lila's `COPYING.md`):
 
-| Directory    | Author                      | License                                                      |
-| ------------ | --------------------------- | ------------------------------------------------------------ |
-| `cburnett`   | Colin M.L. Burnett          | GPLv2+ — https://www.gnu.org/licenses/gpl-2.0.txt            |
-| `merida`     | Armando Hernandez Marroquin | GPLv2+ — https://www.gnu.org/licenses/gpl-2.0.txt            |
-| `chessnut`   | Alexis Luengas              | Apache 2.0 — https://www.apache.org/licenses/LICENSE-2.0     |
-| `fantasy`    | Maurizio Monge              | MIT — https://github.com/maurimo/chess-art/blob/main/LICENSE |
-| `spatial`    | Maurizio Monge              | MIT — https://github.com/maurimo/chess-art/blob/main/LICENSE |
-| `celtic`     | Maurizio Monge              | MIT — https://github.com/maurimo/chess-art/blob/main/LICENSE |
-| `kiwen-suwi` | neverRare                   | CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/     |
-| `firi`       | James Faure                 | CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/     |
-| `totoy`      | Kosal Sen                   | CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/     |
+| Directory    | Author                                       | License                                                                                                   |
+| ------------ | -------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `cburnett`   | Colin M.L. Burnett                           | GPLv2+ — https://www.gnu.org/licenses/gpl-2.0.txt                                                         |
+| `merida`     | Armando Hernandez Marroquin                  | GPLv2+ — https://www.gnu.org/licenses/gpl-2.0.txt                                                         |
+| `chessnut`   | Alexis Luengas                               | Apache 2.0 — https://www.apache.org/licenses/LICENSE-2.0                                                  |
+| `fantasy`    | Maurizio Monge                               | MIT — https://github.com/maurimo/chess-art/blob/main/LICENSE                                              |
+| `spatial`    | Maurizio Monge                               | MIT — https://github.com/maurimo/chess-art/blob/main/LICENSE                                              |
+| `celtic`     | Maurizio Monge                               | MIT — https://github.com/maurimo/chess-art/blob/main/LICENSE                                              |
+| `kiwen-suwi` | neverRare                                    | CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/                                                  |
+| `firi`       | James Faure                                  | CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/                                                  |
+| `totoy`      | Kosal Sen                                    | CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/                                                  |
+| `contrast`   | Derived from `cburnett` (Colin M.L. Burnett) | GPLv2+ — high-contrast variant with white outlines on dark pieces                                         |
+| `pixel`      | therealqtpi                                  | [AGPLv3+](https://www.gnu.org/licenses/agpl-3.0.html)                                                     |
+| `mono`       | Thibault Duplessis and Colin M.L. Burnett    | [GPLv2+](https://www.gnu.org/licenses/gpl-2.0.txt) — adapted to white/black contrast variants             |
+| `papercut`   | Nikolay Anzarov                              | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) — https://nikoichu.itch.io/                     |
+| `shapes`     | flugsio                                      | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) — https://github.com/flugsio/chess_shapes |
 
 ## Historical catalog
 

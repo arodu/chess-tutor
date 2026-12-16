@@ -97,6 +97,7 @@
                         <a href="#api">API reference</a>
                         <a href="#self-hosting">Self-hosting</a>
                         <a href="#structure">Project structure</a>
+                        <a href="#extending">Themes &amp; languages</a>
                         <a href="#limits">Decisions &amp; limits</a>
                         <a href="#licenses">Licenses</a>
                     </nav>
@@ -115,10 +116,11 @@
                         </div>
                         <p>
                             The interface supports English and Spanish (English is the default, per-browser
-                            settings). Users can change interface theme, language, board theme, SVG piece set,
-                            default Stockfish level and optionally provide their own LLM API key from the Settings
-                            panel. The selected language is also sent to the backend so tutor responses and
-                            deterministic fallbacks use it.
+                            settings). Users can change color mode, visual theme, language, board theme, SVG piece
+                            set and default Stockfish level from the Settings panel. A visual theme can optionally
+                            bring its preferred board/piece set; changing the board manually unlinks it. The
+                            selected language is also sent to the backend so tutor responses and deterministic
+                            fallbacks use it.
                         </p>
                         <p>
                             Project website: <a href="index.html">arodu.github.io/chess-tutor</a>. Source code:
@@ -164,10 +166,12 @@
                                 nested and switched from the variation bar.
                             </li>
                             <li>
-                                <strong>Board display:</strong> themes (classic brown, tournament green, blue, slate,
-                                high contrast) and nine SVG piece sets (<code>cburnett</code>, <code>merida</code>,
-                                <code>chessnut</code>, <code>fantasy</code>, <code>spatial</code>, <code>celtic</code>,
-                                <code>kiwen-suwi</code>, <code>firi</code>, <code>totoy</code>). Arrows and highlights
+                                <strong>Board and interface display:</strong> six visual themes (Editorial, Nordic,
+                                Clay, Botanical, Studio, Riso), each with light and dark mode; six board themes
+                                (classic brown, tournament green, blue, slate, high contrast, plum) and fourteen SVG
+                                piece sets (<code>cburnett</code>, <code>merida</code>, <code>chessnut</code>,
+                                <code>fantasy</code>, <code>spatial</code>, <code>celtic</code>,
+                                <code>kiwen-suwi</code>, <code>firi</code>, <code>totoy</code>, <code>contrast</code>, <code>shapes</code>, <code>papercut</code>, <code>mono</code>, <code>pixel</code>). Arrows and highlights
                                 cover last move, check, hints, best analysis move and move feedback.
                             </li>
                             <li>
@@ -387,8 +391,7 @@ npm run catalog:import -- --source pgnmentor /path/to/file.pgn-or-zip  # index h
                         <p>
                             The language header <code>X-App-Language</code> (<code>en</code> default,
                             <code>es</code> supported) localizes API messages, hints, explanations, chat fallbacks
-                            and LLM prompts. The optional <code>X-LLM-API-Key</code> header overrides the server LLM
-                            key for that request (used by the Settings panel BYOK field).
+                            and LLM prompts. The LLM key is configured server-side with <code>LLM_API_KEY</code>.
                         </p>
                     </section>
 
@@ -423,8 +426,8 @@ npm run catalog:import -- --source pgnmentor /path/to/file.pgn-or-zip  # index h
                         <ol>
                             <li>Clone the repository and create <code>.env</code> from <code>.env.example</code>.</li>
                             <li>
-                                Optional: configure a server-side LLM (or leave the API key empty and let each user
-                                enter their own key in Settings):
+                                Optional: configure a server-side LLM (leave the API key empty to use Stockfish and
+                                deterministic engine fallbacks only):
                                 <pre><code>LLM_BASE_URL=http://llm-gateway:4010/v1
 LLM_API_KEY=&lt;your token&gt;
 LLM_MODEL=fast
@@ -501,12 +504,15 @@ LLM_VISION_MODEL=vision</code></pre>
 test/
   api.test.js                    API and tutor tests (real Stockfish, mocked LLM/vision)
 resources/js/
-  App.vue, router.js, api.js, chessUtils.js, metadata.js, settings.js, boardThemes.js
-  i18n/en.js, i18n/es.js         English (default) and Spanish messages; i18n/index.js
+  App.vue, router.js, api.js, chessUtils.js, metadata.js, settings.js
+  themes/index.js, themes/boards.js  Auto-discovered visual themes + board palettes/piece sets
+  themes/&lt;id&gt;/                 theme.js (metadata) + theme.css (light/dark tokens)
+  locales/&lt;code&gt;/               index.js + messages.js (auto-discovered languages)
+  i18n/index.js                  vue-i18n setup and document language sync
   components/ChessBoard.vue      Board, selection, legal moves, arrows and highlights
   components/SetupBoard.vue      Free editable board for building positions by hand
   components/EvalBar.vue
-  components/SettingsModal.vue   Appearance, board/piece set, language, level and BYOK API key
+  components/SettingsModal.vue   Tabs: appearance/visual themes, board/pieces, default level
   views/GamesView.vue, NewGameView.vue, GameView.vue
 resources/css/app.css            Tailwind v4 styles and light/dark CSS variables
 public/pieces/&lt;set&gt;/            SVG piece sets from Lichess (see THIRD-PARTY.md)
@@ -516,18 +522,48 @@ bin/catalog-import.js            Imports PGN collections into the historical cat
 bin/backup-db.sh                 Consistent SQLite dump (VACUUM INTO) to data/backups/</code></pre>
                     </section>
 
+                    <section id="extending">
+                        <h2>Extending themes and languages</h2>
+                        <h3>Visual themes</h3>
+                        <p>
+                            Every folder under <code>resources/js/themes/</code> with a
+                            <code>theme.js</code> and <code>theme.css</code> is auto-discovered by Vite and
+                            appears in <strong>Settings → Visual theme</strong>; no registry or component edit
+                            is needed. Add the metadata (id, order, localized labels/descriptions, swatches,
+                            optional <code>defaults</code> for a preferred board theme/piece set) and the CSS token
+                            palettes for <code>html[data-design='id'][data-theme='light']</code> and
+                            <code>[data-theme='dark']</code>. Visual themes restyle the interface chrome only by
+                            default: board colors and piece sets remain controlled by Board settings, unless the
+                            user enables “Apply the theme's board and piece preferences” in Appearance (changing a
+                            board setting manually unlinks it, and re-checking applies the theme's defaults again).
+                            See <code>resources/js/themes/README.md</code> for a complete example.
+                        </p>
+                        <h3>Languages</h3>
+                        <p>
+                            Every folder under <code>resources/js/locales/</code> with an
+                            <code>index.js</code> (code, native label, direction, messages) and
+                            <code>messages.js</code> is auto-discovered and shown in
+                            <strong>Settings → Language</strong>; missing keys fall back to English. Backend
+                            messages, tutor fallbacks and LLM prompts live in <code>server/i18n.js</code>, so
+                            add the matching backend messages there when introducing a new language. See
+                            <code>resources/js/locales/README.md</code>.
+                        </p>
+                    </section>
+
                     <section id="limits">
                         <h2>Decisions and limits</h2>
                         <ul>
                             <li>
                                 <strong>No authentication:</strong> access must be handled at the edge or private
-                                network. User preferences (theme, language, board theme, piece set, default level and
-                                optional LLM API key) live in browser <code>localStorage</code>.
+                                network. User preferences (color mode, visual theme, language, board theme, piece
+                                set, default level and board-theme link flag) live in browser
+                                <code>localStorage</code>.
                             </li>
                             <li>
-                                <strong>BYOK:</strong> the optional per-user API key is sent in the
-                                <code>X-LLM-API-Key</code> request header and used instead of the server key for that
-                                request; it is never stored in SQLite.
+                                <strong>Server-side LLM key:</strong> configured once with <code>LLM_API_KEY</code>
+                                (and <code>LLM_BASE_URL</code>, <code>LLM_MODEL</code>,
+                                <code>LLM_VISION_MODEL</code>) in <code>.env</code>; there is no per-user key field
+                                in the UI.
                             </li>
                             <li>
                                 <strong>SQLite via <code>node:sqlite</code>:</strong> enough for personal use; no

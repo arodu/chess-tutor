@@ -2,7 +2,7 @@
 
 Personal, self-hosted chess tutor powered by **Stockfish** and an optional OpenAI-compatible LLM.
 Node.js 26 + Express + SQLite backend, Vue 3 + Vite + Tailwind frontend, with English/Spanish UI,
-board themes, SVG piece sets, variations and a private study workflow.
+six visual themes, board themes, SVG piece sets, variations and a private study workflow.
 
 **Website & full documentation:** https://arodu.github.io/chess-tutor/
 · **Docs:** https://arodu.github.io/chess-tutor/documentation.html
@@ -16,7 +16,7 @@ board themes, SVG piece sets, variations and a private study workflow.
 - Branching variations that keep the main line intact, plus imported game metadata (players, Elo,
   date, event, opening, time control, source link).
 - Daily Lichess puzzle as an ephemeral game — never saved to your game list.
-- Board themes, nine SVG piece sets, light/dark theme, English/Spanish and BYOK API key.
+- Six visual themes, six board themes, fourteen SVG piece sets, light/dark mode and English/Spanish UI.
 - Searchable local historical catalog seeded with classic games; CLI importer for larger PGN
   collections.
 - Optional screenshot recognition and richer AI explanations via a configurable LLM endpoint.

@@ -23,7 +23,7 @@ bin/install-stockfish.sh      # download Stockfish GPLv3 to bin/stockfish (gitig
   `/api/games/:id/chat`, stateless `/api/chat`, `/api/puzzles/daily`, `/api/import/remote`,
   `/api/catalog/search`, `/api/catalog/:id`, `/api/analyze`,
   `/api/tutor/hint|explain|engine-move`, `/api/import/screenshot`, `/api/health`, `/up`, static SPA
-  serving. Reads `X-App-Language` for responses and optional `X-LLM-API-Key` for per-request BYOK.
+  serving. Reads `X-App-Language` for responses; the LLM key comes from the server environment (`LLM_API_KEY`).
 - `server/i18n.js`: English (default) and Spanish server messages, prompts and deterministic
   fallbacks.
 - `server/stockfish.js`: UCI client via `child_process.spawn` (1 thread, hash 16 MB). Always returns
@@ -50,9 +50,12 @@ bin/install-stockfish.sh      # download Stockfish GPLv3 to bin/stockfish (gitig
   unifies creating a game, screenshot/PGN import, remote Lichess/Chess.com import and historical
   catalog search; `components/ChessBoard.vue` renders the board,
   selection, legal moves, arrows (`arrows`) and highlights (`highlights`). `settings.js` stores user
-  preferences in `localStorage` (theme, language, board theme, piece set, default Stockfish level,
-  optional LLM API key); `boardThemes.js` defines board palettes and the available piece sets under
-  `public/pieces/`. `i18n/` provides English (base) and Spanish messages; URLs are English
+  preferences in `localStorage` (color mode, visual theme, language, board theme, piece set, default
+  Stockfish level, board-theme link flag). Visual themes are auto-discovered from
+  `resources/js/themes/<id>/{theme.js,theme.css}` (metadata plus light/dark tokens; add a folder to
+  add a theme, no registry edit); `resources/js/themes/boards.js` defines board palettes and piece
+  sets under `public/pieces/`. Visual themes never change the board. Languages are auto-discovered
+  from `resources/js/locales/<code>/{index.js,messages.js}` via `locales/index.js`; URLs are English
   (`/games`, `/games/new`, `/games/:id`) with redirects for legacy Spanish routes. Client-side move
   legality uses `chess.js`; the frontend persists `fen`, `moves`, `variations`, `metadata` and `pgn`
   via `PATCH /api/games/:id`. Variations are stored as `{ id, parentId, parentPly, moves }` objects
