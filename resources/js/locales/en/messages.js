@@ -345,6 +345,7 @@ export default {
         flipBoard: 'Flip board',
         undo: 'Undo',
         delete: 'Delete',
+        editTitle: 'Edit title',
         deleteConfirm: 'Delete "{title}"? Moves and chat will be permanently deleted.',
         download: 'Download',
         downloadOptions: 'Download options',

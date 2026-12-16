@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import {
     ArrowLeft,
     ArrowRight,
+    Check,
     ChevronDown,
     ChevronLeft,
     ChevronRight,
@@ -18,11 +19,14 @@ import {
     FlipVertical2,
     ImageDown,
     Lightbulb,
+    LoaderCircle,
+    Pencil,
     RefreshCw,
     Send,
     Sparkles,
     Trash2,
     Undo2,
+    X,
 } from '@lucide/vue';
 import { api } from '../api';
 import { renderBoardImage } from '../boardImage';
@@ -84,6 +88,10 @@ const actionError = ref('');
 const feedbackEnabled = ref(true);
 const downloadOpen = ref(false);
 const downloadMenuEl = ref(null);
+const editingTitle = ref(false);
+const titleInput = ref('');
+const titleInputEl = ref(null);
+const savingTitle = ref(false);
 const puzzleData = ref(null);
 const puzzleState = ref({ status: 'playing', nextIndex: 0, wrong: false, busy: false });
 
@@ -1181,6 +1189,51 @@ function downloadJson() {
     }
 }
 
+function startTitleEdit() {
+    if (isPuzzle.value || !game.value || savingTitle.value) return;
+    titleInput.value = game.value.title || '';
+    editingTitle.value = true;
+    nextTick(() => {
+        if (titleInputEl.value) {
+            titleInputEl.value.focus();
+            titleInputEl.value.select();
+        }
+    });
+}
+
+function cancelTitleEdit() {
+    if (savingTitle.value) return;
+    editingTitle.value = false;
+    titleInput.value = game.value?.title || '';
+}
+
+async function saveTitleEdit() {
+    if (!editingTitle.value || savingTitle.value) return;
+    if (!game.value || isPuzzle.value) {
+        editingTitle.value = false;
+        return;
+    }
+    const nextTitle = titleInput.value.trim();
+    const currentTitle = game.value.title || '';
+    if (!nextTitle || nextTitle === currentTitle) {
+        editingTitle.value = false;
+        titleInput.value = currentTitle;
+        return;
+    }
+    savingTitle.value = true;
+    actionError.value = '';
+    try {
+        const updated = await api.updateGame(game.value.id, { title: nextTitle });
+        game.value.title = typeof updated?.title === 'string' ? updated.title : nextTitle;
+        if (updated?.updated_at) game.value.updated_at = updated.updated_at;
+        editingTitle.value = false;
+    } catch (e) {
+        actionError.value = t('game.saveError', { message: e.message });
+    } finally {
+        savingTitle.value = false;
+    }
+}
+
 async function deleteGame() {
     if (!game.value) return;
     if (!window.confirm(t('game.deleteConfirm', { title: game.value.title }))) return;
@@ -1221,16 +1274,61 @@ async function deleteGame() {
 
     <template v-else-if="game">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex min-w-0 items-center gap-3">
-                <RouterLink
-                    to="/games"
-                    class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
-                >
-                    <ArrowLeft class="h-3.5 w-3.5" aria-hidden="true" />
-                    {{ t('common.backToGames') }}
-                </RouterLink>
-                <div class="min-w-0">
-                    <h1 class="truncate text-xl font-bold tracking-tight text-[var(--ink-strong)]">{{ game.title }}</h1>
+            <div class="flex min-w-0 flex-1 items-center gap-3">
+                <div class="min-w-0 flex-1">
+                    <template v-if="editingTitle">
+                        <div class="flex min-w-0 items-center gap-1.5">
+                            <input
+                                ref="titleInputEl"
+                                v-model="titleInput"
+                                type="text"
+                                maxlength="120"
+                                :aria-label="t('game.editTitle')"
+                                class="min-w-0 flex-1 rounded-lg border border-sky-500/60 bg-[var(--surface-inset)] px-2.5 py-1 text-lg font-bold tracking-tight text-[var(--ink-strong)] focus:outline-none"
+                                @keydown.enter.prevent="saveTitleEdit"
+                                @keydown.esc.prevent="cancelTitleEdit"
+                                @blur="saveTitleEdit"
+                            />
+                            <button
+                                type="button"
+                                class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ok)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                                :disabled="savingTitle"
+                                :title="t('common.save')"
+                                :aria-label="t('common.save')"
+                                @mousedown.prevent
+                                @click="saveTitleEdit"
+                            >
+                                <LoaderCircle v-if="savingTitle" class="h-4 w-4 animate-spin" aria-hidden="true" />
+                                <Check v-else class="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                                type="button"
+                                class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                                :disabled="savingTitle"
+                                :title="t('common.cancel')"
+                                :aria-label="t('common.cancel')"
+                                @mousedown.prevent
+                                @click="cancelTitleEdit"
+                            >
+                                <X class="h-4 w-4" aria-hidden="true" />
+                            </button>
+                        </div>
+                    </template>
+                    <template v-else>
+                        <div class="flex min-w-0 items-center gap-2">
+                            <h1 class="truncate text-xl font-bold tracking-tight text-[var(--ink-strong)]">{{ game.title }}</h1>
+                            <button
+                                v-if="!isPuzzle"
+                                type="button"
+                                class="inline-flex shrink-0 items-center justify-center rounded-md p-1 text-[var(--muted-2)] transition hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]"
+                                :title="t('game.editTitle')"
+                                :aria-label="t('game.editTitle')"
+                                @click="startTitleEdit"
+                            >
+                                <Pencil class="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                        </div>
+                    </template>
                     <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
                         <span
                             v-if="isPuzzle"

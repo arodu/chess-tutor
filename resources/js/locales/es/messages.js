@@ -345,6 +345,7 @@ export default {
         flipBoard: 'Girar tablero',
         undo: 'Deshacer',
         delete: 'Eliminar',
+        editTitle: 'Editar título',
         deleteConfirm: '¿Eliminar "{title}"? Las jugadas y el chat se borran para siempre.',
         download: 'Descargar',
         downloadOptions: 'Opciones de descarga',
