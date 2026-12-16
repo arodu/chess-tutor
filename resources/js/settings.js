@@ -10,7 +10,6 @@ const DEFAULT_SETTINGS = {
     design: DEFAULT_THEME_ID || 'editorial',
     language: DEFAULT_LOCALE,
     defaultEngineLevel: 5,
-    llmApiKey: '',
     boardTheme: 'classic',
     pieceSet: 'cburnett',
 };
@@ -22,7 +21,6 @@ function normalizeSettings(raw) {
     const language = LOCALE_CODES.includes(input.language) ? input.language : DEFAULT_LOCALE;
     const level = Number.parseInt(String(input.defaultEngineLevel ?? 5), 10);
     const defaultEngineLevel = Number.isFinite(level) ? Math.max(0, Math.min(20, level)) : 5;
-    const llmApiKey = typeof input.llmApiKey === 'string' ? input.llmApiKey : '';
     const linkBoardToTheme = input.linkBoardToTheme === true;
     const boardTheme = BOARD_THEME_IDS.includes(input.boardTheme) ? input.boardTheme : 'classic';
     const pieceSet = PIECE_SETS.includes(input.pieceSet) ? input.pieceSet : 'cburnett';
@@ -32,7 +30,6 @@ function normalizeSettings(raw) {
         design,
         language,
         defaultEngineLevel,
-        llmApiKey,
         linkBoardToTheme,
         boardTheme,
         pieceSet,

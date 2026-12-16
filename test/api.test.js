@@ -446,31 +446,6 @@ test('supports Spanish responses via the app language header', async (t) => {
     assert.match(explain.data.explanation, /puntos de evaluación/);
 });
 
-test('accepts a per-user LLM API key from the request header', async (t) => {
-    const { fn, calls } = mockFetchOnce(llmResponse('BYOK hint'));
-    const ctx = await startTestApp({
-        llm: { baseUrl: 'http://llm.test/v1', apiKey: '', model: 'fast' },
-        fetch: fn,
-    });
-    t.after(() => ctx.close());
-
-    const withoutKey = await ctx.request('/api/health');
-    assert.equal(withoutKey.data.llm_available, false);
-
-    const withKey = await ctx.request('/api/health', { headers: { 'X-LLM-API-Key': 'user-key' } });
-    assert.equal(withKey.data.llm_available, true);
-
-    const hint = await ctx.request('/api/tutor/hint', {
-        method: 'POST',
-        body: { fen: START_FEN, level: 1 },
-        headers: { 'X-LLM-API-Key': 'user-key' },
-    });
-    assert.equal(hint.status, 200);
-    assert.equal(hint.data.source, 'llm');
-    assert.equal(hint.data.text, 'BYOK hint');
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].options.headers.Authorization, 'Bearer user-key');
-});
 
 test('accepts PGN imports and persists variations', async (t) => {
     const ctx = await startTestApp();

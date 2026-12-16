@@ -22,8 +22,6 @@ function requestHeaders(extra = {}) {
         'X-Requested-With': 'XMLHttpRequest',
         ...extra,
     };
-    const apiKey = String(settings.llmApiKey || '').trim();
-    if (apiKey) headers['X-LLM-API-Key'] = apiKey;
     return headers;
 }
 

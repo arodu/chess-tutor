@@ -115,7 +115,6 @@ onMounted(() => {
     loadHealth();
     searchCatalog(false);
 });
-watch(() => settings.llmApiKey, loadHealth);
 watch(remotePlatform, (next) => {
     if (next === 'chesscom' && remoteMode.value === 'game') remoteMode.value = 'user';
     resetRemoteResults();

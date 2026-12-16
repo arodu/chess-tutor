@@ -106,22 +106,12 @@ export function createApp(options = {}) {
         next();
     });
 
-    // Build per-request services so a user can send their own LLM API key.
-    function requestLlm(req) {
-        const apiKey = String(req.get('X-LLM-API-Key') || '').trim();
-        if (!apiKey) return baseLlm;
-        return new LlmClient({
-            ...config,
-            llm: { ...config.llm, apiKey },
-        });
+    function requestTutor() {
+        return new TutorService(stockfish, baseLlm, config);
     }
 
-    function requestTutor(req) {
-        return new TutorService(stockfish, requestLlm(req), config);
-    }
-
-    function requestImporter(req) {
-        return new ScreenshotImporter(requestLlm(req), config);
+    function requestImporter() {
+        return new ScreenshotImporter(baseLlm, config);
     }
 
     const uploadMiddleware = multer({
@@ -141,7 +131,7 @@ export function createApp(options = {}) {
     });
 
     app.get('/api/health', (req, res) => {
-        const llm = requestLlm(req);
+        const llm = baseLlm;
         res.json({
             engine_available: stockfish.available(),
             llm_available: llm.textAvailable(),
@@ -299,7 +289,7 @@ export function createApp(options = {}) {
 
             let result;
             try {
-                result = await requestTutor(req).chat(fen, message, history, { move_history: moveHistory }, lang);
+                result = await requestTutor().chat(fen, message, history, { move_history: moveHistory }, lang);
             } catch (error) {
                 db.deleteMessage(userMessage.id);
                 throw error;
@@ -427,7 +417,7 @@ export function createApp(options = {}) {
             const fen = ChessHelper.normalizeFen(fenCheck.value);
             if (fen === null) return validationResponse(res, 'fen', 'validation.invalid_fen', lang);
 
-            const analysis = await requestTutor(req).analyze(fen, depth, multipv, lang);
+            const analysis = await requestTutor().analyze(fen, depth, multipv, lang);
             res.json(analysis);
         }),
     );
@@ -461,7 +451,7 @@ export function createApp(options = {}) {
             const fen = ChessHelper.normalizeFen(fenCheck.value);
             if (fen === null) return validationResponse(res, 'fen', 'validation.invalid_fen', lang);
 
-            const hint = await requestTutor(req).hint(fen, level, { move_history: moveHistory }, lang);
+            const hint = await requestTutor().hint(fen, level, { move_history: moveHistory }, lang);
             res.json(hint);
         }),
     );
@@ -492,7 +482,7 @@ export function createApp(options = {}) {
             const fen = ChessHelper.normalizeFen(fenCheck.value);
             if (fen === null) return validationResponse(res, 'fen', 'validation.invalid_fen', lang);
 
-            const explanation = await requestTutor(req).explainMove(
+            const explanation = await requestTutor().explainMove(
                 fen,
                 body.uci,
                 { move_history: moveHistory },
@@ -527,7 +517,7 @@ export function createApp(options = {}) {
             const fen = ChessHelper.normalizeFen(fenCheck.value);
             if (fen === null) return validationResponse(res, 'fen', 'validation.invalid_fen', lang);
 
-            const move = await requestTutor(req).engineMove(fen, skill, movetime, lang);
+            const move = await requestTutor().engineMove(fen, skill, movetime, lang);
             res.json(move);
         }),
     );
@@ -565,7 +555,7 @@ export function createApp(options = {}) {
                 return res.status(422).json({ message: t(lang, 'error.chat_empty') });
             }
 
-            const result = await requestTutor(req).chat(
+            const result = await requestTutor().chat(
                 fen,
                 message,
                 [],
@@ -769,7 +759,7 @@ export function createApp(options = {}) {
                 sideToMove = body.side_to_move;
             }
 
-            const importer = requestImporter(req);
+            const importer = requestImporter();
             if (!importer.available()) {
                 return res.status(503).json({ message: t(lang, 'error.screenshot_not_configured') });
             }
