@@ -128,9 +128,47 @@ export function formatEval(evalWhite, turn) {
     return value > 0 ? `M${value}` : `-M${Math.abs(value)}`;
 }
 
-export function buildPgn(initialFen, moves) {
+function pgnHeaderValue(value) {
+    return String(value ?? '')
+        .replace(/[\r\n]+/g, ' ')
+        .replace(/"/g, "'")
+        .trim();
+}
+
+const PGN_RESULTS = new Set(['1-0', '0-1', '1/2-1/2', '*']);
+
+function pgnDate(metadata = {}) {
+    const date = pgnHeaderValue(metadata.date);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date.replace(/-/g, '.');
+    const year = pgnHeaderValue(metadata.year);
+    if (/^\d{4}$/.test(year)) return `${year}.??.??`;
+    return '????.??.??';
+}
+
+export function buildPgn(initialFen, moves, metadata = null) {
     try {
         const chess = new Chess(initialFen || START_FEN);
+        if (metadata && typeof metadata === 'object') {
+            const setHeader = (key, value) => {
+                const text = pgnHeaderValue(value);
+                if (text) chess.header(key, text);
+            };
+            const result = PGN_RESULTS.has(metadata.result) ? metadata.result : '*';
+            setHeader('Event', metadata.event || 'Chess Tutor');
+            setHeader('Site', metadata.site || metadata.url || 'Chess Tutor');
+            setHeader('Date', pgnDate(metadata));
+            setHeader('Round', metadata.round || '?');
+            setHeader('White', metadata.white || '?');
+            setHeader('Black', metadata.black || '?');
+            setHeader('Result', result);
+            setHeader('WhiteElo', metadata.whiteElo);
+            setHeader('BlackElo', metadata.blackElo);
+            setHeader('ECO', metadata.eco);
+            setHeader('Opening', metadata.opening);
+            setHeader('TimeControl', metadata.timeControl);
+            setHeader('Variant', metadata.variant);
+            setHeader('Termination', metadata.termination);
+        }
         for (const move of moves || []) {
             const input = { from: move.from, to: move.to };
             if (move.promotion) input.promotion = move.promotion;

@@ -1,16 +1,22 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import {
     ArrowLeft,
     ArrowRight,
+    ChevronDown,
     ChevronLeft,
     ChevronRight,
     ChevronsLeft,
     ChevronsRight,
+    Download,
     ExternalLink,
+    FileCode,
+    FileJson,
+    FileText,
     FlipVertical2,
+    ImageDown,
     Lightbulb,
     RefreshCw,
     Send,
@@ -19,6 +25,7 @@ import {
     Undo2,
 } from '@lucide/vue';
 import { api } from '../api';
+import { renderBoardImage } from '../boardImage';
 import { takePendingGame } from '../gamePrefetch';
 import {
     CANDIDATE_ARROW_COLORS,
@@ -38,6 +45,8 @@ import {
 import ChessBoard from '../components/ChessBoard.vue';
 import EvalBar from '../components/EvalBar.vue';
 import { formatMetadataDate } from '../metadata';
+import { settings } from '../settings';
+import { getBoardTheme } from '../themes/boards';
 
 const props = defineProps({
     id: { type: String, default: null },
@@ -73,6 +82,8 @@ const chatLoading = ref(false);
 const engineThinking = ref(false);
 const actionError = ref('');
 const feedbackEnabled = ref(true);
+const downloadOpen = ref(false);
+const downloadMenuEl = ref(null);
 const puzzleData = ref(null);
 const puzzleState = ref({ status: 'playing', nextIndex: 0, wrong: false, busy: false });
 
@@ -352,7 +363,16 @@ const movePairs = computed(() => {
     return pairs;
 });
 
-onMounted(load);
+onMounted(() => {
+    document.addEventListener('click', onDownloadOutsideClick);
+    document.addEventListener('keydown', onDownloadKeydown);
+    load();
+});
+
+onBeforeUnmount(() => {
+    document.removeEventListener('click', onDownloadOutsideClick);
+    document.removeEventListener('keydown', onDownloadKeydown);
+});
 
 function newMoveUid() {
     if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -532,7 +552,7 @@ function persistState() {
             ...variation,
             moves: (variation.moves || []).map((m) => ({ ...m })),
         })),
-        pgn: buildPgn(initialFen.value, mainMoves.value),
+        pgn: buildPgn(initialFen.value, mainMoves.value, gameMetadata.value),
     };
     const gameId = game.value.id;
     saveQueue = saveQueue
@@ -1010,6 +1030,157 @@ function flipBoard() {
     flipped.value = !flipped.value;
 }
 
+function onDownloadOutsideClick(event) {
+    if (!downloadOpen.value) return;
+    if (downloadMenuEl.value && !downloadMenuEl.value.contains(event.target)) {
+        downloadOpen.value = false;
+    }
+}
+
+function onDownloadKeydown(event) {
+    if (event.key === 'Escape' && downloadOpen.value) {
+        downloadOpen.value = false;
+    }
+}
+
+function toggleDownloadMenu() {
+    downloadOpen.value = !downloadOpen.value;
+}
+
+function closeDownloadMenu() {
+    downloadOpen.value = false;
+}
+
+function downloadFileBase() {
+    const title = game.value?.title || (isPuzzle.value ? t('game.puzzleDailyTitle') : 'chess-tutor');
+    const slug = String(title)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 60);
+    return slug || 'chess-tutor';
+}
+
+function triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function reportDownloadError(error) {
+    actionError.value = t('game.downloadError', { message: error?.message || String(error) });
+}
+
+async function downloadBoardImage() {
+    closeDownloadMenu();
+    actionError.value = '';
+    try {
+        const blob = await renderBoardImage({
+            fen: fen.value,
+            orientation: boardOrientation.value,
+            boardTheme: getBoardTheme(settings.boardTheme),
+            pieceSet: settings.pieceSet,
+            baseUrl: import.meta.env.BASE_URL || '/',
+            lastMove: lastMove.value,
+            highlights: highlights.value,
+            arrows: arrows.value,
+            size: 1024,
+        });
+        triggerDownload(blob, `${downloadFileBase()}-board.png`);
+    } catch (error) {
+        reportDownloadError(error);
+    }
+}
+
+function downloadPgn() {
+    closeDownloadMenu();
+    actionError.value = '';
+    try {
+        const pgn = buildPgn(initialFen.value, mainMoves.value, gameMetadata.value);
+        if (!pgn) throw new Error(t('game.downloadInvalid'));
+        triggerDownload(
+            new Blob([pgn], { type: 'application/x-chess-pgn;charset=utf-8' }),
+            `${downloadFileBase()}.pgn`,
+        );
+    } catch (error) {
+        reportDownloadError(error);
+    }
+}
+
+function downloadFen() {
+    closeDownloadMenu();
+    actionError.value = '';
+    triggerDownload(
+        new Blob([`${fen.value}\n`], { type: 'text/plain;charset=utf-8' }),
+        `${downloadFileBase()}.fen`,
+    );
+}
+
+function cleanExportMove(move) {
+    return {
+        uid: move.uid,
+        san: move.san,
+        uci: move.uci,
+        from: move.from,
+        to: move.to,
+        promotion: move.promotion || null,
+        color: move.color,
+        description: move.description || null,
+        fen_after: move.fen_after || null,
+        evaluation: move.evaluation || null,
+    };
+}
+
+function downloadJson() {
+    closeDownloadMenu();
+    actionError.value = '';
+    try {
+        const messages = Array.isArray(game.value?.messages)
+            ? game.value.messages.map((message) => ({
+                  role: message.role,
+                  content: message.content,
+              }))
+            : [];
+        const payload = {
+            format: 'chess-tutor-game-v1',
+            exported_at: new Date().toISOString(),
+            title: game.value?.title || '',
+            source: game.value?.source || null,
+            mode: game.value?.mode || null,
+            orientation: boardOrientation.value,
+            initial_fen: initialFen.value,
+            current_fen: fen.value,
+            active_line: activeLineId.value,
+            metadata: gameMetadata.value,
+            pgn: buildPgn(initialFen.value, mainMoves.value, gameMetadata.value),
+            moves: mainMoves.value.map(cleanExportMove),
+            variations: variations.value.map((variation) => ({
+                id: variation.id,
+                parentId: variation.parentId,
+                parentPly: variation.parentPly,
+                moves: (variation.moves || []).map(cleanExportMove),
+            })),
+            messages,
+        };
+        triggerDownload(
+            new Blob([`${JSON.stringify(payload, null, 2)}\n`], {
+                type: 'application/json;charset=utf-8',
+            }),
+            `${downloadFileBase()}.json`,
+        );
+    } catch (error) {
+        reportDownloadError(error);
+    }
+}
+
 async function deleteGame() {
     if (!game.value) return;
     if (!window.confirm(t('game.deleteConfirm', { title: game.value.title }))) return;
@@ -1097,6 +1268,95 @@ async function deleteGame() {
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+                <div ref="downloadMenuEl" class="relative">
+                    <button
+                        type="button"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                        aria-haspopup="menu"
+                        :aria-expanded="downloadOpen"
+                        :aria-label="t('game.downloadOptions')"
+                        @click="toggleDownloadMenu"
+                    >
+                        <Download class="h-3.5 w-3.5" aria-hidden="true" />
+                        {{ t('game.download') }}
+                        <ChevronDown
+                            class="h-3.5 w-3.5 transition-transform"
+                            :class="downloadOpen ? 'rotate-180' : ''"
+                            aria-hidden="true"
+                        />
+                    </button>
+                    <div
+                        v-if="downloadOpen"
+                        class="absolute right-0 z-30 mt-2 w-64 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-1 shadow-2xl"
+                        role="menu"
+                        :aria-label="t('game.downloadOptions')"
+                    >
+                        <button
+                            type="button"
+                            role="menuitem"
+                            class="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-[var(--surface-soft)]"
+                            @click="downloadBoardImage"
+                        >
+                            <ImageDown class="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                            <span class="min-w-0">
+                                <span class="block text-xs font-semibold text-[var(--ink-strong)]">
+                                    {{ t('game.downloadImage') }}
+                                </span>
+                                <span class="mt-0.5 block text-[11px] leading-snug text-[var(--muted)]">
+                                    {{ t('game.downloadImageHint') }}
+                                </span>
+                            </span>
+                        </button>
+                        <button
+                            type="button"
+                            role="menuitem"
+                            class="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-[var(--surface-soft)]"
+                            @click="downloadPgn"
+                        >
+                            <FileText class="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                            <span class="min-w-0">
+                                <span class="block text-xs font-semibold text-[var(--ink-strong)]">
+                                    {{ t('game.downloadPgn') }}
+                                </span>
+                                <span class="mt-0.5 block text-[11px] leading-snug text-[var(--muted)]">
+                                    {{ t('game.downloadPgnHint') }}
+                                </span>
+                            </span>
+                        </button>
+                        <button
+                            type="button"
+                            role="menuitem"
+                            class="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-[var(--surface-soft)]"
+                            @click="downloadFen"
+                        >
+                            <FileCode class="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                            <span class="min-w-0">
+                                <span class="block text-xs font-semibold text-[var(--ink-strong)]">
+                                    {{ t('game.downloadFen') }}
+                                </span>
+                                <span class="mt-0.5 block text-[11px] leading-snug text-[var(--muted)]">
+                                    {{ t('game.downloadFenHint') }}
+                                </span>
+                            </span>
+                        </button>
+                        <button
+                            type="button"
+                            role="menuitem"
+                            class="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-[var(--surface-soft)]"
+                            @click="downloadJson"
+                        >
+                            <FileJson class="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                            <span class="min-w-0">
+                                <span class="block text-xs font-semibold text-[var(--ink-strong)]">
+                                    {{ t('game.downloadJson') }}
+                                </span>
+                                <span class="mt-0.5 block text-[11px] leading-snug text-[var(--muted)]">
+                                    {{ t('game.downloadJsonHint') }}
+                                </span>
+                            </span>
+                        </button>
+                    </div>
+                </div>
                 <button
                     type="button"
                     class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
