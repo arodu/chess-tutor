@@ -2,7 +2,8 @@
 import { ref } from 'vue';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { ChessKnight, Moon, Settings, Sun } from '@lucide/vue';
+import { Moon, Settings, Sun } from '@lucide/vue';
+import BrandIcon from './components/BrandIcon.vue';
 import SettingsModal from './components/SettingsModal.vue';
 import { accessExpired, renewSession } from './accessSession.js';
 import { settings } from './settings.js';
@@ -21,9 +22,9 @@ function toggleTheme() {
         <header class="app-header sticky top-0 z-40 border-b backdrop-blur">
             <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <RouterLink to="/games" class="flex items-center gap-3">
-                    <span class="app-brand-mark text-[var(--accent)]" aria-hidden="true"
-                        ><ChessKnight class="h-5 w-5" :stroke-width="2.1"
-                    /></span>
+                    <span class="app-brand-mark" aria-hidden="true">
+                        <BrandIcon />
+                    </span>
                     <span class="flex flex-col">
                         <span class="app-brand-name text-base font-bold tracking-tight text-[var(--ink-strong)]">{{ t('app.title') }}</span>
                         <span class="hidden text-xs text-[var(--muted)] sm:block">{{ t('app.tagline') }}</span>

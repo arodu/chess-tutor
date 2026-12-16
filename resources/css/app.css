@@ -140,18 +140,18 @@ samp,
 }
 
 .app-brand-mark {
+    --brand-icon-bg: var(--accent-soft);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 2.5rem;
     height: 2.5rem;
+    flex: 0 0 auto;
+    overflow: hidden;
     border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
     border-radius: var(--radius-control);
     background: var(--accent-soft);
     color: var(--accent);
-    font-family: var(--font-display);
-    font-size: 1.55rem;
-    line-height: 1;
 }
 
 .app-header {
