@@ -1,8 +1,9 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { CircleAlert, CircleCheck, CircleX, Eraser, RotateCcw, Trash2 } from '@lucide/vue';
 import { evaluatePosition } from '../chessUtils';
+import { animatePieceMove } from '../pieceAnimation';
 import { settings } from '../settings';
 import { getBoardTheme } from '../themes/boards';
 
@@ -18,6 +19,7 @@ const emit = defineEmits(['update:fen']);
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const base = import.meta.env.BASE_URL || '/';
+const boardEl = ref(null);
 const boardTheme = computed(() => getBoardTheme(settings.boardTheme));
 const VALID_PIECES = new Set(['p', 'n', 'b', 'r', 'q', 'k']);
 const PALETTE = [
@@ -197,6 +199,11 @@ function movePiece(from, to) {
         next[to] = piece;
     });
     selected.value = null;
+    nextTick(() => {
+        const root = boardEl.value;
+        const img = root?.querySelector(`img[data-square="${to}"]`);
+        animatePieceMove(root, img, from, to, props.orientation);
+    });
 }
 
 function onSquareClick(square) {
@@ -379,7 +386,7 @@ const hintText = computed(() => {
             </button>
         </div>
 
-        <div class="relative aspect-square w-full select-none overflow-hidden rounded-xl shadow-2xl ring-1 ring-[var(--line)]">
+        <div ref="boardEl" class="relative aspect-square w-full select-none overflow-hidden rounded-xl shadow-2xl ring-1 ring-[var(--line)]">
             <div class="grid h-full w-full grid-cols-8 grid-rows-8">
                 <button
                     v-for="sq in squares"
@@ -400,6 +407,7 @@ const hintText = computed(() => {
                     <img
                         v-if="sq.piece"
                         :src="`${base}pieces/${settings.pieceSet}/${sq.piece.color}${sq.piece.type.toUpperCase()}.svg`"
+                        :data-square="sq.square"
                         alt=""
                         draggable="false"
                         class="pointer-events-none relative z-10 h-[88%] w-[88%] select-none"

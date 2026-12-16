@@ -1,8 +1,9 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { Chess } from 'chess.js';
 import { useI18n } from 'vue-i18n';
 import { describeMove } from '../chessUtils';
+import { animatePieceMove } from '../pieceAnimation';
 import { settings } from '../settings';
 import { getBoardTheme } from '../themes/boards';
 
@@ -22,6 +23,7 @@ const emit = defineEmits(['move']);
 const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const base = import.meta.env.BASE_URL || '/';
 const boardTheme = computed(() => getBoardTheme(settings.boardTheme));
+const boardEl = ref(null);
 const selected = ref(null);
 const targets = ref([]);
 
@@ -76,8 +78,102 @@ const squares = computed(() => {
 
 watch(
     () => [props.fen, props.movable, props.orientation],
-    () => clearSelection(),
+    ([nextFen], [prevFen]) => {
+        clearSelection();
+        if (!prevFen || nextFen === prevFen) return;
+        const moves = findMovePairs(prevFen, nextFen);
+        if (!moves.length) return;
+        nextTick(() => {
+            const root = boardEl.value;
+            if (!root) return;
+            for (const move of moves) {
+                const img = root.querySelector(`img[data-square="${move.to}"]`);
+                animatePieceMove(root, img, move.from, move.to, props.orientation);
+            }
+        });
+    },
 );
+
+function placementMap(fen) {
+    const map = new Map();
+    try {
+        const chess = new Chess(fen);
+        for (const row of chess.board()) {
+            for (const cell of row) {
+                if (cell) map.set(cell.square, `${cell.color}${cell.type}`);
+            }
+        }
+    } catch {
+        return null;
+    }
+    return map;
+}
+
+function squareDistance(a, b) {
+    const ac = center(a);
+    const bc = center(b);
+    return (ac.x - bc.x) ** 2 + (ac.y - bc.y) ** 2;
+}
+
+function findMovePairs(prevFen, nextFen) {
+    const prev = placementMap(prevFen);
+    const next = placementMap(nextFen);
+    if (!prev || !next) return [];
+
+    const groups = new Map();
+    const group = (code) => {
+        if (!groups.has(code)) groups.set(code, { from: [], to: [] });
+        return groups.get(code);
+    };
+    for (const [square, code] of prev) {
+        if (next.get(square) !== code) group(code).from.push(square);
+    }
+    for (const [square, code] of next) {
+        if (prev.get(square) !== code) group(code).to.push(square);
+    }
+
+    const pairs = [];
+    const leftoversFrom = [];
+    const leftoversTo = [];
+    for (const entry of groups.values()) {
+        const froms = [...entry.from];
+        const tos = [...entry.to];
+        while (froms.length && tos.length) {
+            let bestFrom = 0;
+            let bestTo = 0;
+            let bestDistance = Infinity;
+            for (let i = 0; i < froms.length; i += 1) {
+                for (let j = 0; j < tos.length; j += 1) {
+                    const distance = squareDistance(froms[i], tos[j]);
+                    if (distance < bestDistance) {
+                        bestDistance = distance;
+                        bestFrom = i;
+                        bestTo = j;
+                    }
+                }
+            }
+            pairs.push({ from: froms.splice(bestFrom, 1)[0], to: tos.splice(bestTo, 1)[0] });
+        }
+        leftoversFrom.push(...froms);
+        leftoversTo.push(...tos);
+    }
+
+    // Promotion changes the piece code (pawn -> queen/rook/bishop/knight).
+    for (const fromSquare of [...leftoversFrom]) {
+        const fromCode = prev.get(fromSquare);
+        if (!fromCode) continue;
+        const color = fromCode[0];
+        const targetIdx = leftoversTo.findIndex((square) => next.get(square)?.[0] === color);
+        if (targetIdx !== -1) {
+            pairs.push({ from: fromSquare, to: leftoversTo[targetIdx] });
+            leftoversTo.splice(targetIdx, 1);
+        }
+    }
+
+    // Skip large position jumps (new game/import/history jumps).
+    if (pairs.length > 2) return [];
+    return pairs;
+}
 
 function clearSelection() {
     selected.value = null;
@@ -193,7 +289,10 @@ const arrowShapes = computed(() =>
 </script>
 
 <template>
-    <div class="relative aspect-square w-full select-none overflow-hidden rounded-xl shadow-2xl ring-1 ring-[var(--line)]">
+    <div
+        ref="boardEl"
+        class="relative aspect-square w-full select-none overflow-hidden rounded-xl shadow-2xl ring-1 ring-[var(--line)]"
+    >
         <div class="grid h-full w-full grid-cols-8 grid-rows-8">
             <button
                 v-for="sq in squares"
@@ -220,6 +319,7 @@ const arrowShapes = computed(() =>
                 <img
                     v-if="sq.piece"
                     :src="`${base}pieces/${settings.pieceSet}/${sq.piece.color}${sq.piece.type.toUpperCase()}.svg`"
+                    :data-square="sq.square"
                     alt=""
                     draggable="false"
                     class="pointer-events-none relative z-10 h-[88%] w-[88%] select-none"
