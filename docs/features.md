@@ -120,3 +120,18 @@ never saved to SQLite. It includes the game history, the same board/tutor UI,
 automatic opponent replies and validation of the full solution. Wrong moves are
 rejected without advancing; the analysis panel and evaluation bar appear only
 after solving. Puzzle chat uses the stateless `POST /api/chat` endpoint.
+
+## Installable PWA
+
+Chess Tutor includes a web app manifest and a Workbox service worker so it can
+be installed from a supporting browser on desktop or mobile:
+
+- Standalone display with app icons (including a maskable icon), theme color and
+  `apple-touch-icon` support.
+- Shortcuts for **Games**, **New game** and **Daily puzzle**.
+- Automatic service worker updates, precached app shell and static assets
+  (themes, piece sets, icons) and an offline SPA fallback.
+
+The app shell loads offline; server-backed features (Stockfish analysis, tutor
+chat, imports, game storage and screenshot recognition) still require the
+backend connection.

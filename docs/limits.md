@@ -33,6 +33,9 @@
   are structurally impossible (king counts, pawns on back ranks, impossible
   material/promotions, and pawn-file distributions requiring more captures than
   the opponent has lost).
+- **PWA / offline shell:** the production build registers a Workbox service worker that
+  precaches the app shell and static assets for offline loading. API calls, Stockfish,
+  tutor replies and imports require the server connection.
 - **Promotion:** the board currently assumes queen promotion (no piece selector
   yet).
 - **Editable board:** castling rights are derived automatically from king and

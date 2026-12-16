@@ -18,6 +18,7 @@ six visual themes, board themes, SVG piece sets, variations and a private study 
 - Six visual themes, six board themes, fourteen SVG piece sets, light/dark mode and English/Spanish UI.
 - Searchable local historical catalog seeded with classic games; CLI importer for larger PGN
   collections.
+- Installable PWA with standalone display, app shortcuts and offline app shell.
 - Optional screenshot recognition and richer AI explanations via a configurable LLM endpoint.
 
 ## Quick start
