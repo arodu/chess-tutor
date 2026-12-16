@@ -1,9 +1,27 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en" data-theme="dark" data-design="editorial">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Chess Tutor</title>
+        <script>
+            (function () {
+                try {
+                    var stored = JSON.parse(localStorage.getItem('chess-tutor-settings') || 'null') || {};
+                    var root = document.documentElement;
+                    var theme = stored.theme === 'light' ? 'light' : 'dark';
+                    root.dataset.theme = theme;
+                    root.classList.toggle('light', theme === 'light');
+                    root.classList.toggle('dark', theme === 'dark');
+                    root.style.colorScheme = theme;
+                    if (typeof stored.design === 'string' && stored.design) {
+                        root.dataset.design = stored.design;
+                    }
+                } catch (error) {
+                    // Ignore unavailable storage; the app applies defaults on boot.
+                }
+            })();
+        </script>
     </head>
     <body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
         <div id="app"></div>

@@ -1,0 +1,89 @@
+/* Botanical visual theme. Add or change tokens here; no component code needed. */
+html[data-design='botanical'] {
+    --font-display: Georgia, 'Times New Roman', serif;
+    --font-body: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --heading-weight: 600;
+    --heading-tracking: -0.015em;
+    --kicker-tracking: 0.15em;
+    --radius-card: 8px;
+    --radius-control: 6px;
+    --radius-sm: 4px;
+    --shadow-card: 0 2px 8px rgba(20, 40, 25, 0.05);
+    --shadow-float: 0 20px 50px rgba(20, 40, 25, 0.16);
+    --shadow-button: none;
+    --header-blur: none;
+    --page-glow: none;
+}
+
+html[data-design='botanical'][data-theme='light'] {
+    --app-bg: #f2f0e6;
+    --header: #f2f0e6;
+    --surface: #fbfaf3;
+    --surface-2: #e8e7da;
+    --surface-inset: #f6f4eb;
+    --surface-hover: color-mix(in srgb, #1d2921 6%, transparent);
+    --surface-soft: color-mix(in srgb, #1d2921 4%, transparent);
+    --surface-soft-2: color-mix(in srgb, #1d2921 2.5%, transparent);
+    --overlay: rgba(29, 41, 33, 0.42);
+    --line: #d5d8c8;
+    --line-strong: #bfc5b1;
+    --line-soft: #e4e6da;
+    --ink: #1d2921;
+    --ink-strong: #121b15;
+    --ink-soft: #34453a;
+    --ink-muted: #4c5f50;
+    --muted: #6a786b;
+    --muted-2: #839184;
+    --accent: #335c43;
+    --accent-strong: #284b36;
+    --accent-ink: #f7fbf4;
+    --accent-soft: #dfe8db;
+    --ok: #3f6b4a;
+    --ok-soft: #e1ebdf;
+    --warn: #8d6b33;
+    --warn-soft: #efe7d5;
+    --danger: #984338;
+    --danger-soft: #f0dfdc;
+    --violet: #67577f;
+    --violet-soft: #e5e0ec;
+    --kicker-color: #9d7a42;
+    --glow-1: transparent;
+    --glow-2: transparent;
+}
+
+html[data-design='botanical'][data-theme='dark'] {
+    --app-bg: #111813;
+    --header: #111813;
+    --surface: #18221b;
+    --surface-2: #202d24;
+    --surface-inset: #141d17;
+    --surface-hover: rgba(232, 239, 227, 0.08);
+    --surface-soft: rgba(232, 239, 227, 0.05);
+    --surface-soft-2: rgba(232, 239, 227, 0.03);
+    --overlay: rgba(5, 10, 7, 0.66);
+    --line: #2a392f;
+    --line-strong: #3d5243;
+    --line-soft: #1e2a22;
+    --ink: #e8efe3;
+    --ink-strong: #f7fbf4;
+    --ink-soft: #cbdac9;
+    --ink-muted: #b1c4b2;
+    --muted: #98ab9b;
+    --muted-2: #7b8f7e;
+    --accent: #91bb9d;
+    --accent-strong: #a8cdb3;
+    --accent-ink: #0e1b12;
+    --accent-soft: #22362a;
+    --ok: #98c3a5;
+    --ok-soft: #1e3025;
+    --warn: #cfb47c;
+    --warn-soft: #2f2a1d;
+    --danger: #dea08f;
+    --danger-soft: #3a2522;
+    --violet: #b9a9cf;
+    --violet-soft: #2c2437;
+    --kicker-color: #d0ad74;
+    --glow-1: transparent;
+    --glow-2: transparent;
+}

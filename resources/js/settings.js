@@ -1,11 +1,13 @@
 import { reactive, watch } from 'vue';
-import { BOARD_THEME_IDS, PIECE_SETS } from './boardThemes.js';
+import { BOARD_THEME_IDS, PIECE_SETS } from './themes/boards.js';
 import { DEFAULT_LOCALE, LOCALE_CODES } from './locales/index.js';
+import { DEFAULT_THEME_ID, applyDesign, isValidTheme } from './themes/index.js';
 
 const STORAGE_KEY = 'chess-tutor-settings';
 
 const DEFAULT_SETTINGS = {
     theme: 'dark',
+    design: DEFAULT_THEME_ID || 'editorial',
     language: DEFAULT_LOCALE,
     defaultEngineLevel: 5,
     llmApiKey: '',
@@ -16,6 +18,7 @@ const DEFAULT_SETTINGS = {
 function normalizeSettings(raw) {
     const input = raw && typeof raw === 'object' ? raw : {};
     const theme = input.theme === 'light' ? 'light' : 'dark';
+    const design = isValidTheme(input.design) ? input.design : DEFAULT_SETTINGS.design;
     const language = LOCALE_CODES.includes(input.language) ? input.language : DEFAULT_LOCALE;
     const level = Number.parseInt(String(input.defaultEngineLevel ?? 5), 10);
     const defaultEngineLevel = Number.isFinite(level) ? Math.max(0, Math.min(20, level)) : 5;
@@ -23,7 +26,7 @@ function normalizeSettings(raw) {
     const boardTheme = BOARD_THEME_IDS.includes(input.boardTheme) ? input.boardTheme : 'classic';
     const pieceSet = PIECE_SETS.includes(input.pieceSet) ? input.pieceSet : 'cburnett';
 
-    return { theme, language, defaultEngineLevel, llmApiKey, boardTheme, pieceSet };
+    return { theme, design, language, defaultEngineLevel, llmApiKey, boardTheme, pieceSet };
 }
 
 function loadSettings() {
@@ -46,6 +49,7 @@ export function applyTheme(theme) {
     document.documentElement.style.colorScheme = isLight ? 'light' : 'dark';
 }
 
+applyDesign(settings.design);
 applyTheme(settings.theme);
 
 watch(
@@ -63,4 +67,9 @@ watch(
 watch(
     () => settings.theme,
     (theme) => applyTheme(theme),
+);
+
+watch(
+    () => settings.design,
+    (design) => applyDesign(design),
 );

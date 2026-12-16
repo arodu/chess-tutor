@@ -17,16 +17,12 @@ function toggleTheme() {
 
 <template>
     <div class="min-h-screen">
-        <header class="sticky top-0 z-40 border-b border-[var(--line-soft)] bg-[var(--header)] backdrop-blur">
+        <header class="app-header sticky top-0 z-40 border-b backdrop-blur">
             <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <RouterLink to="/games" class="flex items-center gap-3">
-                    <span
-                        class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 text-2xl leading-none text-white shadow-lg shadow-sky-500/20"
-                    >
-                        ♞
-                    </span>
+                    <span class="app-brand-mark text-[var(--accent)]" aria-hidden="true">♞</span>
                     <span class="flex flex-col">
-                        <span class="text-base font-bold tracking-tight text-[var(--ink-strong)]">{{ t('app.title') }}</span>
+                        <span class="app-brand-name text-base font-bold tracking-tight text-[var(--ink-strong)]">{{ t('app.title') }}</span>
                         <span class="hidden text-xs text-[var(--muted)] sm:block">{{ t('app.tagline') }}</span>
                     </span>
                 </RouterLink>
@@ -154,7 +150,7 @@ function toggleTheme() {
             <RouterView />
         </main>
 
-        <footer class="mt-10 border-t border-[var(--line-soft)] bg-[var(--header)] backdrop-blur">
+        <footer class="app-footer mt-10 border-t backdrop-blur">
             <div
                 class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-[var(--muted)] sm:flex-row"
             >

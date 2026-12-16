@@ -4,7 +4,7 @@ import { Chess } from 'chess.js';
 import { useI18n } from 'vue-i18n';
 import { describeMove } from '../chessUtils';
 import { settings } from '../settings';
-import { getBoardTheme } from '../boardThemes';
+import { getBoardTheme } from '../themes/boards';
 
 const { t } = useI18n();
 

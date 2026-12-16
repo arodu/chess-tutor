@@ -1,0 +1,89 @@
+/* Riso visual theme. Add or change tokens here; no component code needed. */
+html[data-design='riso'] {
+    --font-display: 'Trebuchet MS', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+    --font-body: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --heading-weight: 700;
+    --heading-tracking: -0.025em;
+    --kicker-tracking: 0.14em;
+    --radius-card: 8px;
+    --radius-control: 6px;
+    --radius-sm: 4px;
+    --shadow-card: 0 4px 14px rgba(20, 30, 60, 0.07);
+    --shadow-float: 0 22px 55px rgba(15, 25, 50, 0.18);
+    --shadow-button: none;
+    --header-blur: none;
+    --page-glow: none;
+}
+
+html[data-design='riso'][data-theme='light'] {
+    --app-bg: #f5f0e6;
+    --header: #f5f0e6;
+    --surface: #fffdf8;
+    --surface-2: #ece5d7;
+    --surface-inset: #f8f4ec;
+    --surface-hover: color-mix(in srgb, #1b2230 6%, transparent);
+    --surface-soft: color-mix(in srgb, #1b2230 4%, transparent);
+    --surface-soft-2: color-mix(in srgb, #1b2230 2.5%, transparent);
+    --overlay: rgba(20, 26, 44, 0.45);
+    --line: #d9d1c0;
+    --line-strong: #c1b6a1;
+    --line-soft: #e6dfd1;
+    --ink: #1b2230;
+    --ink-strong: #111827;
+    --ink-soft: #2c3546;
+    --ink-muted: #465064;
+    --muted: #647083;
+    --muted-2: #7f899a;
+    --accent: #2d4f9e;
+    --accent-strong: #243f80;
+    --accent-ink: #ffffff;
+    --accent-soft: #e3e9f5;
+    --ok: #2f6b58;
+    --ok-soft: #e0ece7;
+    --warn: #9a6826;
+    --warn-soft: #f2e7d3;
+    --danger: #b43f32;
+    --danger-soft: #f2dfdb;
+    --violet: #b24f36;
+    --violet-soft: #f0ddd5;
+    --kicker-color: #c95534;
+    --glow-1: transparent;
+    --glow-2: transparent;
+}
+
+html[data-design='riso'][data-theme='dark'] {
+    --app-bg: #141824;
+    --header: #141824;
+    --surface: #1b2030;
+    --surface-2: #242b3e;
+    --surface-inset: #171c29;
+    --surface-hover: rgba(240, 235, 225, 0.08);
+    --surface-soft: rgba(240, 235, 225, 0.05);
+    --surface-soft-2: rgba(240, 235, 225, 0.03);
+    --overlay: rgba(5, 8, 16, 0.68);
+    --line: #2d354b;
+    --line-strong: #424d68;
+    --line-soft: #22293b;
+    --ink: #f1ebdf;
+    --ink-strong: #fcf8ef;
+    --ink-soft: #d8d0c2;
+    --ink-muted: #c2b9aa;
+    --muted: #a69d8e;
+    --muted-2: #8a8174;
+    --accent: #8fa8f0;
+    --accent-strong: #a9bdf5;
+    --accent-ink: #101626;
+    --accent-soft: #232d4b;
+    --ok: #97c2ad;
+    --ok-soft: #1d3029;
+    --warn: #ddb879;
+    --warn-soft: #332b1e;
+    --danger: #ed9a8d;
+    --danger-soft: #3b2423;
+    --violet: #f08a6c;
+    --violet-soft: #3a2824;
+    --kicker-color: #f08a6c;
+    --glow-1: transparent;
+    --glow-2: transparent;
+}
