@@ -13,8 +13,9 @@ Open <http://localhost:5173/>. Vite proxies `/api` requests to the Node server
 on port 3000.
 
 ``` sh
-npm test          # Node test runner, real Stockfish and mocked LLM/vision
-npm run build     # builds the frontend to dist/
+npm test                # Node test runner, real Stockfish and mocked LLM/vision
+npm run test:coverage   # same suite with a Node coverage report
+npm run build           # builds the frontend to dist/
 npm start         # serves the API and built frontend on port 3000
 npm run catalog:import -- --source pgnmentor /path/to/file.pgn-or-zip  # index historical PGNs
 ```
