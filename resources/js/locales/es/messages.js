@@ -460,5 +460,6 @@ export default {
         puzzleOpponentReply: 'El rival responde…',
         puzzleLoading: 'Cargando el puzzle diario…',
         puzzleError: 'No se pudo cargar el puzzle diario: {message}',
+        promotionTitle: 'Promocionar a',
     },
 };

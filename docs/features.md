@@ -46,7 +46,9 @@ light and dark mode; six board themes (classic brown, tournament green, blue,
 slate, high contrast, plum) and fourteen SVG piece sets (`cburnett`, `merida`,
 `chessnut`, `fantasy`, `spatial`, `celtic`, `kiwen-suwi`, `firi`, `totoy`,
 `contrast`, `shapes`, `papercut`, `mono`, `pixel`). Arrows and highlights cover
-last move, check, hints, best analysis move and move feedback.
+last move, check, hints, best analysis move and move feedback. When a pawn
+reaches the last rank, an overlay on the board offers queen, rook, bishop or
+knight for promotion.
 
 A visual theme can optionally apply its preferred board theme and piece set;
 changing the board manually unlinks it and re-checking the option restores the

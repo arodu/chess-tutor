@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Chess } from 'chess.js';
 import { useI18n } from 'vue-i18n';
 import { describeMove } from '../chessUtils';
@@ -21,11 +21,14 @@ const props = defineProps({
 const emit = defineEmits(['move']);
 
 const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+const promotionOrder = ['q', 'r', 'b', 'n'];
 const base = import.meta.env.BASE_URL || '/';
 const boardTheme = computed(() => getBoardTheme(settings.boardTheme));
 const boardEl = ref(null);
 const selected = ref(null);
 const targets = ref([]);
+const pendingPromotion = ref(null);
+const promotionCardEl = ref(null);
 
 const chessState = computed(() => {
     try {
@@ -74,6 +77,18 @@ const squares = computed(() => {
         }
     }
     return list;
+});
+
+const promotionOptions = computed(() => {
+    const pending = pendingPromotion.value;
+    if (!pending) return [];
+    return promotionOrder
+        .filter((code) => pending.options.includes(code))
+        .map((code) => ({
+            code,
+            label: t(`pieces.${code}`),
+            src: `${base}pieces/${settings.pieceSet}/${pending.color}${code.toUpperCase()}.svg`,
+        }));
 });
 
 watch(
@@ -178,10 +193,57 @@ function findMovePairs(prevFen, nextFen) {
 function clearSelection() {
     selected.value = null;
     targets.value = [];
+    pendingPromotion.value = null;
 }
 
+function applyMove(from, to, promotionPiece = null) {
+    let chess;
+    try {
+        chess = new Chess(props.fen);
+    } catch {
+        return;
+    }
+    const input = { from, to };
+    if (promotionPiece) input.promotion = promotionPiece;
+    const applied = chess.move(input);
+    if (!applied) return;
+    emit('move', {
+        from: applied.from,
+        to: applied.to,
+        promotion: applied.promotion || null,
+        san: applied.san,
+        description: describeMove(applied, t),
+        uci: applied.from + applied.to + (applied.promotion || ''),
+        fen_after: chess.fen(),
+        color: applied.color,
+    });
+    clearSelection();
+}
+
+function choosePromotion(piece) {
+    const pending = pendingPromotion.value;
+    if (!pending || !pending.options.includes(piece)) return;
+    applyMove(pending.from, pending.to, piece);
+}
+
+function focusPromotion() {
+    nextTick(() => {
+        promotionCardEl.value?.querySelector('button')?.focus();
+    });
+}
+
+function onPromotionKeydown(event) {
+    if (event.key === 'Escape' && pendingPromotion.value) {
+        event.preventDefault();
+        clearSelection();
+    }
+}
+
+onMounted(() => window.addEventListener('keydown', onPromotionKeydown));
+onBeforeUnmount(() => window.removeEventListener('keydown', onPromotionKeydown));
+
 function onSquareClick(square) {
-    if (props.movable === 'none' || chessState.value.gameOver) return;
+    if (props.movable === 'none' || chessState.value.gameOver || pendingPromotion.value) return;
 
     let chess;
     try {
@@ -201,26 +263,18 @@ function onSquareClick(square) {
     if (selected.value) {
         const matches = targets.value.filter((t) => t.to === square);
         if (matches.length) {
-            const chosen =
-                matches.find((t) => t.promotion === 'q') ||
-                matches.find((t) => !t.promotion) ||
-                matches[0];
-            const input = { from: selected.value, to: square };
-            if (chosen.promotion) input.promotion = chosen.promotion;
-            const applied = chess.move(input);
-            if (applied) {
-                emit('move', {
-                    from: applied.from,
-                    to: applied.to,
-                    promotion: applied.promotion || null,
-                    san: applied.san,
-                    description: describeMove(applied, t),
-                    uci: applied.from + applied.to + (applied.promotion || ''),
-                    fen_after: chess.fen(),
-                    color: applied.color,
-                });
+            const promotionMoves = matches.filter((move) => move.promotion);
+            if (promotionMoves.length) {
+                pendingPromotion.value = {
+                    from: selected.value,
+                    to: square,
+                    color: turn,
+                    options: promotionMoves.map((move) => move.promotion),
+                };
+                focusPromotion();
+                return;
             }
-            clearSelection();
+            applyMove(selected.value, square);
             return;
         }
     }
@@ -398,5 +452,36 @@ const arrowShapes = computed(() =>
                 </template>
             </g>
         </svg>
+
+        <div
+            v-if="pendingPromotion"
+            class="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-[1px]"
+            role="dialog"
+            aria-modal="true"
+            :aria-label="t('game.promotionTitle')"
+            @click.self="clearSelection"
+        >
+            <div
+                ref="promotionCardEl"
+                class="w-full max-w-[19rem] rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl"
+            >
+                <p class="mb-2 text-center text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                    {{ t('game.promotionTitle') }}
+                </p>
+                <div class="grid grid-cols-4 gap-1.5 sm:gap-2">
+                    <button
+                        v-for="option in promotionOptions"
+                        :key="option.code"
+                        type="button"
+                        class="flex aspect-square items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] p-1 transition hover:border-sky-500/60 hover:bg-[var(--surface-hover)] focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        :title="option.label"
+                        :aria-label="option.label"
+                        @click="choosePromotion(option.code)"
+                    >
+                        <img :src="option.src" alt="" draggable="false" class="h-full w-full select-none" />
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 </template>

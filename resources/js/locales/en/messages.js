@@ -460,5 +460,6 @@ export default {
         puzzleOpponentReply: 'Opponent replies…',
         puzzleLoading: 'Loading daily puzzle…',
         puzzleError: 'Could not load the daily puzzle: {message}',
+        promotionTitle: 'Promote to',
     },
 };

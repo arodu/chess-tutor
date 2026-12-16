@@ -36,7 +36,7 @@
 - **PWA / offline shell:** the production build registers a Workbox service worker that
   precaches the app shell and static assets for offline loading. API calls, Stockfish,
   tutor replies and imports require the server connection.
-- **Promotion:** the board currently assumes queen promotion (no piece selector
-  yet).
+- **Promotion:** when a pawn reaches the last rank, an in-board picker lets the
+  player choose queen, rook, bishop or knight.
 - **Editable board:** castling rights are derived automatically from king and
   rook squares while editing; en passant is stored as `-`.
