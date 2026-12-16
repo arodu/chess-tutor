@@ -11,6 +11,11 @@ From the games view, the **New game** split button starts from the initial
 position by default; its dropdown opens the other creation sources directly:
 initial position, custom FEN, screenshot import and PGN import.
 
+The top navigation **New game** menu exposes the same creation sources plus
+**Quick game**, which creates and opens a game immediately using the defaults
+configured in **Settings → Game**: mode (Stockfish or study), color (white,
+black or random) and Stockfish level.
+
 ## Analysis
 
 Evaluation from White's perspective, evaluation bar, top 3 moves in SAN with

@@ -4,6 +4,7 @@ import { RouterLink, RouterView, useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { Moon, Settings, Sun } from '@lucide/vue';
 import BrandIcon from './components/BrandIcon.vue';
+import NewGameMenu from './components/NewGameMenu.vue';
 import SettingsModal from './components/SettingsModal.vue';
 import { accessExpired, renewSession } from './accessSession.js';
 import { settings } from './settings.js';
@@ -43,10 +44,10 @@ function toggleTheme() {
                     </span>
                 </RouterLink>
 
-                <nav class="order-3 flex w-full items-center gap-1 overflow-x-auto text-sm sm:order-2 sm:ml-auto sm:w-auto sm:overflow-visible">
+                <nav class="order-3 flex w-full flex-wrap items-center gap-x-1 gap-y-0.5 text-sm sm:order-2 sm:ml-auto sm:w-auto sm:flex-nowrap">
                     <RouterLink
                         to="/games"
-                        class="whitespace-nowrap rounded-lg px-3 py-1.5 font-medium transition"
+                        class="whitespace-nowrap rounded-lg px-2.5 py-1.5 font-medium transition sm:px-3"
                         :class="
                             route.name === 'games'
                                 ? 'bg-[var(--surface-hover)] text-[var(--ink-strong)]'
@@ -55,20 +56,10 @@ function toggleTheme() {
                     >
                         {{ t('nav.games') }}
                     </RouterLink>
-                    <RouterLink
-                        to="/games/new"
-                        class="whitespace-nowrap rounded-lg px-3 py-1.5 font-medium transition"
-                        :class="
-                            route.name === 'new-game'
-                                ? 'bg-[var(--surface-hover)] text-[var(--ink-strong)]'
-                                : 'text-[var(--ink-muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
-                        "
-                    >
-                        {{ t('nav.newGame') }}
-                    </RouterLink>
+                    <NewGameMenu :label="t('nav.newGame')" variant="nav" />
                     <RouterLink
                         to="/puzzles/daily"
-                        class="whitespace-nowrap rounded-lg px-3 py-1.5 font-medium transition"
+                        class="whitespace-nowrap rounded-lg px-2.5 py-1.5 font-medium transition sm:px-3"
                         :class="
                             route.name === 'daily-puzzle'
                                 ? 'bg-[var(--surface-hover)] text-[var(--ink-strong)]'
