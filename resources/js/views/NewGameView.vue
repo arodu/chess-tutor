@@ -435,7 +435,7 @@ async function createGame() {
     }
     saving.value = true;
     try {
-        const pgnMetadata = parsedPgn.value.metadata || {};
+        const pgnMetadata = parsedPgn.value?.metadata || {};
         let pgnSource = 'pgn';
         if (catalogSelectedId.value || pgnMetadata.platform === 'catalog') pgnSource = 'catalog';
         else if (pgnMetadata.platform === 'lichess') pgnSource = 'lichess';
