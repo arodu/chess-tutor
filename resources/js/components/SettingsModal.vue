@@ -32,6 +32,12 @@ const themeOptions = computed(() =>
     })),
 );
 
+const quickColorOptions = computed(() => [
+    { id: 'white', label: t('settings.quickGameColorWhite') },
+    { id: 'black', label: t('settings.quickGameColorBlack') },
+    { id: 'random', label: t('settings.quickGameColorRandom') },
+]);
+
 const tabs = computed(() => [
     { id: 'appearance', label: t('settings.tabAppearance') },
     { id: 'board', label: t('settings.tabBoard') },
@@ -307,6 +313,66 @@ function selectTheme(theme) {
                 </section>
 
                 <section v-else class="space-y-4" role="tabpanel">
+                    <div>
+                        <span class="text-xs font-medium text-[var(--ink-muted)]">
+                            {{ t('settings.quickGameTitle') }}
+                        </span>
+                        <p class="mt-0.5 text-[11px] leading-snug text-[var(--muted)]">
+                            {{ t('settings.quickGameHelp') }}
+                        </p>
+                        <div class="mt-2 grid grid-cols-2 gap-1.5">
+                            <button
+                                type="button"
+                                class="rounded-xl border px-3 py-2 text-xs font-semibold transition"
+                                :class="
+                                    settings.quickMode === 'engine'
+                                        ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
+                                        : 'border-[var(--line)] bg-[var(--surface-soft-2)] text-[var(--ink-muted)] hover:bg-[var(--surface-soft)]'
+                                "
+                                :aria-pressed="settings.quickMode === 'engine'"
+                                @click="settings.quickMode = 'engine'"
+                            >
+                                {{ t('settings.quickGameModeEngine') }}
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded-xl border px-3 py-2 text-xs font-semibold transition"
+                                :class="
+                                    settings.quickMode === 'study'
+                                        ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
+                                        : 'border-[var(--line)] bg-[var(--surface-soft-2)] text-[var(--ink-muted)] hover:bg-[var(--surface-soft)]'
+                                "
+                                :aria-pressed="settings.quickMode === 'study'"
+                                @click="settings.quickMode = 'study'"
+                            >
+                                {{ t('settings.quickGameModeStudy') }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <span class="text-xs font-medium text-[var(--ink-muted)]">
+                            {{ t('settings.quickGameColor') }}
+                        </span>
+                        <div class="mt-1.5 grid grid-cols-3 gap-1.5">
+                            <button
+                                v-for="option in quickColorOptions"
+                                :key="option.id"
+                                type="button"
+                                class="rounded-xl border px-2 py-2 text-xs font-semibold transition"
+                                :class="
+                                    settings.quickColor === option.id
+                                        ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
+                                        : 'border-[var(--line)] bg-[var(--surface-soft-2)] text-[var(--ink-muted)] hover:bg-[var(--surface-soft)]'
+                                "
+                                :aria-pressed="settings.quickColor === option.id"
+                                @click="settings.quickColor = option.id"
+                            >
+                                {{ option.label }}
+                            </button>
+                        </div>
+                    </div>
+
                     <label class="block">
                         <span
                             class="flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-[var(--ink-muted)]"
