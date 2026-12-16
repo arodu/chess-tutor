@@ -18,7 +18,7 @@ function toggleTheme() {
 </script>
 
 <template>
-    <div class="min-h-screen">
+    <div class="flex min-h-screen flex-col">
         <header class="app-header sticky top-0 z-40 border-b backdrop-blur">
             <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <RouterLink to="/games" class="flex items-center gap-3">
@@ -108,11 +108,11 @@ function toggleTheme() {
             </div>
         </div>
 
-        <main class="mx-auto max-w-6xl px-4 py-6">
+        <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
             <RouterView />
         </main>
 
-        <footer class="app-footer mt-10 border-t backdrop-blur">
+        <footer class="app-footer mt-auto border-t backdrop-blur">
             <div
                 class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-[var(--muted)] sm:flex-row"
             >
