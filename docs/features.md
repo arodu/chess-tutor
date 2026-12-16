@@ -1,0 +1,122 @@
+# Features
+
+## New game workspace
+
+One screen for the initial position, custom FEN, screenshot import, PGN
+upload/paste, remote Lichess/Chess.com import or historical catalog search.
+Play in study mode (move both sides) or against Stockfish with a color and
+level 0–20.
+
+From the games view, the **New game** split button starts from the initial
+position by default; its dropdown opens the other creation sources directly:
+initial position, custom FEN, screenshot import and PGN import.
+
+## Analysis
+
+Evaluation from White's perspective, evaluation bar, top 3 moves in SAN with
+evaluation and depth, and deep-analysis button. Board arrows show the best moves
+with colors and numbers (1 green, 2 blue, 3 amber).
+
+## Hints and move feedback
+
+- **3-level hints:** soft (idea), medium (which piece to move, highlighted on
+  the board) and solution (exact move with a green arrow).
+- **Move feedback:** after each player move (can be disabled), Stockfish
+  classifies it as Best move, Excellent, Good, Inaccuracy, Mistake or Blunder,
+  showing before/after evaluation, best alternative and an explanation in the
+  selected language. Stored with the move and shown in the move list. The board
+  can show arrows for your move (`T`) and the best move (`1`).
+
+## Tutor chat
+
+Ask anything about the current position; the tutor receives the engine analysis
+and history. Replies are stored per game.
+
+## History and variations
+
+Navigate with the move controls or the move list. Jump to an earlier position,
+see its analysis, and play a different move: it becomes a variation while the
+main line and other variations are preserved. Variations can be nested and
+switched from the variation bar.
+
+## Board and interface display
+
+Six visual themes (Editorial, Nordic, Clay, Botanical, Studio, Riso), each with
+light and dark mode; six board themes (classic brown, tournament green, blue,
+slate, high contrast, plum) and fourteen SVG piece sets (`cburnett`, `merida`,
+`chessnut`, `fantasy`, `spatial`, `celtic`, `kiwen-suwi`, `firi`, `totoy`,
+`contrast`, `shapes`, `papercut`, `mono`, `pixel`). Arrows and highlights cover
+last move, check, hints, best analysis move and move feedback.
+
+A visual theme can optionally apply its preferred board theme and piece set;
+changing the board manually unlinks it and re-checking the option restores the
+current theme's defaults.
+
+## Screenshots and editable board
+
+A vision model turns a board screenshot into FEN, loaded into an editable board.
+Without AI you can drag/click pieces, add from the palette, remove, clear,
+reset, choose who moves and edit FEN directly when using the custom FEN source.
+The board status box changes color and icon based on the position validity
+(valid, unusual or impossible position).
+
+## Export and downloads
+
+Every game has a **Download** dropdown in the game header:
+
+- **Board image (PNG)** — current position with board theme, piece set,
+  orientation, coordinates, last-move/check highlights and visible arrows.
+- **PGN** — main line moves and metadata headers (players, event, site, date,
+  result, ECO, opening, time control, etc.).
+- **FEN** — the current position only.
+- **JSON backup** — complete game data including moves, variations, evaluations,
+  metadata, PGN and chat messages.
+
+## Import, catalog and puzzle
+
+### PGN import
+
+Paste or upload a `.pgn` file. The game is parsed with `chess.js`, the title is
+suggested from the PGN headers, and the game opens on the last move for
+step-by-step review and analysis. One game (main line) per import.
+
+### Remote import: Lichess / Chess.com
+
+- Lichess: player's recent games (username + count) or a specific game by
+  URL/ID.
+- Chess.com: monthly archive (username + year/month).
+- Multiple results show a picker. The backend fetches games with a proper
+  User-Agent.
+- Imported games keep normalized metadata: players, Elo, date, event/site,
+  result, opening/ECO, time control/class, variant, termination, accuracies and
+  source link. It is shown in the game view and stored in `games.metadata`.
+
+### Historical catalog
+
+- Built-in searchable catalog in SQLite (`catalog_games`), seeded with 19
+  classic games from PGN Mentor and extensible with the CLI importer.
+- Search by player, event, opening, year or result from *New game → PGN*.
+  Selected games load into the PGN preview before being saved as normal games.
+- The CLI imports `.pgn` files, directories, `.gz` and `.zip` archives (for
+  example PGN Mentor player/opening collections or TWIC issues), upserting by
+  content hash so re-imports are idempotent.
+
+``` sh
+npm run catalog:import -- --source pgnmentor /path/to/file.pgn-or.zip
+```
+
+In Docker, the runtime image includes `bin/catalog-import.js` and `unzip`. Copy a
+collection into the container and run the script against the SQLite volume:
+
+``` sh
+docker cp ./Morphy.zip chess-tutor:/tmp/Morphy.zip
+docker exec chess-tutor node /app/bin/catalog-import.js --source pgnmentor /tmp/Morphy.zip
+```
+
+### Daily puzzle
+
+`/puzzles/daily` loads the Lichess puzzle of the day as an **ephemeral game**:
+never saved to SQLite. It includes the game history, the same board/tutor UI,
+automatic opponent replies and validation of the full solution. Wrong moves are
+rejected without advancing; the analysis panel and evaluation bar appear only
+after solving. Puzzle chat uses the stateless `POST /api/chat` endpoint.

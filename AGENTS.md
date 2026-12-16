@@ -40,10 +40,10 @@ bin/install-stockfish.sh      # download Stockfish GPLv3 to bin/stockfish (gitig
   metadata normalization, Lichess/Chess.com fetching, daily Lichess puzzle transformation and the
   local historical catalog (seed `server/seed/catalog.pgn`; CLI `bin/catalog-import.js`). The
   catalog uses `catalog_games` in the same SQLite DB with a normalized `search_text` column.
-- `docs/`: static GitHub Pages project website (landing page, `styles.css`, bundled Cburnett piece
-  SVGs in `docs/assets/pieces/`); `.github/workflows/pages.yml` publishes it on pushes touching
-  `docs/` when Pages source is set to GitHub Actions. The app footer links to
-  `https://github.com/arodu/chess-tutor` with the GitHub logo.
+- `docs/`: Markdown documentation built with Zensical (`zensical.toml` at the repo root, build output
+  in `site/`); `.github/workflows/pages.yml` builds and publishes it on pushes touching `docs/` or
+  `zensical.toml` when Pages source is set to GitHub Actions. The published site is
+  `https://arodu.github.io/chess-tutor/`.
 - Frontend: `resources/js/views/GameView.vue` orchestrates board, analysis, hints, feedback, chat and
   variation lines (`mainMoves` + `variations` + `activeLineId`), plus ephemeral daily puzzle mode at
   `/puzzles/daily` (no persistence, solution validation, stateless chat); `views/NewGameView.vue`

@@ -20,3 +20,6 @@ Thumbs.db
 /bin/stockfish
 /bin/engine/
 /data/
+
+/site
+.venv/

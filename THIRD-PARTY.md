@@ -3,7 +3,7 @@
 | Component                           | Use in this project                                          | License                                                 |
 | ----------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------- |
 | Stockfish (UCI engine)              | Position analysis, hints, opponent moves and evaluation      | GPLv3 — https://github.com/official-stockfish/Stockfish |
-| Piece sets (Lichess)                | SVG piece sets in `public/pieces/` and `docs/assets/pieces/` | Free/open licenses (see table below)                    |
+| Piece sets (Lichess)                | SVG piece sets in `public/pieces/` | Free/open licenses (see table below)                    |
 | chess.js                            | Chess rules and validation in both frontend and backend      | BSD-2-Clause — https://github.com/jhlywa/chess.js       |
 | Express                             | Node.js HTTP server framework                                | MIT — https://github.com/expressjs/express              |
 | multer                              | Multipart screenshot upload handling                         | MIT — https://github.com/expressjs/multer               |
