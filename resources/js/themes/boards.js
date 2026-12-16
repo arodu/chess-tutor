@@ -4,6 +4,7 @@ export const BOARD_THEMES = {
     blue: { light: '#dee3e6', dark: '#8ca2ad' },
     slate: { light: '#e2e8f0', dark: '#64748b' },
     highContrast: { light: '#ffffff', dark: '#111111' },
+    plum: { light: '#eadfe8', dark: '#8f5f7b' },
 };
 
 export const BOARD_THEME_IDS = Object.keys(BOARD_THEMES);
@@ -22,6 +23,11 @@ export const PIECE_SETS = [
     'kiwen-suwi',
     'firi',
     'totoy',
+    'contrast',
+    'shapes',
+    'papercut',
+    'mono',
+    'pixel',
 ];
 
 export function isValidPieceSet(id) {
