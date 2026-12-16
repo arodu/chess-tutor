@@ -1,10 +1,36 @@
+import { execFileSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import { VitePWA } from 'vite-plugin-pwa';
 
+function getCommitInfo() {
+    const envDate = process.env.APP_COMMIT_DATE?.trim();
+    const envSha = process.env.APP_COMMIT_SHA?.trim();
+    if (envDate) {
+        return { sha: envSha || '', date: envDate };
+    }
+    try {
+        const output = execFileSync('git', ['log', '-1', '--format=%h%x09%cI'], {
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim();
+        const [sha, date] = output.split('\t');
+        if (sha && date) return { sha, date };
+    } catch {
+        // Build contexts without git metadata fall back to the build timestamp.
+    }
+    return { sha: '', date: new Date().toISOString() };
+}
+
+const commitInfo = getCommitInfo();
+
 export default defineConfig({
     base: process.env.VITE_BASE_PATH || '/',
+    define: {
+        __APP_COMMIT_SHA__: JSON.stringify(commitInfo.sha),
+        __APP_COMMIT_DATE__: JSON.stringify(commitInfo.date),
+    },
     plugins: [
         vue(),
         tailwindcss(),

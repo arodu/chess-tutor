@@ -1,6 +1,9 @@
 # syntax=docker/dockerfile:1
 
 FROM node:26-slim AS assets
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ARG VITE_BASE_PATH=/
 ENV VITE_BASE_PATH=${VITE_BASE_PATH}
@@ -8,6 +11,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY vite.config.js index.html ./
 COPY resources ./resources
+COPY .git ./.git
 RUN npm run build
 
 FROM node:26-slim AS runtime

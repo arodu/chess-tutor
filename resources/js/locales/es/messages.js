@@ -24,6 +24,8 @@ export default {
     footer: {
         project: 'Chess Tutor · personal self-hosted chess study',
         repository: 'Source on GitHub',
+        version: 'v{sha} · {date}',
+        updated: 'Actualizado el {date}',
     },
     nav: {
         games: 'Partidas',
