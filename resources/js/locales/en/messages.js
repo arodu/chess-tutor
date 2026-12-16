@@ -31,6 +31,7 @@ export default {
         games: 'Games',
         newGame: 'New game',
         puzzle: 'Daily puzzle',
+        menu: 'Menu',
     },
     theme: {
         toggleToLight: 'Switch to light mode',

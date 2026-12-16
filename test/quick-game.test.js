@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { START_FEN } from '../resources/js/chessUtils.js';
 import {
     buildQuickGamePayload,
+    describeQuickSettings,
     normalizeQuickSettings,
     resolveQuickColor,
 } from '../resources/js/quickGame.js';
@@ -36,6 +37,19 @@ test('resolveQuickColor respects fixed colors and randomizes with the RNG', () =
     assert.equal(resolveQuickColor('random', () => 0.2), 'white');
     assert.equal(resolveQuickColor('random', () => 0.8), 'black');
     assert.equal(resolveQuickColor('unknown', () => 0.5), 'black');
+});
+
+test('describeQuickSettings formats engine and study summaries', () => {
+    const t = (key, params = {}) =>
+        Object.keys(params).length ? `${key}:${JSON.stringify(params)}` : key;
+    assert.equal(
+        describeQuickSettings(t, { quickMode: 'engine', quickColor: 'random', defaultEngineLevel: 7 }),
+        'games.quickGameSummaryEngine:{"level":7,"color":"settings.quickGameColorRandom"}',
+    );
+    assert.equal(
+        describeQuickSettings(t, { quickMode: 'study', quickColor: 'black', defaultEngineLevel: 7 }),
+        'games.quickGameSummaryStudy:{"color":"settings.quickGameColorBlack"}',
+    );
 });
 
 test('buildQuickGamePayload builds engine and study game payloads from settings', () => {

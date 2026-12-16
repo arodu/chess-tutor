@@ -16,6 +16,19 @@ export function resolveQuickColor(preference = 'random', random = Math.random) {
     return random() < 0.5 ? 'white' : 'black';
 }
 
+export function describeQuickSettings(t, input = {}) {
+    const { mode, color, level } = normalizeQuickSettings(input);
+    const colorLabel =
+        color === 'white'
+            ? t('settings.quickGameColorWhite')
+            : color === 'black'
+              ? t('settings.quickGameColorBlack')
+              : t('settings.quickGameColorRandom');
+    return mode === 'study'
+        ? t('games.quickGameSummaryStudy', { color: colorLabel })
+        : t('games.quickGameSummaryEngine', { level, color: colorLabel });
+}
+
 export function buildQuickGamePayload(settings = {}, random = Math.random) {
     const { mode, color, level } = normalizeQuickSettings(settings);
     return {

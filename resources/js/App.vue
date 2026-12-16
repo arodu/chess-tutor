@@ -4,6 +4,7 @@ import { RouterLink, RouterView, useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { Moon, Settings, Sun } from '@lucide/vue';
 import BrandIcon from './components/BrandIcon.vue';
+import MobileNav from './components/MobileNav.vue';
 import NewGameMenu from './components/NewGameMenu.vue';
 import SettingsModal from './components/SettingsModal.vue';
 import { accessExpired, renewSession } from './accessSession.js';
@@ -33,18 +34,18 @@ function toggleTheme() {
 <template>
     <div class="flex min-h-screen flex-col">
         <header class="app-header sticky top-0 z-40 border-b backdrop-blur">
-            <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:gap-y-3">
+            <div class="mx-auto flex max-w-6xl flex-nowrap items-center justify-between gap-2 px-4 py-2.5 sm:flex-wrap sm:gap-x-3 sm:gap-y-3 sm:py-3">
                 <RouterLink to="/games" class="order-1 flex min-w-0 items-center gap-3">
                     <span class="app-brand-mark" aria-hidden="true">
                         <BrandIcon />
                     </span>
                     <span class="flex flex-col">
-                        <span class="app-brand-name text-base font-bold tracking-tight text-[var(--ink-strong)]">{{ t('app.title') }}</span>
+                        <span class="app-brand-name truncate text-base font-bold tracking-tight text-[var(--ink-strong)]">{{ t('app.title') }}</span>
                         <span class="hidden text-xs text-[var(--muted)] sm:block">{{ t('app.tagline') }}</span>
                     </span>
                 </RouterLink>
 
-                <nav class="order-3 flex w-full flex-wrap items-center gap-x-1 gap-y-0.5 text-sm sm:order-2 sm:ml-auto sm:w-auto sm:flex-nowrap">
+                <nav class="order-3 hidden w-full flex-wrap items-center gap-x-1 gap-y-0.5 text-sm sm:order-2 sm:ml-auto sm:flex sm:w-auto sm:flex-nowrap">
                     <RouterLink
                         to="/games"
                         class="whitespace-nowrap rounded-lg px-2.5 py-1.5 font-medium transition sm:px-3"
@@ -90,6 +91,7 @@ function toggleTheme() {
                     >
                         <Settings class="h-4 w-4" aria-hidden="true" />
                     </button>
+                    <MobileNav />
                 </div>
             </div>
         </header>
@@ -110,7 +112,7 @@ function toggleTheme() {
         </div>
 
         <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
-            <RouterView />
+            <RouterView :key="route.fullPath" />
         </main>
 
         <footer class="app-footer mt-auto border-t backdrop-blur">

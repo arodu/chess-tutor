@@ -31,6 +31,7 @@ export default {
         games: 'Partidas',
         newGame: 'Nueva partida',
         puzzle: 'Puzzle diario',
+        menu: 'Menú',
     },
     theme: {
         toggleToLight: 'Cambiar a modo claro',

@@ -14,7 +14,7 @@ import {
 } from '@lucide/vue';
 import { api } from '../api';
 import { setPendingGame } from '../gamePrefetch';
-import { buildQuickGamePayload, normalizeQuickSettings } from '../quickGame';
+import { buildQuickGamePayload, describeQuickSettings } from '../quickGame';
 import { settings } from '../settings';
 
 const props = defineProps({
@@ -32,18 +32,7 @@ const quickError = ref('');
 
 const isNav = computed(() => props.variant === 'nav');
 
-const quickSummary = computed(() => {
-    const { mode, color, level } = normalizeQuickSettings(settings);
-    const colorLabel =
-        color === 'white'
-            ? t('settings.quickGameColorWhite')
-            : color === 'black'
-              ? t('settings.quickGameColorBlack')
-              : t('settings.quickGameColorRandom');
-    return mode === 'study'
-        ? t('games.quickGameSummaryStudy', { color: colorLabel })
-        : t('games.quickGameSummaryEngine', { level, color: colorLabel });
-});
+const quickSummary = computed(() => describeQuickSettings(t, settings));
 
 function close() {
     open.value = false;
