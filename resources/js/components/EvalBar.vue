@@ -14,7 +14,7 @@ const whiteOnBottom = computed(() => props.orientation === 'white');
 
 <template>
     <div
-        class="flex w-5 shrink-0 flex-col self-stretch overflow-hidden rounded-full bg-slate-900 ring-1 ring-[var(--line-strong)]"
+        class="flex w-2 shrink-0 flex-col self-stretch overflow-hidden rounded-full bg-slate-900 ring-1 ring-[var(--line-strong)] sm:w-2.5"
         :title="`Probabilidad de victoria blanca: ${whiteProb}%`"
     >
         <template v-if="whiteOnBottom">
