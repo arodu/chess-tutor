@@ -36,6 +36,7 @@ export default defineConfig({
         tailwindcss(),
         VitePWA({
             registerType: 'autoUpdate',
+            useCredentials: true,
             includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png'],
             manifest: {
                 name: 'Chess Tutor',
