@@ -20,7 +20,9 @@ import {
     ImageDown,
     Lightbulb,
     LoaderCircle,
+    MessageCircle,
     Pencil,
+    ChartNoAxesColumn,
     RefreshCw,
     Send,
     Sparkles,
@@ -92,6 +94,9 @@ const editingTitle = ref(false);
 const titleInput = ref('');
 const titleInputEl = ref(null);
 const savingTitle = ref(false);
+const mobilePanel = ref('analysis');
+
+const analysisPanelVisible = computed(() => !isPuzzle.value || puzzleState.value.status === 'solved');
 const puzzleData = ref(null);
 const puzzleState = ref({ status: 'playing', nextIndex: 0, wrong: false, busy: false });
 
@@ -1365,18 +1370,19 @@ async function deleteGame() {
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
                 <div ref="downloadMenuEl" class="relative">
                     <button
                         type="button"
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] sm:px-3"
                         aria-haspopup="menu"
                         :aria-expanded="downloadOpen"
                         :aria-label="t('game.downloadOptions')"
+                        :title="t('game.downloadOptions')"
                         @click="toggleDownloadMenu"
                     >
                         <Download class="h-3.5 w-3.5" aria-hidden="true" />
-                        {{ t('game.download') }}
+                        <span class="hidden sm:inline">{{ t('game.download') }}</span>
                         <ChevronDown
                             class="h-3.5 w-3.5 transition-transform"
                             :class="downloadOpen ? 'rotate-180' : ''"
@@ -1385,7 +1391,7 @@ async function deleteGame() {
                     </button>
                     <div
                         v-if="downloadOpen"
-                        class="absolute right-0 z-30 mt-2 w-64 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-1 shadow-2xl"
+                        class="absolute left-0 z-30 mt-2 w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-1 shadow-2xl sm:left-auto sm:right-0"
                         role="menu"
                         :aria-label="t('game.downloadOptions')"
                     >
@@ -1457,30 +1463,36 @@ async function deleteGame() {
                 </div>
                 <button
                     type="button"
-                    class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] sm:px-3"
+                    :aria-label="t('game.flipBoard')"
+                    :title="t('game.flipBoard')"
                     @click="flipBoard"
                 >
                     <FlipVertical2 class="h-3.5 w-3.5" aria-hidden="true" />
-                    {{ t('game.flipBoard') }}
+                    <span class="hidden sm:inline">{{ t('game.flipBoard') }}</span>
                 </button>
                 <button
                     v-if="!isPuzzle"
                     type="button"
-                    class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40 sm:px-3"
                     :disabled="!moves.length || engineThinking"
+                    :aria-label="t('game.undo')"
+                    :title="t('game.undo')"
                     @click="undoMove"
                 >
                     <Undo2 class="h-3.5 w-3.5" aria-hidden="true" />
-                    {{ t('game.undo') }}
+                    <span class="hidden sm:inline">{{ t('game.undo') }}</span>
                 </button>
                 <button
                     v-if="!isPuzzle"
                     type="button"
-                    class="inline-flex items-center gap-1.5 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-1.5 text-xs font-medium text-[var(--danger)] transition hover:bg-red-500/15"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-red-500/20 bg-red-500/5 px-2.5 py-1.5 text-xs font-medium text-[var(--danger)] transition hover:bg-red-500/15 sm:px-3"
+                    :aria-label="t('game.delete')"
+                    :title="t('game.delete')"
                     @click="deleteGame"
                 >
                     <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
-                    {{ t('game.delete') }}
+                    <span class="hidden sm:inline">{{ t('game.delete') }}</span>
                 </button>
             </div>
         </div>
@@ -1805,8 +1817,43 @@ async function deleteGame() {
 
             <aside class="flex min-w-0 flex-col gap-4">
                 <div
-                    v-if="!isPuzzle || puzzleState.status === 'solved'"
+                    v-if="analysisPanelVisible"
+                    class="grid grid-cols-2 gap-1 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] p-1 lg:hidden"
+                >
+                    <button
+                        type="button"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+                        :class="
+                            mobilePanel === 'analysis'
+                                ? 'bg-[var(--surface)] text-[var(--ink-strong)] ring-1 ring-inset ring-[var(--line)]'
+                                : 'text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
+                        "
+                        :aria-pressed="mobilePanel === 'analysis'"
+                        @click="mobilePanel = 'analysis'"
+                    >
+                        <ChartNoAxesColumn class="h-3.5 w-3.5" aria-hidden="true" />
+                        {{ t('game.analysisTitle') }}
+                    </button>
+                    <button
+                        type="button"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+                        :class="
+                            mobilePanel === 'tutor'
+                                ? 'bg-[var(--surface)] text-[var(--ink-strong)] ring-1 ring-inset ring-[var(--line)]'
+                                : 'text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
+                        "
+                        :aria-pressed="mobilePanel === 'tutor'"
+                        @click="mobilePanel = 'tutor'"
+                    >
+                        <MessageCircle class="h-3.5 w-3.5" aria-hidden="true" />
+                        {{ t('game.tutorTitle') }}
+                    </button>
+                </div>
+
+                <div
+                    v-if="analysisPanelVisible"
                     class="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xl"
+                    :class="mobilePanel === 'analysis' ? 'block' : 'hidden lg:block'"
                 >
                     <div class="flex items-center justify-between gap-2">
                         <h2 class="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]">{{ t('game.analysisTitle') }}</h2>
@@ -1815,13 +1862,13 @@ async function deleteGame() {
                         </span>
                     </div>
 
-                    <div class="mt-3 flex items-center gap-3">
+                    <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
                         <div class="text-2xl font-bold tabular-nums" :class="evalTextClass">{{ evalLabel }}</div>
                         <div class="text-[11px] leading-snug text-[var(--muted)]">
                             {{ describeEval(evalWhite, evalTurn, t) || t('game.evalFallback') }}<br />
                             {{ t('game.turn') }} {{ turnLabel }}
                         </div>
-                        <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+                        <div class="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
                             <button
                                 type="button"
                                 :disabled="!candidateArrows.length"
@@ -1940,8 +1987,11 @@ async function deleteGame() {
                     </div>
                 </div>
 
-                <div class="flex min-h-[24rem] flex-1 flex-col rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xl">
-                    <div class="flex items-center justify-between gap-2">
+                <div
+                    class="min-h-0 flex-1 flex-col rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xl lg:min-h-[24rem]"
+                    :class="mobilePanel === 'tutor' || !analysisPanelVisible ? 'flex' : 'hidden lg:flex'"
+                >
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]">{{ t('game.tutorTitle') }}</h2>
                         <label class="flex cursor-pointer select-none items-center gap-2 text-xs text-[var(--muted)]">
                             <input
@@ -1954,7 +2004,7 @@ async function deleteGame() {
                         </label>
                     </div>
 
-                    <div ref="feedEl" class="thin-scroll mt-3 flex max-h-[27rem] min-h-[16rem] flex-1 flex-col gap-3 overflow-y-auto pr-1">
+                    <div ref="feedEl" class="thin-scroll mt-3 flex max-h-[22rem] min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1 lg:max-h-[27rem] lg:min-h-[16rem]">
                         <div v-if="feed.length === 0" class="text-sm text-[var(--muted)]">
                             <p>{{ t('game.emptyChat') }}</p>
                             <div class="mt-3 flex flex-wrap gap-2">
@@ -2095,10 +2145,12 @@ async function deleteGame() {
                         <button
                             type="submit"
                             :disabled="chatLoading || !chatInput.trim()"
-                            class="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
+                            class="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40 sm:px-4"
+                            :aria-label="t('game.send')"
+                            :title="t('game.send')"
                         >
                             <Send class="h-4 w-4" aria-hidden="true" />
-                            {{ t('game.send') }}
+                            <span class="hidden sm:inline">{{ t('game.send') }}</span>
                         </button>
                     </form>
                 </div>

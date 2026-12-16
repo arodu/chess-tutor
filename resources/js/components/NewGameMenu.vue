@@ -77,7 +77,7 @@ function startFrom(source) {
 
         <div
             v-if="open"
-            class="absolute right-0 top-full z-30 mt-2 w-56 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-1 shadow-2xl"
+            class="absolute left-0 top-full z-30 mt-2 w-56 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-1 shadow-2xl sm:left-auto sm:right-0"
             role="menu"
             :aria-label="t('games.newGameOptions')"
         >

@@ -20,8 +20,8 @@ function toggleTheme() {
 <template>
     <div class="flex min-h-screen flex-col">
         <header class="app-header sticky top-0 z-40 border-b backdrop-blur">
-            <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-                <RouterLink to="/games" class="flex items-center gap-3">
+            <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:gap-y-3">
+                <RouterLink to="/games" class="order-1 flex min-w-0 items-center gap-3">
                     <span class="app-brand-mark" aria-hidden="true">
                         <BrandIcon />
                     </span>
@@ -31,64 +31,62 @@ function toggleTheme() {
                     </span>
                 </RouterLink>
 
-                <div class="flex items-center gap-2">
-                    <nav class="flex items-center gap-1 text-sm">
-                        <RouterLink
-                            to="/games"
-                            class="rounded-lg px-3 py-1.5 font-medium transition"
-                            :class="
-                                route.name === 'games'
-                                    ? 'bg-[var(--surface-hover)] text-[var(--ink-strong)]'
-                                    : 'text-[var(--ink-muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
-                            "
-                        >
-                            {{ t('nav.games') }}
-                        </RouterLink>
-                        <RouterLink
-                            to="/games/new"
-                            class="rounded-lg px-3 py-1.5 font-medium transition"
-                            :class="
-                                route.name === 'new-game'
-                                    ? 'bg-[var(--surface-hover)] text-[var(--ink-strong)]'
-                                    : 'text-[var(--ink-muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
-                            "
-                        >
-                            {{ t('nav.newGame') }}
-                        </RouterLink>
-                        <RouterLink
-                            to="/puzzles/daily"
-                            class="rounded-lg px-3 py-1.5 font-medium transition"
-                            :class="
-                                route.name === 'daily-puzzle'
-                                    ? 'bg-[var(--surface-hover)] text-[var(--ink-strong)]'
-                                    : 'text-[var(--ink-muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
-                            "
-                        >
-                            {{ t('nav.puzzle') }}
-                        </RouterLink>
-                    </nav>
+                <nav class="order-3 flex w-full items-center gap-1 overflow-x-auto text-sm sm:order-2 sm:ml-auto sm:w-auto sm:overflow-visible">
+                    <RouterLink
+                        to="/games"
+                        class="whitespace-nowrap rounded-lg px-3 py-1.5 font-medium transition"
+                        :class="
+                            route.name === 'games'
+                                ? 'bg-[var(--surface-hover)] text-[var(--ink-strong)]'
+                                : 'text-[var(--ink-muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
+                        "
+                    >
+                        {{ t('nav.games') }}
+                    </RouterLink>
+                    <RouterLink
+                        to="/games/new"
+                        class="whitespace-nowrap rounded-lg px-3 py-1.5 font-medium transition"
+                        :class="
+                            route.name === 'new-game'
+                                ? 'bg-[var(--surface-hover)] text-[var(--ink-strong)]'
+                                : 'text-[var(--ink-muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
+                        "
+                    >
+                        {{ t('nav.newGame') }}
+                    </RouterLink>
+                    <RouterLink
+                        to="/puzzles/daily"
+                        class="whitespace-nowrap rounded-lg px-3 py-1.5 font-medium transition"
+                        :class="
+                            route.name === 'daily-puzzle'
+                                ? 'bg-[var(--surface-hover)] text-[var(--ink-strong)]'
+                                : 'text-[var(--ink-muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
+                        "
+                    >
+                        {{ t('nav.puzzle') }}
+                    </RouterLink>
+                </nav>
 
-                    <div class="ml-1 flex items-center gap-1">
-                        <button
-                            type="button"
-                            class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] p-2 text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)]"
-                            :title="settings.theme === 'light' ? t('theme.toggleToDark') : t('theme.toggleToLight')"
-                            :aria-label="settings.theme === 'light' ? t('theme.toggleToDark') : t('theme.toggleToLight')"
-                            @click="toggleTheme"
-                        >
-                            <Moon v-if="settings.theme === 'light'" class="h-4 w-4" aria-hidden="true" />
-                            <Sun v-else class="h-4 w-4" aria-hidden="true" />
-                        </button>
-                        <button
-                            type="button"
-                            class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] p-2 text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)]"
-                            :title="t('settings.open')"
-                            :aria-label="t('settings.open')"
-                            @click="settingsOpen = true"
-                        >
-                            <Settings class="h-4 w-4" aria-hidden="true" />
-                        </button>
-                    </div>
+                <div class="order-2 flex shrink-0 items-center gap-1 sm:order-3">
+                    <button
+                        type="button"
+                        class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] p-2 text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)]"
+                        :title="settings.theme === 'light' ? t('theme.toggleToDark') : t('theme.toggleToLight')"
+                        :aria-label="settings.theme === 'light' ? t('theme.toggleToDark') : t('theme.toggleToLight')"
+                        @click="toggleTheme"
+                    >
+                        <Moon v-if="settings.theme === 'light'" class="h-4 w-4" aria-hidden="true" />
+                        <Sun v-else class="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                        type="button"
+                        class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] p-2 text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)]"
+                        :title="t('settings.open')"
+                        :aria-label="t('settings.open')"
+                        @click="settingsOpen = true"
+                    >
+                        <Settings class="h-4 w-4" aria-hidden="true" />
+                    </button>
                 </div>
             </div>
         </header>
