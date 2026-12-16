@@ -18,7 +18,7 @@ function requestHeaders(extra = {}) {
     return headers;
 }
 
-async function request(path, { method = 'GET', body, form, retries = method === 'GET' ? 2 : 0 } = {}) {
+async function request(path, { method = 'GET', body, form, retries } = {}) {
     const target = url(path);
     const opts = { method, headers: requestHeaders() };
 
@@ -29,19 +29,21 @@ async function request(path, { method = 'GET', body, form, retries = method === 
         opts.body = JSON.stringify(body);
     }
 
+    const attempts =
+        retries ?? (method === 'GET' || method === 'PATCH' ? 3 : 0);
     let response = null;
     let text = '';
-    for (let attempt = 0; attempt <= retries; attempt += 1) {
+    for (let attempt = 0; attempt <= attempts; attempt += 1) {
         try {
             response = await fetch(target, opts);
             if (response.status === 204) return null;
             text = await response.text();
             break;
         } catch (error) {
-            if (attempt >= retries) {
+            if (attempt >= attempts) {
                 throw new Error(i18n.global.t('errors.connection'));
             }
-            await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+            await new Promise((resolve) => setTimeout(resolve, 200 * (attempt + 1)));
         }
     }
 
@@ -76,16 +78,20 @@ export const api = {
     createGame: (payload) => request('/api/games', { method: 'POST', body: payload }),
     updateGame: (id, payload) => request(`/api/games/${id}`, { method: 'PATCH', body: payload }),
     deleteGame: (id) => request(`/api/games/${id}`, { method: 'DELETE' }),
-    analyze: (payload) => request('/api/analyze', { method: 'POST', body: payload }),
-    hint: (payload) => request('/api/tutor/hint', { method: 'POST', body: payload }),
-    explain: (payload) => request('/api/tutor/explain', { method: 'POST', body: payload }),
-    engineMove: (payload) => request('/api/tutor/engine-move', { method: 'POST', body: payload }),
+    analyze: (payload) =>
+        request('/api/analyze', { method: 'POST', body: payload, retries: 2 }),
+    hint: (payload) => request('/api/tutor/hint', { method: 'POST', body: payload, retries: 2 }),
+    explain: (payload) =>
+        request('/api/tutor/explain', { method: 'POST', body: payload, retries: 2 }),
+    engineMove: (payload) =>
+        request('/api/tutor/engine-move', { method: 'POST', body: payload, retries: 3 }),
     chat: (gameId, payload) => request(`/api/games/${gameId}/chat`, { method: 'POST', body: payload }),
-    chatEphemeral: (payload) => request('/api/chat', { method: 'POST', body: payload }),
+    chatEphemeral: (payload) =>
+        request('/api/chat', { method: 'POST', body: payload, retries: 2 }),
     dailyPuzzle: () => request('/api/puzzles/daily'),
     importScreenshot: (form) => request('/api/import/screenshot', { method: 'POST', form }),
     importRemoteGames: (payload) =>
-        request('/api/import/remote', { method: 'POST', body: payload }),
+        request('/api/import/remote', { method: 'POST', body: payload, retries: 2 }),
     searchCatalog: (params = {}) => {
         const search = new URLSearchParams();
         for (const [key, value] of Object.entries(params)) {
