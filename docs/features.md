@@ -126,7 +126,9 @@ docker exec chess-tutor node /app/bin/catalog-import.js --source pgnmentor /tmp/
 never saved to SQLite. It includes the game history, the same board/tutor UI,
 automatic opponent replies and validation of the full solution. Wrong moves are
 rejected without advancing; the analysis panel and evaluation bar appear only
-after solving. Puzzle chat uses the stateless `POST /api/chat` endpoint.
+after solving. Puzzle chat uses the stateless `POST /api/chat` endpoint. A puzzle
+is marked solved when the complete solution line is played, even when the final
+position is not checkmate (for example, a winning material or defensive puzzle).
 
 ## Installable PWA
 

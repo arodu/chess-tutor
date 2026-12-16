@@ -99,6 +99,7 @@ const mobilePanel = ref('analysis');
 const analysisPanelVisible = computed(() => !isPuzzle.value || puzzleState.value.status === 'solved');
 const puzzleData = ref(null);
 const puzzleState = ref({ status: 'playing', nextIndex: 0, wrong: false, busy: false });
+const puzzleMoveCount = computed(() => Math.ceil((puzzleData.value?.line?.length || 0) / 2));
 
 const isPuzzle = computed(() => Boolean(props.puzzle));
 
@@ -1365,7 +1366,9 @@ async function deleteGame() {
                         >
                             {{ sourceLabel(game.source) }}
                         </span>
-                        <span class="text-[var(--muted-2)]">{{ movesCountText(moves.length) }}</span>
+                        <span class="text-[var(--muted-2)]">
+                            {{ isPuzzle ? movesCountText(puzzleMoveCount) : movesCountText(moves.length) }}
+                        </span>
                     </div>
                 </div>
             </div>
@@ -1585,6 +1588,12 @@ async function deleteGame() {
                             {{ t('game.thinking') }}
                         </span>
                         <span v-else-if="isGameOver" class="font-semibold text-[var(--warn)]">{{ banner }}</span>
+                        <span
+                            v-else-if="isPuzzle && puzzleState.status === 'solved'"
+                            class="font-semibold text-[var(--ok)]"
+                        >
+                            {{ t('game.puzzleSolvedStatus') }}
+                        </span>
                         <span v-else-if="isPuzzle && puzzleState.busy" class="text-[var(--muted-2)]">
                             {{ t('game.puzzleOpponentReply') }}
                         </span>

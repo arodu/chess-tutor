@@ -469,6 +469,7 @@ export default {
         puzzlePlayBlack: 'Juegan las negras. Encuentra la mejor jugada.',
         puzzleWrong: 'Ese no es el movimiento correcto. Intenta de nuevo.',
         puzzleSolvedTitle: '¡Puzzle resuelto!',
+        puzzleSolvedStatus: 'Puzzle resuelto.',
         puzzleSolvedBody: 'Encontraste la solución completa en {count} jugadas.',
         puzzleViewOnLichess: 'Ver en Lichess',
         puzzleOpponentReply: 'El rival responde…',

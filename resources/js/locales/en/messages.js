@@ -469,6 +469,7 @@ export default {
         puzzlePlayBlack: 'Black to move. Find the best move.',
         puzzleWrong: 'Not the right move. Try another one.',
         puzzleSolvedTitle: 'Puzzle solved!',
+        puzzleSolvedStatus: 'Puzzle solved.',
         puzzleSolvedBody: 'You found the full solution in {count} moves.',
         puzzleViewOnLichess: 'View on Lichess',
         puzzleOpponentReply: 'Opponent replies…',
