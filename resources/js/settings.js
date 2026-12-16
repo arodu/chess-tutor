@@ -1,11 +1,12 @@
 import { reactive, watch } from 'vue';
 import { BOARD_THEME_IDS, PIECE_SETS } from './boardThemes.js';
+import { DEFAULT_LOCALE, LOCALE_CODES } from './locales/index.js';
 
 const STORAGE_KEY = 'chess-tutor-settings';
 
 const DEFAULT_SETTINGS = {
     theme: 'dark',
-    language: 'en',
+    language: DEFAULT_LOCALE,
     defaultEngineLevel: 5,
     llmApiKey: '',
     boardTheme: 'classic',
@@ -15,7 +16,7 @@ const DEFAULT_SETTINGS = {
 function normalizeSettings(raw) {
     const input = raw && typeof raw === 'object' ? raw : {};
     const theme = input.theme === 'light' ? 'light' : 'dark';
-    const language = input.language === 'es' ? 'es' : 'en';
+    const language = LOCALE_CODES.includes(input.language) ? input.language : DEFAULT_LOCALE;
     const level = Number.parseInt(String(input.defaultEngineLevel ?? 5), 10);
     const defaultEngineLevel = Number.isFinite(level) ? Math.max(0, Math.min(20, level)) : 5;
     const llmApiKey = typeof input.llmApiKey === 'string' ? input.llmApiKey : '';
