@@ -226,6 +226,26 @@ export const CLASSIFICATION_STYLES = {
  * Checks whether a chess position "makes sense" (plausible/legal).
  * It does not block practice: it only returns a diagnostic for the UI.
  */
+function minPawnCaptureMoves(files) {
+    const count = files.length;
+    if (!count) return 0;
+    const memo = new Map();
+    const solve = (index, minStart) => {
+        if (index === count) return 0;
+        const key = `${index}:${minStart}`;
+        if (memo.has(key)) return memo.get(key);
+        let best = Infinity;
+        const maxStart = 8 - (count - index);
+        for (let start = minStart; start <= maxStart; start++) {
+            const cost = Math.abs(files[index] - start) + solve(index + 1, start + 1);
+            if (cost < best) best = cost;
+        }
+        memo.set(key, best);
+        return best;
+    };
+    return solve(0, 0);
+}
+
 export function evaluatePosition(fen, t) {
     const raw = (fen || '').trim();
     const parts = raw ? raw.split(/\s+/) : [];
@@ -306,6 +326,24 @@ export function evaluatePosition(fen, t) {
         const reqB = reqBLight + reqBDark;
         const required = reqQ + reqR + reqN + reqB;
         const missingPawns = Math.max(0, 8 - c.p);
+
+        const opponent = color === 'w' ? 'b' : 'w';
+        const opponentTotal = Object.values(counts[opponent]).reduce((sum, value) => sum + value, 0);
+        const pawnFiles = pieces
+            .filter((piece) => piece.color === color && piece.type === 'p')
+            .map((piece) => piece.fileIdx)
+            .sort((a, b) => a - b);
+        const requiredPawnCaptures = minPawnCaptureMoves(pawnFiles);
+        const availableCaptures = Math.max(0, 16 - opponentTotal);
+        if (requiredPawnCaptures > availableCaptures) {
+            errors.push(
+                t('position.errorPawnStructure', {
+                    color: colorFem(color),
+                    required: requiredPawnCaptures,
+                    available: availableCaptures,
+                }),
+            );
+        }
 
         if (required > missingPawns) {
             const excess = [];

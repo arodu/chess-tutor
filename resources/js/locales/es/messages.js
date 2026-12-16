@@ -263,6 +263,8 @@ export default {
             'Material de las {color} imposible: {excess} requiere {promotions}, pero {missing}.',
         errorBadPawns:
             'Hay peones en la primera o última fila ({squares}): no es una posición legal.',
+        errorPawnStructure:
+            'La estructura de peones de las {color} es imposible: necesitaría al menos {required} capturas con peones, pero el rival solo perdió {available} piezas.',
         errorKingsAdjacent: 'Los reyes están en casillas adyacentes: es imposible.',
         errorKingInCheck:
             'El rey de las {other} está en jaque pero mueven las {turn}: la posición sería ilegal.',

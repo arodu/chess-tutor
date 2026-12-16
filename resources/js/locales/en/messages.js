@@ -263,6 +263,8 @@ export default {
             'Impossible {color} material: {excess} requires {promotions}, but {missing}.',
         errorBadPawns:
             'There are pawns on the first or last rank ({squares}): not a legal position.',
+        errorPawnStructure:
+            'The {color} pawn structure is impossible: it would require at least {required} pawn captures, but the opponent only lost {available} pieces.',
         errorKingsAdjacent: 'The kings are on adjacent squares: impossible.',
         errorKingInCheck:
             'The {other} king is in check but {turn} is to move: the position would be illegal.',
