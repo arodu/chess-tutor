@@ -1,9 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { Gauge, LayoutGrid, Moon, Palette, Sun, X } from '@lucide/vue';
 import { settings } from '../settings.js';
 import { engineLevelInfo } from '../chessUtils.js';
-import { BOARD_THEMES, BOARD_THEME_IDS, PIECE_SETS } from '../boardThemes.js';
+import { BOARD_THEMES, BOARD_THEME_IDS, PIECE_SETS } from '../themes/boards.js';
+import { THEMES, themeDescription, themeLabel } from '../themes/index.js';
+import { LOCALES } from '../locales/index.js';
 
 defineProps({
     open: { type: Boolean, default: false },
@@ -11,16 +14,63 @@ defineProps({
 
 const emit = defineEmits(['close']);
 
-const { t } = useI18n();
-const showKey = ref(false);
+const { t, locale } = useI18n();
+const activeTab = ref('appearance');
 const base = import.meta.env.BASE_URL || '/';
 
 const levelInfo = computed(() => engineLevelInfo(settings.defaultEngineLevel));
 const bandLabel = computed(() => t(`levels.bands.${levelInfo.value.bandKey}`));
-
 const pieceSetLabels = computed(() =>
     Object.fromEntries(PIECE_SETS.map((id) => [id, t(`pieceSets.${id}`)])),
 );
+
+const themeOptions = computed(() =>
+    THEMES.map((theme) => ({
+        ...theme,
+        displayLabel: themeLabel(theme, locale.value),
+        displayDescription: themeDescription(theme, locale.value),
+    })),
+);
+
+const tabs = computed(() => [
+    { id: 'appearance', label: t('settings.tabAppearance') },
+    { id: 'board', label: t('settings.tabBoard') },
+    { id: 'game', label: t('settings.tabGame') },
+]);
+
+function applyThemeDefaults(theme) {
+    const defaults = theme?.defaults;
+    if (!defaults) return;
+    if (BOARD_THEME_IDS.includes(defaults.boardTheme)) {
+        settings.boardTheme = defaults.boardTheme;
+    }
+    if (PIECE_SETS.includes(defaults.pieceSet)) {
+        settings.pieceSet = defaults.pieceSet;
+    }
+}
+
+function selectDesign(theme) {
+    settings.design = theme.id;
+    if (settings.linkBoardToTheme) applyThemeDefaults(theme);
+}
+
+function onLinkBoardChange(event) {
+    const checked = Boolean(event.target.checked);
+    settings.linkBoardToTheme = checked;
+    if (checked) {
+        applyThemeDefaults(THEMES.find((theme) => theme.id === settings.design));
+    }
+}
+
+function selectBoardTheme(id) {
+    settings.linkBoardToTheme = false;
+    settings.boardTheme = id;
+}
+
+function selectPieceSet(event) {
+    settings.linkBoardToTheme = false;
+    settings.pieceSet = event.target.value;
+}
 
 function selectTheme(theme) {
     settings.theme = theme;
@@ -35,37 +85,65 @@ function selectTheme(theme) {
         @click.self="emit('close')"
     >
         <div
-            class="thin-scroll max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-5 shadow-2xl"
+            class="thin-scroll max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-5 shadow-2xl"
             role="dialog"
             aria-modal="true"
             :aria-label="t('settings.title')"
         >
             <div class="flex items-start justify-between gap-3">
                 <div>
-                    <h2 class="text-lg font-bold tracking-tight text-[var(--ink-strong)]">{{ t('settings.title') }}</h2>
+                    <h2 class="text-lg font-bold tracking-tight text-[var(--ink-strong)]">
+                        {{ t('settings.title') }}
+                    </h2>
                     <p class="mt-0.5 text-xs text-[var(--muted)]">{{ t('settings.subtitle') }}</p>
                 </div>
                 <button
                     type="button"
-                    class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                    class="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
                     @click="emit('close')"
                 >
+                    <X class="h-3.5 w-3.5" aria-hidden="true" />
                     {{ t('common.close') }}
                 </button>
             </div>
 
-            <div class="mt-5 space-y-5">
-                <section>
-                    <h3 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-                        {{ t('settings.appearance') }}
-                    </h3>
-                    <div class="mt-2 grid gap-3 sm:grid-cols-2">
+            <div
+                class="mt-4 grid grid-cols-3 gap-1 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] p-1"
+                role="tablist"
+                :aria-label="t('settings.title')"
+            >
+                <button
+                    v-for="tab in tabs"
+                    :key="tab.id"
+                    type="button"
+                    role="tab"
+                    class="inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition"
+                    :class="
+                        activeTab === tab.id
+                            ? 'bg-[var(--surface)] text-[var(--ink-strong)] ring-1 ring-inset ring-[var(--line)]'
+                            : 'text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
+                    "
+                    :aria-selected="activeTab === tab.id"
+                    @click="activeTab = tab.id"
+                >
+                    <Palette v-if="tab.id === 'appearance'" class="h-3.5 w-3.5" aria-hidden="true" />
+                    <LayoutGrid v-else-if="tab.id === 'board'" class="h-3.5 w-3.5" aria-hidden="true" />
+                    <Gauge v-else class="h-3.5 w-3.5" aria-hidden="true" />
+                    {{ tab.label }}
+                </button>
+            </div>
+
+            <div class="mt-4">
+                <section v-if="activeTab === 'appearance'" class="space-y-4" role="tabpanel">
+                    <div class="grid gap-3 sm:grid-cols-2">
                         <div>
-                            <span class="text-xs font-medium text-[var(--ink-muted)]">{{ t('settings.theme') }}</span>
+                            <span class="text-xs font-medium text-[var(--ink-muted)]">
+                                {{ t('settings.colorMode') }}
+                            </span>
                             <div class="mt-1.5 grid grid-cols-2 gap-1.5">
                                 <button
                                     type="button"
-                                    class="rounded-xl border px-3 py-2 text-xs font-semibold transition"
+                                    class="inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition"
                                     :class="
                                         settings.theme === 'light'
                                             ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
@@ -73,11 +151,12 @@ function selectTheme(theme) {
                                     "
                                     @click="selectTheme('light')"
                                 >
+                                    <Sun class="h-3.5 w-3.5" aria-hidden="true" />
                                     {{ t('settings.themeLight') }}
                                 </button>
                                 <button
                                     type="button"
-                                    class="rounded-xl border px-3 py-2 text-xs font-semibold transition"
+                                    class="inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition"
                                     :class="
                                         settings.theme === 'dark'
                                             ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
@@ -85,30 +164,92 @@ function selectTheme(theme) {
                                     "
                                     @click="selectTheme('dark')"
                                 >
+                                    <Moon class="h-3.5 w-3.5" aria-hidden="true" />
                                     {{ t('settings.themeDark') }}
                                 </button>
                             </div>
                         </div>
                         <label class="block">
-                            <span class="text-xs font-medium text-[var(--ink-muted)]">{{ t('settings.language') }}</span>
+                            <span class="text-xs font-medium text-[var(--ink-muted)]">
+                                {{ t('settings.language') }}
+                            </span>
                             <select
                                 v-model="settings.language"
                                 class="mt-1.5 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 text-sm text-[var(--ink-soft)] focus:border-sky-500/60 focus:outline-none"
                             >
-                                <option value="en">{{ t('settings.languageEnglish') }}</option>
-                                <option value="es">{{ t('settings.languageSpanish') }}</option>
+                                <option
+                                    v-for="localeOption in LOCALES"
+                                    :key="localeOption.code"
+                                    :value="localeOption.code"
+                                >
+                                    {{ localeOption.label }}
+                                </option>
                             </select>
                         </label>
                     </div>
+
+                    <div>
+                        <span class="text-xs font-medium text-[var(--ink-muted)]">
+                            {{ t('settings.themes') }}
+                        </span>
+                        <p class="mt-0.5 text-[11px] leading-snug text-[var(--muted)]">
+                            {{ t('settings.themesHelp') }}
+                        </p>
+                        <div class="mt-2 grid grid-cols-2 gap-1.5">
+                            <button
+                                v-for="theme in themeOptions"
+                                :key="theme.id"
+                                type="button"
+                                class="flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition"
+                                :class="
+                                    settings.design === theme.id
+                                        ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
+                                        : 'border-[var(--line)] bg-[var(--surface-soft-2)] text-[var(--ink-muted)] hover:bg-[var(--surface-soft)]'
+                                "
+                                :title="theme.displayDescription"
+                                :aria-pressed="settings.design === theme.id"
+                                @click="selectDesign(theme)"
+                            >
+                                <span
+                                    class="grid h-5 w-5 shrink-0 grid-cols-2 overflow-hidden rounded-[3px] ring-1 ring-[var(--line)]"
+                                    aria-hidden="true"
+                                >
+                                    <span :style="{ backgroundColor: theme.swatches?.[0] || '#ffffff' }"></span>
+                                    <span :style="{ backgroundColor: theme.swatches?.[1] || '#111111' }"></span>
+                                    <span :style="{ backgroundColor: theme.swatches?.[1] || '#111111' }"></span>
+                                    <span :style="{ backgroundColor: theme.swatches?.[0] || '#ffffff' }"></span>
+                                </span>
+                                <span class="truncate font-semibold">{{ theme.displayLabel }}</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <label
+                        class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface-soft-2)] px-3 py-2.5 transition hover:bg-[var(--surface-soft)]"
+                    >
+                        <input
+                            type="checkbox"
+                            class="mt-0.5 accent-sky-500"
+                            :checked="settings.linkBoardToTheme"
+                            @change="onLinkBoardChange"
+                        />
+                        <span class="min-w-0">
+                            <span class="block text-xs font-medium text-[var(--ink-muted)]">
+                                {{ t('settings.linkBoardLabel') }}
+                            </span>
+                            <span class="mt-0.5 block text-[11px] leading-snug text-[var(--muted)]">
+                                {{ t('settings.linkBoardHelp') }}
+                            </span>
+                        </span>
+                    </label>
                 </section>
 
-                <section>
-                    <h3 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-                        {{ t('settings.board') }}
-                    </h3>
-                    <div class="mt-2">
-                        <span class="text-xs font-medium text-[var(--ink-muted)]">{{ t('settings.boardTheme') }}</span>
-                        <div class="mt-1.5 grid gap-2 sm:grid-cols-2">
+                <section v-else-if="activeTab === 'board'" class="space-y-4" role="tabpanel">
+                    <div>
+                        <span class="text-xs font-medium text-[var(--ink-muted)]">
+                            {{ t('settings.boardTheme') }}
+                        </span>
+                        <div class="mt-1.5 grid grid-cols-2 gap-1.5">
                             <button
                                 v-for="id in BOARD_THEME_IDS"
                                 :key="id"
@@ -119,23 +260,27 @@ function selectTheme(theme) {
                                         ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
                                         : 'border-[var(--line)] bg-[var(--surface-soft-2)] text-[var(--ink-muted)] hover:bg-[var(--surface-soft)]'
                                 "
-                                @click="settings.boardTheme = id"
+                                :aria-pressed="settings.boardTheme === id"
+                                @click="selectBoardTheme(id)"
                             >
                                 <span
-                                    class="grid h-7 w-7 shrink-0 grid-cols-2 overflow-hidden rounded-md ring-1 ring-[var(--line)]"
+                                    class="grid h-6 w-6 shrink-0 grid-cols-2 overflow-hidden rounded-[3px] ring-1 ring-[var(--line)]"
+                                    aria-hidden="true"
                                 >
                                     <span :style="{ backgroundColor: BOARD_THEMES[id].light }"></span>
                                     <span :style="{ backgroundColor: BOARD_THEMES[id].dark }"></span>
                                     <span :style="{ backgroundColor: BOARD_THEMES[id].dark }"></span>
                                     <span :style="{ backgroundColor: BOARD_THEMES[id].light }"></span>
                                 </span>
-                                <span>{{ t(`boardThemes.${id}`) }}</span>
+                                <span class="truncate">{{ t(`boardThemes.${id}`) }}</span>
                             </button>
                         </div>
                     </div>
 
-                    <label class="mt-4 block">
-                        <span class="text-xs font-medium text-[var(--ink-muted)]">{{ t('settings.pieceSet') }}</span>
+                    <label class="block">
+                        <span class="text-xs font-medium text-[var(--ink-muted)]">
+                            {{ t('settings.pieceSet') }}
+                        </span>
                         <div class="mt-1.5 flex items-center gap-2">
                             <span
                                 class="flex h-10 w-14 shrink-0 items-center justify-center rounded-lg border border-[var(--line)]"
@@ -146,27 +291,35 @@ function selectTheme(theme) {
                                 <img :src="`${base}pieces/${settings.pieceSet}/wN.svg`" alt="" class="h-8 w-8" />
                             </span>
                             <select
-                                v-model="settings.pieceSet"
+                                :value="settings.pieceSet"
                                 class="min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 text-sm text-[var(--ink-soft)] focus:border-sky-500/60 focus:outline-none"
+                                @change="selectPieceSet"
                             >
                                 <option v-for="id in PIECE_SETS" :key="id" :value="id">
                                     {{ pieceSetLabels[id] }}
                                 </option>
                             </select>
                         </div>
+                        <p class="mt-2 text-[11px] leading-snug text-[var(--muted)]">
+                            {{ t('settings.boardIndependentHelp') }}
+                        </p>
                     </label>
                 </section>
 
-                <section>
+                <section v-else class="space-y-4" role="tabpanel">
                     <label class="block">
-                        <span class="flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-[var(--ink-muted)]">
+                        <span
+                            class="flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-[var(--ink-muted)]"
+                        >
                             <span>{{ t('settings.defaultLevel') }}</span>
                             <span class="text-[var(--accent)]">
-                                {{ t('levels.full', {
-                                    band: bandLabel,
-                                    level: settings.defaultEngineLevel,
-                                    elo: levelInfo.eloLabel,
-                                }) }}
+                                {{
+                                    t('levels.full', {
+                                        band: bandLabel,
+                                        level: settings.defaultEngineLevel,
+                                        elo: levelInfo.eloLabel,
+                                    })
+                                }}
                             </span>
                         </span>
                         <input
@@ -182,36 +335,11 @@ function selectTheme(theme) {
                         </span>
                     </label>
                 </section>
-
-                <section class="rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] p-4">
-                    <h3 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-                        {{ t('settings.ai') }}
-                    </h3>
-                    <label class="mt-2 block">
-                        <span class="text-xs font-medium text-[var(--ink-muted)]">{{ t('settings.apiKey') }}</span>
-                        <div class="mt-1.5 flex gap-2">
-                            <input
-                                v-model="settings.llmApiKey"
-                                :type="showKey ? 'text' : 'password'"
-                                autocomplete="off"
-                                spellcheck="false"
-                                :placeholder="t('settings.apiKeyPlaceholder')"
-                                class="min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 font-mono text-xs text-[var(--ink-soft)] placeholder:font-sans placeholder:text-[var(--muted-2)] focus:border-sky-500/60 focus:outline-none"
-                            />
-                            <button
-                                type="button"
-                                class="rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-2 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
-                                @click="showKey = !showKey"
-                            >
-                                {{ showKey ? t('settings.hideKey') : t('settings.showKey') }}
-                            </button>
-                        </div>
-                    </label>
-                    <p class="mt-2 text-xs leading-relaxed text-[var(--muted-2)]">{{ t('settings.apiKeyHelp') }}</p>
-                </section>
-
-                <p class="text-center text-[11px] text-[var(--muted-2)]">{{ t('settings.savedAutomatically') }}</p>
             </div>
+
+            <p class="mt-4 text-center text-[11px] text-[var(--muted-2)]">
+                {{ t('settings.savedAutomatically') }}
+            </p>
         </div>
     </div>
 </template>
