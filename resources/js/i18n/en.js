@@ -10,6 +10,7 @@ export default {
         backToGames: '← Games',
         cancel: 'Cancel',
         close: 'Close',
+        retry: 'Retry',
         save: 'Save',
         delete: 'Delete',
         white: 'White',

@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { api } from '../api';
+import { takePendingGame } from '../gamePrefetch';
 import {
     CANDIDATE_ARROW_COLORS,
     CLASSIFICATION_ARROW_COLORS,
@@ -383,7 +384,7 @@ async function load() {
         return;
     }
     try {
-        const data = await api.getGame(props.id);
+        const data = takePendingGame(props.id) || (await api.getGame(props.id));
         game.value = data;
         const loadedMoves = Array.isArray(data.moves) ? data.moves : [];
         mainMoves.value = loadedMoves.map((move, index) => ({
@@ -1012,9 +1013,18 @@ async function deleteGame() {
 
     <div v-else-if="loadError" class="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-center">
         <p class="text-sm text-[var(--danger)]">{{ loadError }}</p>
-        <RouterLink to="/games" class="mt-3 inline-block text-sm font-semibold text-[var(--accent)] hover:text-[var(--accent)]">
-            {{ t('common.backToGames') }}
-        </RouterLink>
+        <div class="mt-3 flex flex-wrap items-center justify-center gap-3">
+            <button
+                type="button"
+                class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                @click="load"
+            >
+                {{ t('common.retry') }}
+            </button>
+            <RouterLink to="/games" class="text-sm font-semibold text-[var(--accent)] hover:text-[var(--accent)]">
+                {{ t('common.backToGames') }}
+            </RouterLink>
+        </div>
     </div>
 
     <template v-else-if="game">

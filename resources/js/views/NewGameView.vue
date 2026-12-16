@@ -14,6 +14,7 @@ import {
 } from '../metadata';
 import SetupBoard from '../components/SetupBoard.vue';
 import ChessBoard from '../components/ChessBoard.vue';
+import { setPendingGame } from '../gamePrefetch';
 
 const router = useRouter();
 const route = useRoute();
@@ -470,6 +471,7 @@ async function createGame() {
                       engine_level: mode.value === 'engine' ? engineLevel.value : 5,
                   };
         const game = await api.createGame(payload);
+        setPendingGame({ ...game, messages: [] });
         router.push({ name: 'game', params: { id: game.id } });
     } catch (e) {
         error.value = e.message;

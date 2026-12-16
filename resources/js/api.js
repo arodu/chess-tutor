@@ -18,7 +18,7 @@ function requestHeaders(extra = {}) {
     return headers;
 }
 
-async function request(path, { method = 'GET', body, form } = {}) {
+async function request(path, { method = 'GET', body, form, retries = method === 'GET' ? 2 : 0 } = {}) {
     const target = url(path);
     const opts = { method, headers: requestHeaders() };
 
@@ -29,18 +29,22 @@ async function request(path, { method = 'GET', body, form } = {}) {
         opts.body = JSON.stringify(body);
     }
 
-    let response;
-    try {
-        response = await fetch(target, opts);
-    } catch {
-        throw new Error(i18n.global.t('errors.connection'));
+    let response = null;
+    let text = '';
+    for (let attempt = 0; attempt <= retries; attempt += 1) {
+        try {
+            response = await fetch(target, opts);
+            if (response.status === 204) return null;
+            text = await response.text();
+            break;
+        } catch (error) {
+            if (attempt >= retries) {
+                throw new Error(i18n.global.t('errors.connection'));
+            }
+            await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+        }
     }
 
-    if (response.status === 204) {
-        return null;
-    }
-
-    const text = await response.text();
     let data = null;
     try {
         data = text ? JSON.parse(text) : null;

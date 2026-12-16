@@ -10,6 +10,7 @@ export default {
         backToGames: '← Partidas',
         cancel: 'Cancelar',
         close: 'Cerrar',
+        retry: 'Reintentar',
         save: 'Guardar',
         delete: 'Eliminar',
         white: 'Blancas',
