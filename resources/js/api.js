@@ -1,7 +1,15 @@
 import { settings } from './settings.js';
 import { i18n } from './i18n/index.js';
+import {
+    AccessSessionError,
+    accessExpired,
+    isAccessSessionResponse,
+    renewSession,
+} from './accessSession.js';
 
 const BASE = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+
+export { AccessSessionError, accessExpired, renewSession };
 
 function url(path) {
     return `${BASE}${path.replace(/^\//, '')}`;
@@ -11,6 +19,7 @@ function requestHeaders(extra = {}) {
     const headers = {
         Accept: 'application/json',
         'X-App-Language': settings.language,
+        'X-Requested-With': 'XMLHttpRequest',
         ...extra,
     };
     const apiKey = String(settings.llmApiKey || '').trim();
@@ -20,7 +29,7 @@ function requestHeaders(extra = {}) {
 
 async function request(path, { method = 'GET', body, form, retries } = {}) {
     const target = url(path);
-    const opts = { method, headers: requestHeaders() };
+    const opts = { method, headers: requestHeaders(), redirect: 'manual' };
 
     if (form) {
         opts.body = form;
@@ -36,10 +45,16 @@ async function request(path, { method = 'GET', body, form, retries } = {}) {
     for (let attempt = 0; attempt <= attempts; attempt += 1) {
         try {
             response = await fetch(target, opts);
+            if (isAccessSessionResponse(response)) {
+                accessExpired.value = true;
+                throw new AccessSessionError(i18n.global.t('errors.sessionExpired'));
+            }
+            accessExpired.value = false;
             if (response.status === 204) return null;
             text = await response.text();
             break;
         } catch (error) {
+            if (error instanceof AccessSessionError) throw error;
             if (attempt >= attempts) {
                 throw new Error(i18n.global.t('errors.connection'));
             }

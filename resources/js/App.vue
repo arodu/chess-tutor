@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import SettingsModal from './components/SettingsModal.vue';
+import { accessExpired, renewSession } from './accessSession.js';
 import { settings } from './settings.js';
 
 const { t } = useI18n();
@@ -133,6 +134,21 @@ function toggleTheme() {
                 </div>
             </div>
         </header>
+
+        <div v-if="accessExpired" class="border-b border-red-500/30 bg-red-500/10">
+            <div
+                class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm text-[var(--danger)]"
+            >
+                <span>{{ t('errors.sessionExpiredBanner') }}</span>
+                <button
+                    type="button"
+                    class="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs font-semibold text-[var(--danger)] transition hover:bg-red-500/20"
+                    @click="renewSession"
+                >
+                    {{ t('errors.renewSession') }}
+                </button>
+            </div>
+        </div>
 
         <main class="mx-auto max-w-6xl px-4 py-6">
             <RouterView />
