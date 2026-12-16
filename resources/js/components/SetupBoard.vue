@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Eraser, RotateCcw, Trash2 } from '@lucide/vue';
+import { CircleAlert, CircleCheck, CircleX, Eraser, RotateCcw, Trash2 } from '@lucide/vue';
 import { evaluatePosition } from '../chessUtils';
 import { settings } from '../settings';
 import { getBoardTheme } from '../themes/boards';
@@ -430,35 +430,17 @@ const hintText = computed(() => {
 
         <div class="mt-3 rounded-xl border px-3 py-2.5 text-xs" :class="senseClasses" role="status" :aria-label="sense.title">
             <div class="flex items-start gap-2.5">
-                <div
-                    class="flex shrink-0 items-center gap-1 rounded-full bg-[var(--surface-inset)] px-1.5 py-1.5 ring-1 ring-[var(--line-strong)]"
-                    :title="sense.title"
-                >
-                    <span
-                        class="h-2.5 w-2.5 rounded-full transition-all duration-300"
-                        :class="
-                            sense.status === 'invalid'
-                                ? 'bg-red-500 shadow-[0_0_9px_2px_rgba(239,68,68,0.85)]'
-                                : 'bg-red-500/20'
-                        "
-                    ></span>
-                    <span
-                        class="h-2.5 w-2.5 rounded-full transition-all duration-300"
-                        :class="
-                            sense.status === 'warning'
-                                ? 'bg-amber-400 shadow-[0_0_9px_2px_rgba(245,158,11,0.9)]'
-                                : 'bg-amber-400/20'
-                        "
-                    ></span>
-                    <span
-                        class="h-2.5 w-2.5 rounded-full transition-all duration-300"
-                        :class="
-                            sense.status === 'ok'
-                                ? 'bg-emerald-400 shadow-[0_0_9px_2px_rgba(16,185,129,0.85)]'
-                                : 'bg-emerald-400/20'
-                        "
-                    ></span>
-                </div>
+                <CircleCheck
+                    v-if="sense.status === 'ok'"
+                    class="mt-0.5 h-5 w-5 shrink-0"
+                    aria-hidden="true"
+                ></CircleCheck>
+                <CircleAlert
+                    v-else-if="sense.status === 'warning'"
+                    class="mt-0.5 h-5 w-5 shrink-0"
+                    aria-hidden="true"
+                ></CircleAlert>
+                <CircleX v-else class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true"></CircleX>
                 <div class="min-w-0 flex-1">
                     <div class="font-semibold">{{ sense.title }}</div>
                     <ul v-if="sense.details.length" class="mt-1.5 list-disc space-y-0.5 pl-5 text-[11px] opacity-90">

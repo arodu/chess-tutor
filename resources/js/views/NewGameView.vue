@@ -32,7 +32,10 @@ const router = useRouter();
 const route = useRoute();
 const { t, locale } = useI18n();
 
-const source = ref(['import', 'pgn'].includes(route.query.source) ? route.query.source : 'initial');
+const initialSource = ['initial', 'fen', 'import', 'pgn'].includes(route.query.source)
+    ? route.query.source
+    : 'initial';
+const source = ref(initialSource);
 const title = ref('');
 const fenInput = ref(START_FEN);
 const orientation = ref('white');
@@ -511,7 +514,77 @@ async function createGame() {
 
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
             <div class="flex flex-col gap-5">
-                <section v-if="source === 'import'" class="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xl">
+                <form class="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xl" @submit.prevent="createGame">
+                    <label class="block">
+                        <span class="text-sm font-medium text-[var(--ink-muted)]">{{ t('newGame.fieldTitle') }}</span>
+                        <input
+                            v-model="title"
+                            type="text"
+                            maxlength="120"
+                            :placeholder="t('newGame.titlePlaceholder')"
+                            class="mt-1.5 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 text-sm text-[var(--ink-soft)] placeholder:text-[var(--muted-2)] focus:border-sky-500/60 focus:outline-none"
+                        />
+                    </label>
+
+                    <fieldset class="mt-5">
+                        <legend class="text-sm font-medium text-[var(--ink-muted)]">{{ t('newGame.source') }}</legend>
+                        <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                            <button
+                                type="button"
+                                class="rounded-xl border px-3 py-2.5 text-left text-sm transition"
+                                :class="
+                                    source === 'initial'
+                                        ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
+                                        : 'border-[var(--line)] bg-[var(--surface-soft-2)] text-[var(--ink-muted)] hover:bg-[var(--surface-soft)]'
+                                "
+                                @click="selectSource('initial')"
+                            >
+                                <span class="block font-semibold">{{ t('newGame.initialPosition') }}</span>
+                                <span class="mt-0.5 block text-xs text-[var(--muted)]">{{ t('newGame.initialPositionHelp') }}</span>
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded-xl border px-3 py-2.5 text-left text-sm transition"
+                                :class="
+                                    source === 'fen'
+                                        ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
+                                        : 'border-[var(--line)] bg-[var(--surface-soft-2)] text-[var(--ink-muted)] hover:bg-[var(--surface-soft)]'
+                                "
+                                @click="selectSource('fen')"
+                            >
+                                <span class="block font-semibold">{{ t('newGame.customFen') }}</span>
+                                <span class="mt-0.5 block text-xs text-[var(--muted)]">{{ t('newGame.customFenHelp') }}</span>
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded-xl border px-3 py-2.5 text-left text-sm transition"
+                                :class="
+                                    source === 'import'
+                                        ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
+                                        : 'border-[var(--line)] bg-[var(--surface-soft-2)] text-[var(--ink-muted)] hover:bg-[var(--surface-soft)]'
+                                "
+                                @click="selectSource('import')"
+                            >
+                                <span class="block font-semibold">{{ t('newGame.importScreenshot') }}</span>
+                                <span class="mt-0.5 block text-xs text-[var(--muted)]">{{ t('newGame.importScreenshotHelp') }}</span>
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded-xl border px-3 py-2.5 text-left text-sm transition"
+                                :class="
+                                    source === 'pgn'
+                                        ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
+                                        : 'border-[var(--line)] bg-[var(--surface-soft-2)] text-[var(--ink-muted)] hover:bg-[var(--surface-soft)]'
+                                "
+                                @click="selectSource('pgn')"
+                            >
+                                <span class="block font-semibold">{{ t('newGame.pgn') }}</span>
+                                <span class="mt-0.5 block text-xs text-[var(--muted)]">{{ t('newGame.pgnHelp') }}</span>
+                            </button>
+                        </div>
+                    </fieldset>
+
+                <section v-if="source === 'import'" class="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] p-4">
                     <h2 class="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
                         {{ t('newGame.uploadTitle') }}
                     </h2>
@@ -603,7 +676,8 @@ async function createGame() {
                     </div>
                 </section>
 
-                <section v-if="source === 'pgn'" class="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xl">
+
+                <section v-if="source === 'pgn'" class="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] p-4">
                     <h2 class="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
                         {{ t('newGame.pgnSectionTitle') }}
                     </h2>
@@ -791,13 +865,14 @@ async function createGame() {
                             {{ t('newGame.catalogTitle') }}
                         </h3>
                         <p class="mt-1 text-xs text-[var(--muted)]">{{ t('newGame.catalogHelp') }}</p>
-                        <form class="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end" @submit.prevent="searchCatalog(false)">
+                        <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
                             <label class="block min-w-0 flex-1">
                                 <input
                                     v-model="catalogQuery"
                                     type="text"
                                     maxlength="200"
                                     :placeholder="t('newGame.catalogSearchPlaceholder')"
+                                    @keydown.enter.prevent="searchCatalog(false)"
                                     class="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 text-sm text-[var(--ink-soft)] placeholder:text-[var(--muted-2)] focus:border-sky-500/60 focus:outline-none"
                                 />
                             </label>
@@ -825,14 +900,15 @@ async function createGame() {
                                 </select>
                             </label>
                             <button
-                                type="submit"
+                                type="button"
+                @click="searchCatalog(false)"
                                 :disabled="catalogLoading"
                                 class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
                             >
                                 <Search class="h-4 w-4" aria-hidden="true" />
                                 {{ catalogLoading ? t('newGame.catalogLoading') : t('newGame.catalogSearch') }}
                             </button>
-                        </form>
+                        </div>
                         <p v-if="catalogError" class="mt-2 text-xs text-[var(--danger)]">{{ catalogError }}</p>
                         <div v-if="catalogTotal > 0" class="mt-3 text-xs text-[var(--muted)]">
                             {{ t('newGame.catalogCount', { total: catalogTotal }) }}
@@ -879,75 +955,6 @@ async function createGame() {
                     </div>
                 </section>
 
-                <form class="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xl" @submit.prevent="createGame">
-                    <label class="block">
-                        <span class="text-sm font-medium text-[var(--ink-muted)]">{{ t('newGame.fieldTitle') }}</span>
-                        <input
-                            v-model="title"
-                            type="text"
-                            maxlength="120"
-                            :placeholder="t('newGame.titlePlaceholder')"
-                            class="mt-1.5 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 text-sm text-[var(--ink-soft)] placeholder:text-[var(--muted-2)] focus:border-sky-500/60 focus:outline-none"
-                        />
-                    </label>
-
-                    <fieldset class="mt-5">
-                        <legend class="text-sm font-medium text-[var(--ink-muted)]">{{ t('newGame.source') }}</legend>
-                        <div class="mt-2 grid gap-2 sm:grid-cols-2">
-                            <button
-                                type="button"
-                                class="rounded-xl border px-3 py-2.5 text-left text-sm transition"
-                                :class="
-                                    source === 'initial'
-                                        ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
-                                        : 'border-[var(--line)] bg-[var(--surface-soft-2)] text-[var(--ink-muted)] hover:bg-[var(--surface-soft)]'
-                                "
-                                @click="selectSource('initial')"
-                            >
-                                <span class="block font-semibold">{{ t('newGame.initialPosition') }}</span>
-                                <span class="mt-0.5 block text-xs text-[var(--muted)]">{{ t('newGame.initialPositionHelp') }}</span>
-                            </button>
-                            <button
-                                type="button"
-                                class="rounded-xl border px-3 py-2.5 text-left text-sm transition"
-                                :class="
-                                    source === 'fen'
-                                        ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
-                                        : 'border-[var(--line)] bg-[var(--surface-soft-2)] text-[var(--ink-muted)] hover:bg-[var(--surface-soft)]'
-                                "
-                                @click="selectSource('fen')"
-                            >
-                                <span class="block font-semibold">{{ t('newGame.customFen') }}</span>
-                                <span class="mt-0.5 block text-xs text-[var(--muted)]">{{ t('newGame.customFenHelp') }}</span>
-                            </button>
-                            <button
-                                type="button"
-                                class="rounded-xl border px-3 py-2.5 text-left text-sm transition"
-                                :class="
-                                    source === 'import'
-                                        ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
-                                        : 'border-[var(--line)] bg-[var(--surface-soft-2)] text-[var(--ink-muted)] hover:bg-[var(--surface-soft)]'
-                                "
-                                @click="selectSource('import')"
-                            >
-                                <span class="block font-semibold">{{ t('newGame.importScreenshot') }}</span>
-                                <span class="mt-0.5 block text-xs text-[var(--muted)]">{{ t('newGame.importScreenshotHelp') }}</span>
-                            </button>
-                            <button
-                                type="button"
-                                class="rounded-xl border px-3 py-2.5 text-left text-sm transition"
-                                :class="
-                                    source === 'pgn'
-                                        ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
-                                        : 'border-[var(--line)] bg-[var(--surface-soft-2)] text-[var(--ink-muted)] hover:bg-[var(--surface-soft)]'
-                                "
-                                @click="selectSource('pgn')"
-                            >
-                                <span class="block font-semibold">{{ t('newGame.pgn') }}</span>
-                                <span class="mt-0.5 block text-xs text-[var(--muted)]">{{ t('newGame.pgnHelp') }}</span>
-                            </button>
-                        </div>
-                    </fieldset>
 
                     <div v-if="source !== 'pgn'" class="mt-5">
                         <label class="block">
@@ -960,8 +967,10 @@ async function createGame() {
                                 v-model="fenInput"
                                 rows="2"
                                 spellcheck="false"
+                                :readonly="source !== 'fen'"
+                                :aria-readonly="source !== 'fen'"
                                 :placeholder="t('newGame.fenPlaceholder')"
-                                class="mt-1.5 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 font-mono text-xs text-[var(--ink-soft)] placeholder:text-[var(--muted-2)] focus:border-sky-500/60 focus:outline-none"
+                                class="mt-1.5 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 font-mono text-xs text-[var(--ink-soft)] placeholder:text-[var(--muted-2)] focus:border-sky-500/60 focus:outline-none readonly:cursor-default readonly:opacity-75"
                             ></textarea>
                             <p v-if="fenInput.trim() && !normalizedFen" class="mt-1 text-xs text-[var(--danger)]">
                                 {{ t('newGame.fenInvalidDetail') }}

@@ -2,17 +2,8 @@
 import { onMounted, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import {
-    ArrowRight,
-    ChessPawn,
-    Cpu,
-    ImageUp,
-    Plus,
-    Puzzle,
-    ScanEye,
-    Sparkles,
-    Trash2,
-} from '@lucide/vue';
+import { ArrowRight, ChessPawn, Cpu, Plus, Puzzle, ScanEye, Sparkles, Trash2 } from '@lucide/vue';
+import NewGameMenu from '../components/NewGameMenu.vue';
 import { api } from '../api';
 import { engineLevelInfo, relativeTime } from '../chessUtils';
 import { formatMetadataDate } from '../metadata';
@@ -112,20 +103,7 @@ onMounted(load);
                     <Puzzle class="h-4 w-4" aria-hidden="true" />
                     {{ t('nav.puzzle') }}
                 </RouterLink>
-                <RouterLink
-                    :to="{ name: 'new-game', query: { source: 'import' } }"
-                    class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--ink-soft)] transition hover:bg-[var(--surface-hover)]"
-                >
-                    <ImageUp class="h-4 w-4" aria-hidden="true" />
-                    {{ t('games.importScreenshot') }}
-                </RouterLink>
-                <RouterLink
-                    to="/games/new"
-                    class="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400"
-                >
-                    <Plus class="h-4 w-4" aria-hidden="true" />
-                    {{ t('games.newGame') }}
-                </RouterLink>
+                <NewGameMenu :label="t('games.newGame')" />
             </div>
         </section>
 
@@ -184,13 +162,6 @@ onMounted(load);
                 >
                     <Plus class="h-4 w-4" aria-hidden="true" />
                     {{ t('games.createGame') }}
-                </RouterLink>
-                <RouterLink
-                    :to="{ name: 'new-game', query: { source: 'import' } }"
-                    class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--ink-soft)] transition hover:bg-[var(--surface-hover)]"
-                >
-                    <ImageUp class="h-4 w-4" aria-hidden="true" />
-                    {{ t('games.importScreenshot') }}
                 </RouterLink>
             </div>
         </div>
