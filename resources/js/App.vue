@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
+import { ChessKnight, Moon, Settings, Sun } from '@lucide/vue';
 import SettingsModal from './components/SettingsModal.vue';
 import { accessExpired, renewSession } from './accessSession.js';
 import { settings } from './settings.js';
@@ -20,7 +21,9 @@ function toggleTheme() {
         <header class="app-header sticky top-0 z-40 border-b backdrop-blur">
             <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <RouterLink to="/games" class="flex items-center gap-3">
-                    <span class="app-brand-mark text-[var(--accent)]" aria-hidden="true">♞</span>
+                    <span class="app-brand-mark text-[var(--accent)]" aria-hidden="true"
+                        ><ChessKnight class="h-5 w-5" :stroke-width="2.1"
+                    /></span>
                     <span class="flex flex-col">
                         <span class="app-brand-name text-base font-bold tracking-tight text-[var(--ink-strong)]">{{ t('app.title') }}</span>
                         <span class="hidden text-xs text-[var(--muted)] sm:block">{{ t('app.tagline') }}</span>
@@ -72,36 +75,8 @@ function toggleTheme() {
                             :aria-label="settings.theme === 'light' ? t('theme.toggleToDark') : t('theme.toggleToLight')"
                             @click="toggleTheme"
                         >
-                            <svg
-                                v-if="settings.theme === 'light'"
-                                xmlns="http://www.w3.org/2000/svg"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.8"
-                                class="h-4 w-4"
-                            >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"
-                                />
-                            </svg>
-                            <svg
-                                v-else
-                                xmlns="http://www.w3.org/2000/svg"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.8"
-                                class="h-4 w-4"
-                            >
-                                <circle cx="12" cy="12" r="4" />
-                                <path
-                                    stroke-linecap="round"
-                                    d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"
-                                />
-                            </svg>
+                            <Moon v-if="settings.theme === 'light'" class="h-4 w-4" aria-hidden="true" />
+                            <Sun v-else class="h-4 w-4" aria-hidden="true" />
                         </button>
                         <button
                             type="button"
@@ -110,21 +85,7 @@ function toggleTheme() {
                             :aria-label="t('settings.open')"
                             @click="settingsOpen = true"
                         >
-                            <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.8"
-                                class="h-4 w-4"
-                            >
-                                <circle cx="12" cy="12" r="3" />
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.86a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9c0 .68.4 1.3 1.03 1.56H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15Z"
-                                />
-                            </svg>
+                            <Settings class="h-4 w-4" aria-hidden="true" />
                         </button>
                     </div>
                 </div>

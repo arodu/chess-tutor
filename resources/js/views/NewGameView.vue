@@ -3,6 +3,18 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { Chess } from 'chess.js';
+import {
+    ArrowLeft,
+    ChessKing,
+    Download,
+    ImagePlus,
+    LoaderCircle,
+    Plus,
+    ScanText,
+    Search,
+    Upload,
+    X,
+} from '@lucide/vue';
 import { api } from '../api';
 import { START_FEN, engineLevelInfo, normalizeFenInput } from '../chessUtils';
 import { settings } from '../settings';
@@ -484,7 +496,11 @@ async function createGame() {
 <template>
     <div>
         <div class="mb-5 flex flex-wrap items-center gap-3">
-            <RouterLink to="/games" class="text-sm text-[var(--muted)] transition hover:text-[var(--ink-strong)]">
+            <RouterLink
+                to="/games"
+                class="inline-flex items-center gap-1.5 text-sm text-[var(--muted)] transition hover:text-[var(--ink-strong)]"
+            >
+                <ArrowLeft class="h-4 w-4" aria-hidden="true" />
                 {{ t('common.backToGames') }}
             </RouterLink>
             <h1 class="text-2xl font-bold tracking-tight text-[var(--ink-strong)]">{{ t('newGame.title') }}</h1>
@@ -527,7 +543,7 @@ async function createGame() {
                             </span>
                         </template>
                         <template v-else>
-                            <span class="text-3xl">🖼️</span>
+                            <ImagePlus class="h-10 w-10 text-[var(--muted-2)]" :stroke-width="1.5" aria-hidden="true" />
                             <span class="mt-2 text-sm font-medium text-[var(--ink)]">{{ t('newGame.dropPrompt') }}</span>
                             <span class="mt-1 text-xs text-[var(--muted-2)]">{{ t('newGame.fileTypes') }}</span>
                         </template>
@@ -553,10 +569,12 @@ async function createGame() {
                         class="mt-4 inline-flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
                         @click="recognize"
                     >
-                        <span
+                        <LoaderCircle
                             v-if="recognizing"
-                            class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
-                        ></span>
+                            class="h-4 w-4 animate-spin"
+                            aria-hidden="true"
+                        />
+                        <ScanText v-else class="h-4 w-4" aria-hidden="true" />
                         {{ recognizing ? t('newGame.recognizing') : t('newGame.recognize') }}
                     </button>
 
@@ -605,6 +623,7 @@ async function createGame() {
                             class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
                         >
                             <input type="file" accept=".pgn,text/plain" class="hidden" @change="onPgnFileChange" />
+                            <Upload class="h-4 w-4" aria-hidden="true" />
                             {{ t('newGame.uploadPgn') }}
                         </label>
                         <button
@@ -731,9 +750,10 @@ async function createGame() {
                             <button
                                 type="button"
                                 :disabled="remoteLoading"
-                                class="rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                                class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
                                 @click="loadRemoteGames"
                             >
+                                <Download class="h-4 w-4" aria-hidden="true" />
                                 {{ remoteLoading ? t('newGame.remoteImporting') : t('newGame.remoteImport') }}
                             </button>
                         </div>
@@ -808,8 +828,9 @@ async function createGame() {
                             <button
                                 type="submit"
                                 :disabled="catalogLoading"
-                                class="rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                                class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
                             >
+                                <Search class="h-4 w-4" aria-hidden="true" />
                                 {{ catalogLoading ? t('newGame.catalogLoading') : t('newGame.catalogSearch') }}
                             </button>
                         </form>
@@ -1021,7 +1042,7 @@ async function createGame() {
                         <div class="mt-2 grid grid-cols-2 gap-2">
                             <button
                                 type="button"
-                                class="rounded-xl border px-3 py-2 text-sm font-medium transition"
+                                class="inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition"
                                 :class="
                                     orientation === 'white'
                                         ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
@@ -1029,11 +1050,12 @@ async function createGame() {
                                 "
                                 @click="orientation = 'white'"
                             >
-                                ♔ {{ t('common.white') }}
+                                <ChessKing class="h-4 w-4" aria-hidden="true" />
+                                {{ t('common.white') }}
                             </button>
                             <button
                                 type="button"
-                                class="rounded-xl border px-3 py-2 text-sm font-medium transition"
+                                class="inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition"
                                 :class="
                                     orientation === 'black'
                                         ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
@@ -1041,7 +1063,8 @@ async function createGame() {
                                 "
                                 @click="orientation = 'black'"
                             >
-                                ♚ {{ t('common.black') }}
+                                <ChessKing class="h-4 w-4" aria-hidden="true" />
+                                {{ t('common.black') }}
                             </button>
                         </div>
                     </fieldset>
@@ -1066,11 +1089,17 @@ async function createGame() {
                         <button
                             type="submit"
                             :disabled="saving || (source === 'pgn' ? !pgnInput.trim() : !normalizedFen)"
-                            class="rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
+                            class="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
                         >
+                            <LoaderCircle v-if="saving" class="h-4 w-4 animate-spin" aria-hidden="true" />
+                            <Plus v-else class="h-4 w-4" aria-hidden="true" />
                             {{ saving ? t('newGame.creating') : t('newGame.create') }}
                         </button>
-                        <RouterLink to="/games" class="text-sm text-[var(--muted)] transition hover:text-[var(--ink-strong)]">
+                        <RouterLink
+                            to="/games"
+                            class="inline-flex items-center gap-1 text-sm text-[var(--muted)] transition hover:text-[var(--ink-strong)]"
+                        >
+                            <X class="h-4 w-4" aria-hidden="true" />
                             {{ t('newGame.cancel') }}
                         </RouterLink>
                     </div>

@@ -2,6 +2,22 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
+import {
+    ArrowLeft,
+    ArrowRight,
+    ChevronLeft,
+    ChevronRight,
+    ChevronsLeft,
+    ChevronsRight,
+    ExternalLink,
+    FlipVertical2,
+    Lightbulb,
+    RefreshCw,
+    Send,
+    Sparkles,
+    Trash2,
+    Undo2,
+} from '@lucide/vue';
 import { api } from '../api';
 import { takePendingGame } from '../gamePrefetch';
 import {
@@ -1016,12 +1032,17 @@ async function deleteGame() {
         <div class="mt-3 flex flex-wrap items-center justify-center gap-3">
             <button
                 type="button"
-                class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
                 @click="load"
             >
+                <RefreshCw class="h-3.5 w-3.5" aria-hidden="true" />
                 {{ t('common.retry') }}
             </button>
-            <RouterLink to="/games" class="text-sm font-semibold text-[var(--accent)] hover:text-[var(--accent)]">
+            <RouterLink
+                to="/games"
+                class="inline-flex items-center gap-1 text-sm font-semibold text-[var(--accent)] hover:text-[var(--accent)]"
+            >
+                <ArrowLeft class="h-4 w-4" aria-hidden="true" />
                 {{ t('common.backToGames') }}
             </RouterLink>
         </div>
@@ -1032,8 +1053,9 @@ async function deleteGame() {
             <div class="flex min-w-0 items-center gap-3">
                 <RouterLink
                     to="/games"
-                    class="shrink-0 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
+                    class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
                 >
+                    <ArrowLeft class="h-3.5 w-3.5" aria-hidden="true" />
                     {{ t('common.backToGames') }}
                 </RouterLink>
                 <div class="min-w-0">
@@ -1077,26 +1099,29 @@ async function deleteGame() {
             <div class="flex flex-wrap items-center gap-2">
                 <button
                     type="button"
-                    class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
                     @click="flipBoard"
                 >
+                    <FlipVertical2 class="h-3.5 w-3.5" aria-hidden="true" />
                     {{ t('game.flipBoard') }}
                 </button>
                 <button
                     v-if="!isPuzzle"
                     type="button"
-                    class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
                     :disabled="!moves.length || engineThinking"
                     @click="undoMove"
                 >
+                    <Undo2 class="h-3.5 w-3.5" aria-hidden="true" />
                     {{ t('game.undo') }}
                 </button>
                 <button
                     v-if="!isPuzzle"
                     type="button"
-                    class="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-1.5 text-xs font-medium text-[var(--danger)] transition hover:bg-red-500/15"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-1.5 text-xs font-medium text-[var(--danger)] transition hover:bg-red-500/15"
                     @click="deleteGame"
                 >
+                    <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
                     {{ t('game.delete') }}
                 </button>
             </div>
@@ -1145,9 +1170,10 @@ async function deleteGame() {
                 :href="metadataSourceUrl"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="font-medium text-[var(--accent)] hover:underline"
+                class="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
             >
-                {{ metadataSourceLabel }} →
+                {{ metadataSourceLabel }}
+                <ExternalLink class="h-3 w-3" aria-hidden="true" />
             </a>
         </div>
 
@@ -1233,9 +1259,10 @@ async function deleteGame() {
                             :href="puzzleData.url"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="font-medium text-[var(--accent)] hover:underline"
+                            class="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
                         >
                             {{ t('game.puzzleViewOnLichess') }}
+                            <ExternalLink class="h-3 w-3" aria-hidden="true" />
                         </a>
                     </div>
                     <p v-if="puzzleState.status === 'solved'" class="mt-2 font-semibold text-[var(--ok)]">
@@ -1292,20 +1319,22 @@ async function deleteGame() {
                             <button
                                 type="button"
                                 :title="t('game.goStart')"
+                                :aria-label="t('game.goStart')"
                                 :disabled="(isPuzzle && puzzleState.status !== 'solved') || viewIndex === 0"
-                                class="h-6 w-6 rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-xs text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
+                                class="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
                                 @click="goFirst"
                             >
-                                «
+                                <ChevronsLeft class="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                             <button
                                 type="button"
                                 :title="t('game.prevMove')"
+                                :aria-label="t('game.prevMove')"
                                 :disabled="(isPuzzle && puzzleState.status !== 'solved') || viewIndex === 0"
-                                class="h-6 w-6 rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-xs text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
+                                class="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
                                 @click="goPrev"
                             >
-                                ‹
+                                <ChevronLeft class="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                             <span class="min-w-[4.5rem] text-center text-[11px] tabular-nums text-[var(--muted)]">
                                 {{ viewIndex }} / {{ moves.length }}
@@ -1313,20 +1342,22 @@ async function deleteGame() {
                             <button
                                 type="button"
                                 :title="t('game.nextMove')"
+                                :aria-label="t('game.nextMove')"
                                 :disabled="(isPuzzle && puzzleState.status !== 'solved') || viewIndex >= moves.length"
-                                class="h-6 w-6 rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-xs text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
+                                class="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
                                 @click="goNext"
                             >
-                                ›
+                                <ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                             <button
                                 type="button"
                                 :title="t('game.goEnd')"
+                                :aria-label="t('game.goEnd')"
                                 :disabled="(isPuzzle && puzzleState.status !== 'solved') || viewIndex >= moves.length"
-                                class="h-6 w-6 rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-xs text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
+                                class="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
                                 @click="goLast"
                             >
-                                »
+                                <ChevronsRight class="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                         </div>
                     </div>
@@ -1450,9 +1481,10 @@ async function deleteGame() {
                             <button
                                 type="button"
                                 :disabled="analyzing"
-                                class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                                class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
                                 @click="manualAnalyze"
                             >
+                                <Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
                                 {{ t('game.analyzeDeeply') }}
                             </button>
                         </div>
@@ -1523,9 +1555,10 @@ async function deleteGame() {
                         <button
                             type="button"
                             :disabled="hintLoading || isGameOver"
-                            class="flex-1 rounded-lg bg-emerald-500/15 px-3 py-2 text-sm font-semibold text-[var(--ok)] ring-1 ring-inset ring-emerald-500/30 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+                            class="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-2 text-sm font-semibold text-[var(--ok)] ring-1 ring-inset ring-emerald-500/30 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-40"
                             @click="requestHint"
                         >
+                            <Lightbulb class="h-4 w-4" aria-hidden="true" />
                             {{ hintButtonLabel }}
                         </button>
                         <span v-if="hint" class="text-xs text-[var(--muted)]">{{ t('game.hintLevel', { level: hint.level }) }}</span>
@@ -1620,8 +1653,10 @@ async function deleteGame() {
                                         >
                                             {{ classificationLabel(item.result.classification) }}
                                         </span>
-                                        <span class="ml-auto text-[11px] tabular-nums text-[var(--muted)]">
-                                            {{ evalText(item.result.eval_before_white) }} → {{ evalText(item.result.eval_after_white) }}
+                                        <span class="ml-auto inline-flex items-center gap-1 text-[11px] tabular-nums text-[var(--muted)]">
+                                            {{ evalText(item.result.eval_before_white) }}
+                                            <ArrowRight class="h-3 w-3" aria-hidden="true" />
+                                            {{ evalText(item.result.eval_after_white) }}
                                         </span>
                                     </div>
                                     <div v-if="item.result.plain_played" class="mt-1 text-[11px] text-[var(--muted)]">
@@ -1702,8 +1737,9 @@ async function deleteGame() {
                         <button
                             type="submit"
                             :disabled="chatLoading || !chatInput.trim()"
-                            class="rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
+                            class="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
                         >
+                            <Send class="h-4 w-4" aria-hidden="true" />
                             {{ t('game.send') }}
                         </button>
                     </form>

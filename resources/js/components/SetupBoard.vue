@@ -1,9 +1,10 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { Eraser, RotateCcw, Trash2 } from '@lucide/vue';
 import { evaluatePosition } from '../chessUtils';
 import { settings } from '../settings';
-import { getBoardTheme } from '../boardThemes';
+import { getBoardTheme } from '../themes/boards';
 
 const { t } = useI18n();
 
@@ -362,7 +363,7 @@ const hintText = computed(() => {
 
             <button
                 type="button"
-                class="rounded-lg border px-2.5 py-1.5 text-xs font-medium transition"
+                class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition"
                 :class="
                     isToolActive('erase')
                         ? 'border-red-400/60 bg-red-500/20 text-[var(--danger)]'
@@ -373,6 +374,7 @@ const hintText = computed(() => {
                 @dragover.prevent
                 @drop.prevent="onEraseDrop"
             >
+                <Eraser class="h-3.5 w-3.5" aria-hidden="true" />
                 {{ t('board.remove') }}
             </button>
         </div>
@@ -473,16 +475,18 @@ const hintText = computed(() => {
         <div class="mt-2 flex flex-wrap items-center gap-2">
             <button
                 type="button"
-                class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
                 @click="resetStart"
             >
+                <RotateCcw class="h-3.5 w-3.5" aria-hidden="true" />
                 {{ t('board.startPosition') }}
             </button>
             <button
                 type="button"
-                class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
                 @click="clearBoard"
             >
+                <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
                 {{ t('board.clearBoard') }}
             </button>
         </div>

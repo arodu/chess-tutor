@@ -21,6 +21,7 @@
         "vue-router": "^5.7.1"
     },
     "dependencies": {
+        "@lucide/vue": "^1.93.0",
         "chess.js": "^1.4.0",
         "express": "^5.1.0",
         "multer": "^2.0.2"

@@ -2,6 +2,17 @@
 import { onMounted, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
+import {
+    ArrowRight,
+    ChessPawn,
+    Cpu,
+    ImageUp,
+    Plus,
+    Puzzle,
+    ScanEye,
+    Sparkles,
+    Trash2,
+} from '@lucide/vue';
 import { api } from '../api';
 import { engineLevelInfo, relativeTime } from '../chessUtils';
 import { formatMetadataDate } from '../metadata';
@@ -96,20 +107,23 @@ onMounted(load);
             <div class="flex flex-wrap gap-2">
                 <RouterLink
                     to="/puzzles/daily"
-                    class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm font-semibold text-[var(--warn)] transition hover:bg-amber-500/20"
+                    class="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm font-semibold text-[var(--warn)] transition hover:bg-amber-500/20"
                 >
+                    <Puzzle class="h-4 w-4" aria-hidden="true" />
                     {{ t('nav.puzzle') }}
                 </RouterLink>
                 <RouterLink
                     :to="{ name: 'new-game', query: { source: 'import' } }"
-                    class="rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--ink-soft)] transition hover:bg-[var(--surface-hover)]"
+                    class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--ink-soft)] transition hover:bg-[var(--surface-hover)]"
                 >
+                    <ImageUp class="h-4 w-4" aria-hidden="true" />
                     {{ t('games.importScreenshot') }}
                 </RouterLink>
                 <RouterLink
                     to="/games/new"
-                    class="rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400"
                 >
+                    <Plus class="h-4 w-4" aria-hidden="true" />
                     {{ t('games.newGame') }}
                 </RouterLink>
             </div>
@@ -117,33 +131,36 @@ onMounted(load);
 
         <div v-if="health" class="mb-5 flex flex-wrap items-center gap-2 text-xs">
             <span
-                class="rounded-full px-2.5 py-1 font-medium ring-1 ring-inset"
+                class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium ring-1 ring-inset"
                 :class="
                     health.engine_available
                         ? 'bg-emerald-500/10 text-[var(--ok)] ring-emerald-500/25'
                         : 'bg-red-500/10 text-[var(--danger)] ring-red-500/25'
                 "
             >
+                <Cpu class="h-3 w-3" aria-hidden="true" />
                 {{ health.engine_available ? t('health.engineAvailable') : t('health.engineUnavailable') }}
             </span>
             <span
-                class="rounded-full px-2.5 py-1 font-medium ring-1 ring-inset"
+                class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium ring-1 ring-inset"
                 :class="
                     health.llm_available
                         ? 'bg-sky-500/10 text-[var(--accent)] ring-sky-500/25'
                         : 'bg-slate-500/10 text-[var(--muted)] ring-slate-500/25'
                 "
             >
+                <Sparkles class="h-3 w-3" aria-hidden="true" />
                 {{ health.llm_available ? t('health.llmAvailable') : t('health.llmUnavailable') }}
             </span>
             <span
-                class="rounded-full px-2.5 py-1 font-medium ring-1 ring-inset"
+                class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium ring-1 ring-inset"
                 :class="
                     health.vision_available
                         ? 'bg-violet-500/10 text-[var(--violet)] ring-violet-500/25'
                         : 'bg-slate-500/10 text-[var(--muted)] ring-slate-500/25'
                 "
             >
+                <ScanEye class="h-3 w-3" aria-hidden="true" />
                 {{ health.vision_available ? t('health.visionAvailable') : t('health.visionUnavailable') }}
             </span>
         </div>
@@ -155,20 +172,24 @@ onMounted(load);
         <div v-if="loading" class="py-16 text-center text-sm text-[var(--muted)]">{{ t('games.loading') }}</div>
 
         <div v-else-if="games.length === 0" class="rounded-2xl border border-dashed border-[var(--line-strong)] bg-[var(--surface)] px-6 py-16 text-center">
-            <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--surface-soft)] text-3xl">♟</div>
+            <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--surface-soft)] text-[var(--muted)]">
+                <ChessPawn class="h-8 w-8" :stroke-width="1.6" aria-hidden="true" />
+            </div>
             <h2 class="mt-4 text-lg font-semibold text-[var(--ink-strong)]">{{ t('games.emptyTitle') }}</h2>
             <p class="mx-auto mt-1 max-w-md text-sm text-[var(--muted)]">{{ t('games.emptyDescription') }}</p>
             <div class="mt-5 flex flex-wrap justify-center gap-3">
                 <RouterLink
                     to="/games/new"
-                    class="rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-400"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-400"
                 >
+                    <Plus class="h-4 w-4" aria-hidden="true" />
                     {{ t('games.createGame') }}
                 </RouterLink>
                 <RouterLink
                     :to="{ name: 'new-game', query: { source: 'import' } }"
-                    class="rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--ink-soft)] transition hover:bg-[var(--surface-hover)]"
+                    class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--ink-soft)] transition hover:bg-[var(--surface-hover)]"
                 >
+                    <ImageUp class="h-4 w-4" aria-hidden="true" />
                     {{ t('games.importScreenshot') }}
                 </RouterLink>
             </div>
@@ -190,10 +211,11 @@ onMounted(load);
                     </div>
                     <button
                         type="button"
-                        class="rounded-lg px-2 py-1 text-xs text-[var(--muted-2)] transition hover:bg-red-500/10 hover:text-[var(--danger)]"
+                        class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-[var(--muted-2)] transition hover:bg-red-500/10 hover:text-[var(--danger)]"
                         :disabled="deletingId === game.id"
                         @click.stop="removeGame(game)"
                     >
+                        <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
                         {{ t('common.delete') }}
                     </button>
                 </div>
@@ -219,7 +241,10 @@ onMounted(load);
 
                 <div class="mt-4 flex items-center justify-between text-xs text-[var(--muted-2)]">
                     <span>{{ relativeTime(game.updated_at, locale) }}</span>
-                    <span class="font-medium text-[var(--accent)] transition group-hover:text-[var(--accent)]">{{ t('games.open') }}</span>
+                    <span class="inline-flex items-center gap-1 font-medium text-[var(--accent)] transition group-hover:text-[var(--accent)]">
+                        {{ t('games.open') }}
+                        <ArrowRight class="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
                 </div>
             </article>
         </div>
