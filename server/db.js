@@ -24,7 +24,7 @@ export class ChessDb {
         }
 
         this.db.exec(`
-            CREATE TABLE IF NOT EXISTS users (
+            CREATE TABLE IF NOT EXISTS auth_users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 email VARCHAR NOT NULL UNIQUE,
                 display_name VARCHAR NOT NULL,
@@ -36,14 +36,14 @@ export class ChessDb {
 
             CREATE TABLE IF NOT EXISTS auth_sessions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
                 token_hash VARCHAR NOT NULL UNIQUE,
                 created_at DATETIME,
                 expires_at DATETIME
             );
 
             CREATE TABLE IF NOT EXISTS user_settings (
-                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                user_id INTEGER PRIMARY KEY REFERENCES auth_users(id) ON DELETE CASCADE,
                 settings TEXT NOT NULL,
                 updated_at DATETIME
             );
@@ -58,7 +58,7 @@ export class ChessDb {
 
             CREATE TABLE IF NOT EXISTS games (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+                user_id INTEGER REFERENCES auth_users(id) ON DELETE CASCADE,
                 title VARCHAR NOT NULL,
                 source VARCHAR NOT NULL DEFAULT 'manual',
                 mode VARCHAR NOT NULL DEFAULT 'study',
@@ -128,8 +128,91 @@ export class ChessDb {
             this.db.exec('ALTER TABLE games ADD COLUMN metadata TEXT');
         }
         if (!columns.includes('user_id')) {
-            this.db.exec('ALTER TABLE games ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE CASCADE');
+            this.db.exec('ALTER TABLE games ADD COLUMN user_id INTEGER REFERENCES auth_users(id) ON DELETE CASCADE');
         }
+
+        // Older deployments may already have a `users`/`sessions` table from another
+        // application (for example Laravel) in the same SQLite database. Rebuild our
+        // auth tables if they were created with foreign keys pointing at that table.
+        for (const table of ['auth_sessions', 'user_settings']) {
+            const foreignKeys = this.db.prepare(`PRAGMA foreign_key_list(${table})`).all();
+            const wrongTarget = foreignKeys.some((fk) => fk.from === 'user_id' && fk.table !== 'auth_users');
+            if (!wrongTarget) continue;
+            if (table === 'auth_sessions') {
+                this.db.exec(`
+                    DROP TABLE auth_sessions;
+                    CREATE TABLE auth_sessions (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_id INTEGER NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+                        token_hash VARCHAR NOT NULL UNIQUE,
+                        created_at DATETIME,
+                        expires_at DATETIME
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id);
+                    CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires ON auth_sessions(expires_at);
+                `);
+            } else {
+                this.db.exec(`
+                    DROP TABLE user_settings;
+                    CREATE TABLE user_settings (
+                        user_id INTEGER PRIMARY KEY REFERENCES auth_users(id) ON DELETE CASCADE,
+                        settings TEXT NOT NULL,
+                        updated_at DATETIME
+                    );
+                `);
+            }
+        }
+
+        const gameForeignKeys = this.db.prepare('PRAGMA foreign_key_list(games)').all();
+        const wrongGameOwner = gameForeignKeys.some(
+            (fk) => fk.from === 'user_id' && fk.table !== 'auth_users',
+        );
+        if (wrongGameOwner) {
+            this.db.exec('PRAGMA foreign_keys = OFF');
+            try {
+                this.db.exec(`
+                    BEGIN IMMEDIATE;
+                    CREATE TABLE games_auth_migrated (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_id INTEGER REFERENCES auth_users(id) ON DELETE CASCADE,
+                        title VARCHAR NOT NULL,
+                        source VARCHAR NOT NULL DEFAULT 'manual',
+                        mode VARCHAR NOT NULL DEFAULT 'study',
+                        initial_fen VARCHAR NOT NULL,
+                        fen VARCHAR NOT NULL,
+                        moves TEXT,
+                        pgn TEXT,
+                        orientation VARCHAR NOT NULL DEFAULT 'white',
+                        engine_level INTEGER NOT NULL DEFAULT 5,
+                        variations TEXT,
+                        metadata TEXT,
+                        created_at DATETIME,
+                        updated_at DATETIME
+                    );
+                    INSERT INTO games_auth_migrated (
+                        id, user_id, title, source, mode, initial_fen, fen, moves, pgn,
+                        orientation, engine_level, variations, metadata, created_at, updated_at
+                    )
+                    SELECT
+                        id, user_id, title, source, mode, initial_fen, fen, moves, pgn,
+                        orientation, engine_level, variations, metadata, created_at, updated_at
+                    FROM games;
+                    DROP TABLE games;
+                    ALTER TABLE games_auth_migrated RENAME TO games;
+                    COMMIT;
+                `);
+            } catch (error) {
+                try {
+                    this.db.exec('ROLLBACK');
+                } catch {
+                    // Ignore rollback errors.
+                }
+                throw error;
+            } finally {
+                this.db.exec('PRAGMA foreign_keys = ON');
+            }
+        }
+
         this.db.exec('CREATE INDEX IF NOT EXISTS idx_games_user ON games(user_id)');
     }
 
@@ -195,30 +278,30 @@ export class ChessDb {
     }
 
     countUsers() {
-        const row = this.db.prepare('SELECT COUNT(*) AS count FROM users').get();
+        const row = this.db.prepare('SELECT COUNT(*) AS count FROM auth_users').get();
         return Number(row?.count ?? 0);
     }
 
     listUsers() {
-        const rows = this.db.prepare('SELECT * FROM users ORDER BY id ASC').all();
+        const rows = this.db.prepare('SELECT * FROM auth_users ORDER BY id ASC').all();
         return rows.map((row) => this.mapUser(row));
     }
 
     getUser(id) {
-        const row = this.db.prepare('SELECT * FROM users WHERE id = ?').get(Number(id));
+        const row = this.db.prepare('SELECT * FROM auth_users WHERE id = ?').get(Number(id));
         return this.mapUser(row);
     }
 
     getUserByEmail(email) {
         const row = this.db
-            .prepare('SELECT * FROM users WHERE email = ?')
+            .prepare('SELECT * FROM auth_users WHERE email = ?')
             .get(String(email ?? '').trim().toLowerCase());
         return this.mapUser(row);
     }
 
     getUserAuthByEmail(email) {
         const row = this.db
-            .prepare('SELECT * FROM users WHERE email = ?')
+            .prepare('SELECT * FROM auth_users WHERE email = ?')
             .get(String(email ?? '').trim().toLowerCase());
         if (!row) return null;
         return { ...this.mapUser(row), password_hash: row.password_hash ?? null };
@@ -230,7 +313,7 @@ export class ChessDb {
         const name = String(displayName ?? '').trim() || normalizedEmail.split('@')[0];
         const info = this.db
             .prepare(
-                `INSERT INTO users (email, display_name, password_hash, role, created_at, updated_at)
+                `INSERT INTO auth_users (email, display_name, password_hash, role, created_at, updated_at)
                  VALUES (?, ?, ?, ?, ?, ?)`,
             )
             .run(normalizedEmail, name, passwordHash, role, now, now);
@@ -239,13 +322,13 @@ export class ChessDb {
 
     updateUserPassword(id, passwordHash) {
         this.db
-            .prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
+            .prepare('UPDATE auth_users SET password_hash = ?, updated_at = ? WHERE id = ?')
             .run(passwordHash, nowSql(), Number(id));
         return this.getUser(id);
     }
 
     deleteUser(id) {
-        const info = this.db.prepare('DELETE FROM users WHERE id = ?').run(Number(id));
+        const info = this.db.prepare('DELETE FROM auth_users WHERE id = ?').run(Number(id));
         return Number(info.changes) > 0;
     }
 
@@ -271,7 +354,7 @@ export class ChessDb {
             .prepare(
                 `SELECT u.*
                  FROM auth_sessions s
-                 JOIN users u ON u.id = s.user_id
+                 JOIN auth_users u ON u.id = s.user_id
                  WHERE s.token_hash = ? AND s.expires_at > ?`,
             )
             .get(String(tokenHash ?? ''), nowSql());

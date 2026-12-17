@@ -74,6 +74,71 @@ test('ChessDb migrates older game tables by adding variations and metadata', (t)
     assert.deepEqual(game.metadata, {});
 });
 
+test('ChessDb coexists with users/sessions tables from another app and migrates FKs', (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chess-db-conflict-'));
+    const file = path.join(dir, 'shared.sqlite');
+    const other = new DatabaseSync(file);
+    other.exec(`
+        CREATE TABLE users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name VARCHAR NOT NULL,
+            email VARCHAR NOT NULL UNIQUE,
+            password VARCHAR NOT NULL
+        );
+        INSERT INTO users (name, email, password) VALUES ('Other App', 'other@example.com', 'hash');
+        CREATE TABLE sessions (
+            id VARCHAR PRIMARY KEY,
+            user_id INTEGER,
+            ip_address VARCHAR,
+            payload TEXT,
+            last_activity INTEGER
+        );
+        INSERT INTO sessions (id, user_id, payload, last_activity)
+        VALUES ('other-session', 1, '{}', 1);
+    `);
+    other.close();
+
+    const repo = new ChessDb(file);
+    t.after(() => {
+        repo.close();
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    const user = repo.createUser({
+        email: 'owner@example.com',
+        displayName: 'Owner',
+        passwordHash: 'hash',
+        role: 'owner',
+    });
+    assert.equal(user.id, 1);
+    const legacy = repo.createGame({ title: 'Legacy', initial_fen: START_FEN, fen: START_FEN });
+    assert.equal(repo.claimLegacyGames(user.id), 1);
+    assert.equal(repo.getGame(legacy.id, user.id).title, 'Legacy');
+
+    const tokenHash = 'token-hash';
+    repo.createSession(user.id, tokenHash, new Date(Date.now() + 60_000));
+    assert.equal(repo.getSessionUser(tokenHash).email, 'owner@example.com');
+
+    assert.equal(
+        repo.db.prepare('SELECT COUNT(*) AS count FROM users').get().count,
+        1,
+    );
+    assert.equal(
+        repo.db.prepare('SELECT id FROM sessions').get().id,
+        'other-session',
+    );
+    assert.equal(
+        repo.db.prepare('PRAGMA foreign_key_list(auth_sessions)').all()
+            .find((fk) => fk.from === 'user_id').table,
+        'auth_users',
+    );
+    assert.equal(
+        repo.db.prepare('PRAGMA foreign_key_list(games)').all()
+            .find((fk) => fk.from === 'user_id').table,
+        'auth_users',
+    );
+});
+
 test('ChessDb creates, reads, updates, lists and deletes games', () => {
     const repo = new ChessDb(':memory:');
     const game = repo.createGame({
