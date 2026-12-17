@@ -34,7 +34,7 @@ export class ChessDb {
                 updated_at DATETIME
             );
 
-            CREATE TABLE IF NOT EXISTS sessions (
+            CREATE TABLE IF NOT EXISTS auth_sessions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                 token_hash VARCHAR NOT NULL UNIQUE,
@@ -116,8 +116,8 @@ export class ChessDb {
             CREATE INDEX IF NOT EXISTS idx_catalog_result ON catalog_games(result);
             CREATE INDEX IF NOT EXISTS idx_catalog_white ON catalog_games(white);
             CREATE INDEX IF NOT EXISTS idx_catalog_black ON catalog_games(black);
-            CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
-            CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
+            CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id);
+            CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires ON auth_sessions(expires_at);
         `);
 
         const columns = this.db.prepare('PRAGMA table_info(games)').all().map((column) => column.name);
@@ -250,7 +250,7 @@ export class ChessDb {
     }
 
     deleteUserSessions(userId) {
-        this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(Number(userId));
+        this.db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(Number(userId));
     }
 
     createSession(userId, tokenHash, expiresAt) {
@@ -259,7 +259,7 @@ export class ChessDb {
         const expires = expiresAt instanceof Date ? expiresAt : new Date(expiresAt);
         const info = this.db
             .prepare(
-                `INSERT INTO sessions (user_id, token_hash, created_at, expires_at)
+                `INSERT INTO auth_sessions (user_id, token_hash, created_at, expires_at)
                  VALUES (?, ?, ?, ?)`,
             )
             .run(Number(userId), tokenHash, now, nowSql(expires));
@@ -270,7 +270,7 @@ export class ChessDb {
         const row = this.db
             .prepare(
                 `SELECT u.*
-                 FROM sessions s
+                 FROM auth_sessions s
                  JOIN users u ON u.id = s.user_id
                  WHERE s.token_hash = ? AND s.expires_at > ?`,
             )
@@ -279,11 +279,11 @@ export class ChessDb {
     }
 
     deleteSession(tokenHash) {
-        this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(String(tokenHash ?? ''));
+        this.db.prepare('DELETE FROM auth_sessions WHERE token_hash = ?').run(String(tokenHash ?? ''));
     }
 
     deleteExpiredSessions() {
-        this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(nowSql());
+        this.db.prepare('DELETE FROM auth_sessions WHERE expires_at <= ?').run(nowSql());
     }
 
     claimLegacyGames(userId) {
