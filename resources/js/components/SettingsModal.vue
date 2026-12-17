@@ -137,10 +137,10 @@ const quickColorOptions = computed(() => [
 ]);
 
 const boardPreviewSquares = [
-    { light: true, piece: 'bN' },
-    { light: false, piece: 'wN' },
-    { light: false, piece: 'wK' },
-    { light: true, piece: 'bQ' },
+    { light: true, piece: 'wN' },   // white piece on light square
+    { light: false, piece: 'wK' },  // white piece on dark square
+    { light: false, piece: 'bN' },  // black piece on dark square
+    { light: true, piece: 'bQ' },   // black piece on light square
 ];
 
 const tabs = computed(() => {
