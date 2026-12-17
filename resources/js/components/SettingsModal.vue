@@ -136,6 +136,13 @@ const quickColorOptions = computed(() => [
     { id: 'random', label: t('settings.quickGameColorRandom') },
 ]);
 
+const boardPreviewSquares = [
+    { light: true, piece: 'bN' },
+    { light: false, piece: 'wN' },
+    { light: false, piece: 'wK' },
+    { light: true, piece: 'bQ' },
+];
+
 const tabs = computed(() => {
     const list = [
         { id: 'appearance', label: t('settings.tabAppearance') },
@@ -355,6 +362,48 @@ function selectTheme(theme) {
                 </section>
 
                 <section v-else-if="activeTab === 'board'" class="space-y-4" role="tabpanel">
+                    <div class="flex items-center gap-3.5 rounded-2xl border border-[var(--line)] bg-[var(--surface-soft-2)] p-3">
+                        <div
+                            class="grid w-32 shrink-0 grid-cols-2 overflow-hidden rounded-xl border border-[var(--line)] shadow-md"
+                            role="img"
+                            :aria-label="t('settings.boardPreview')"
+                        >
+                            <div
+                                v-for="sq in boardPreviewSquares"
+                                :key="sq.piece"
+                                class="flex aspect-square items-center justify-center"
+                                :style="{
+                                    backgroundColor: sq.light
+                                        ? BOARD_THEMES[settings.boardTheme].light
+                                        : BOARD_THEMES[settings.boardTheme].dark,
+                                }"
+                            >
+                                <img
+                                    :src="`${base}pieces/${settings.pieceSet}/${sq.piece}.svg`"
+                                    alt=""
+                                    draggable="false"
+                                    class="h-[86%] w-[86%] select-none"
+                                    :class="
+                                        sq.piece.startsWith('w')
+                                            ? 'drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)]'
+                                            : 'drop-shadow-[0_1px_1px_rgba(255,255,255,0.12)]'
+                                    "
+                                />
+                            </div>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-xs font-medium text-[var(--ink-muted)]">
+                                {{ t('settings.boardPreview') }}
+                            </div>
+                            <div class="mt-1 truncate text-[11px] text-[var(--muted)]">
+                                {{ t(`boardThemes.${settings.boardTheme}`) }}
+                            </div>
+                            <div class="truncate text-[11px] text-[var(--muted)]">
+                                {{ pieceSetLabels[settings.pieceSet] }}
+                            </div>
+                        </div>
+                    </div>
+
                     <div>
                         <span class="text-xs font-medium text-[var(--ink-muted)]">
                             {{ t('settings.boardTheme') }}

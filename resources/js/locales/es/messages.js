@@ -84,6 +84,7 @@ export default {
         languageEnglish: 'English',
         languageSpanish: 'Español',
         board: 'Tablero',
+        boardPreview: 'Vista previa del tablero',
         boardTheme: 'Tema del tablero',
         pieceSet: 'Set de piezas',
         defaultLevel: 'Nivel predeterminado de Stockfish',

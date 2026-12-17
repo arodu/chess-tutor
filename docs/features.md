@@ -80,7 +80,8 @@ slate, high contrast, plum) and fourteen SVG piece sets (`cburnett`, `merida`,
 `contrast`, `shapes`, `papercut`, `mono`, `pixel`). Arrows and highlights cover
 last move, check, hints, best analysis move and move feedback. When a pawn
 reaches the last rank, an overlay on the board offers queen, rook, bishop or
-knight for promotion.
+knight for promotion. The **Board** settings tab previews the selected board
+theme and piece set on a 2×2 mini board with white and black pieces.
 
 A visual theme can optionally apply its preferred board theme and piece set;
 changing the board manually unlinks it and re-checking the option restores the

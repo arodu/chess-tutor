@@ -84,6 +84,7 @@ export default {
         languageEnglish: 'English',
         languageSpanish: 'Español',
         board: 'Board',
+        boardPreview: 'Board preview',
         boardTheme: 'Board theme',
         pieceSet: 'Piece set',
         defaultLevel: 'Default Stockfish level',
