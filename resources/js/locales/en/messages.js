@@ -30,6 +30,9 @@ export default {
         cloudflareBody: 'We could not identify your Cloudflare Access email. Open this app through Cloudflare Access and reload the page.',
         unavailableTitle: 'Could not check the session',
         unavailableBody: 'The server did not answer the authentication check. Confirm the server is running and reload the page.',
+        continueWith: 'Continue with {provider}',
+        oidcHint: 'You will be redirected to your identity provider to sign in.',
+        oidcError: 'Could not complete sign-in with the identity provider. Please try again.',
         reload: 'Reload',
     },
     common: {

@@ -1,9 +1,13 @@
 # Decisions and limits
 
-- **No authentication:** access must be handled at the edge or private network.
-  User preferences (color mode, visual theme, language, board theme, piece set,
-  default level, quick-game mode/color, move-explanation default and
-  board-theme link flag) live in browser `localStorage`.
+- **Authentication:** optional via `AUTH_MODE` (`none`, `password`,
+  `cloudflare_access`, `oidc`). User accounts, sessions, one-time OIDC states
+  and per-user settings live in SQLite; games have a `user_id` and tutor
+  messages are isolated through their game. The first user claims existing
+  unowned games. No email verification or password-recovery email flow yet; an
+  owner can create/reset/delete accounts in **Settings → Users** in `password`
+  mode. Authenticated users sync preferences through `/api/settings`; in `none`
+  mode they stay in browser `localStorage`.
 - **Server-side LLM key:** configured once with `LLM_API_KEY` (and
   `LLM_BASE_URL`, `LLM_MODEL`, `LLM_VISION_MODEL`) in `.env`; there is no
   per-user key field in the UI.

@@ -26,10 +26,14 @@ SVG piece sets, variations and a private study workflow.
 - Optional screenshot recognition and richer AI explanations via a configurable
   server-side LLM endpoint.
 
-!!! warning "Self-hosted, no built-in authentication"
+!!! note "Authentication modes"
 
-    Run Chess Tutor on a private network or behind an authenticating reverse proxy
-    such as Cloudflare Access or Authelia. Do not expose it directly to the Internet.
+    `AUTH_MODE=none` keeps a shared self-hosted space with no login (protect it with a private
+    network or edge proxy). `AUTH_MODE=password` adds local email/password accounts,
+    `AUTH_MODE=cloudflare_access` identifies users from Cloudflare Access and
+    `AUTH_MODE=oidc` adds generic OpenID Connect login. Each user's games, tutor chat and
+    preferences are kept separate; the first account claims existing games. See
+    [Self-hosting](self-hosting.md#authentication).
 
 ## Quick start
 

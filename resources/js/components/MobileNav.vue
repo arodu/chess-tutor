@@ -230,7 +230,7 @@ async function startQuickGame() {
                     </div>
                 </div>
                 <button
-                    v-if="auth.mode === 'password'"
+                    v-if="auth.mode === 'password' || auth.mode === 'oidc'"
                     type="button"
                     class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--danger)] transition hover:bg-red-500/10"
                     @click="handleLogout"

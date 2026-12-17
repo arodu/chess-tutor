@@ -48,6 +48,13 @@ export class ChessDb {
                 updated_at DATETIME
             );
 
+            CREATE TABLE IF NOT EXISTS auth_states (
+                provider VARCHAR NOT NULL,
+                state VARCHAR NOT NULL,
+                payload TEXT NOT NULL,
+                expires_at DATETIME NOT NULL,
+                PRIMARY KEY (provider, state)
+            );
 
             CREATE TABLE IF NOT EXISTS games (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -309,6 +316,35 @@ export class ChessDb {
             )
             .run(Number(userId), JSON.stringify(settings ?? {}), now);
         return this.getUserSettings(userId);
+    }
+
+    saveAuthState(provider, state, payload, expiresAt) {
+        this.db.prepare('DELETE FROM auth_states WHERE expires_at <= ?').run(nowSql());
+        const expires = expiresAt instanceof Date ? expiresAt : new Date(expiresAt);
+        this.db
+            .prepare(
+                `INSERT OR REPLACE INTO auth_states (provider, state, payload, expires_at)
+                 VALUES (?, ?, ?, ?)`,
+            )
+            .run(String(provider), String(state), JSON.stringify(payload ?? {}), nowSql(expires));
+    }
+
+    consumeAuthState(provider, state) {
+        const row = this.db
+            .prepare(
+                'SELECT * FROM auth_states WHERE provider = ? AND state = ? AND expires_at > ?',
+            )
+            .get(String(provider), String(state), nowSql());
+        this.db
+            .prepare('DELETE FROM auth_states WHERE provider = ? AND state = ?')
+            .run(String(provider), String(state));
+        if (!row) return null;
+        try {
+            const parsed = JSON.parse(row.payload);
+            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+        } catch {
+            return null;
+        }
     }
 
     mapMessage(row) {

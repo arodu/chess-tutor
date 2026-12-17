@@ -47,6 +47,16 @@ export function loadConfig(env = process.env) {
                 teamDomain,
                 aud: String(env.CLOUDFLARE_ACCESS_AUD ?? '').trim(),
             },
+            oidc: {
+                issuerUrl: String(env.OIDC_ISSUER_URL ?? '')
+                    .trim()
+                    .replace(/\/+$/, ''),
+                clientId: String(env.OIDC_CLIENT_ID ?? '').trim(),
+                clientSecret: String(env.OIDC_CLIENT_SECRET ?? '').trim(),
+                redirectUri: String(env.OIDC_REDIRECT_URI ?? '').trim(),
+                scopes: String(env.OIDC_SCOPES ?? 'openid email profile').trim() || 'openid email profile',
+                providerName: String(env.OIDC_PROVIDER_NAME ?? '').trim() || 'SSO',
+            },
         },
         stockfish: {
             path: stockfishPath,

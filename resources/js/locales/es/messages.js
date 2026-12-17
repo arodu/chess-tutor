@@ -30,6 +30,9 @@ export default {
         cloudflareBody: 'No pudimos identificar tu email de Cloudflare Access. Abre esta app a través de Cloudflare Access y recarga la página.',
         unavailableTitle: 'No se pudo verificar la sesión',
         unavailableBody: 'El servidor no respondió la verificación de autenticación. Confirma que el servidor esté funcionando y recarga la página.',
+        continueWith: 'Continuar con {provider}',
+        oidcHint: 'Serás redirigido a tu proveedor de identidad para iniciar sesión.',
+        oidcError: 'No se pudo completar el inicio de sesión con el proveedor de identidad. Intenta de nuevo.',
         reload: 'Recargar',
     },
     common: {

@@ -1,11 +1,13 @@
 import { createNoneProvider } from './providers/none.js';
 import { createPasswordProvider } from './providers/password.js';
 import { createCloudflareAccessProvider } from './providers/cloudflareAccess.js';
+import { createOidcProvider } from './providers/oidc.js';
 
 export const DEFAULT_AUTH_PROVIDERS = {
     none: createNoneProvider,
     password: createPasswordProvider,
     cloudflare_access: createCloudflareAccessProvider,
+    oidc: createOidcProvider,
 };
 
 export class AuthManager {
@@ -41,4 +43,4 @@ export class AuthManager {
     }
 }
 
-export { createNoneProvider, createPasswordProvider, createCloudflareAccessProvider };
+export { createNoneProvider, createPasswordProvider, createCloudflareAccessProvider, createOidcProvider };

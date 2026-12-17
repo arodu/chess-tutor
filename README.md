@@ -20,6 +20,8 @@ six visual themes, board themes, SVG piece sets, variations and a private study 
   collections.
 - Installable PWA with standalone display, app shortcuts and offline app shell.
 - Optional screenshot recognition and richer AI explanations via a configurable LLM endpoint.
+- Optional multi-user accounts with local email/password login or Cloudflare Access email identity,
+  keeping each person's games and chat separate on one self-hosted instance.
 
 ## Quick start
 
@@ -41,8 +43,21 @@ bin/install-stockfish.sh
 npm run dev
 ```
 
-There is no built-in authentication: run it on a private network or behind an authenticating reverse
-proxy such as Cloudflare Access or Authelia.
+Authentication is configured with `AUTH_MODE`:
+
+- `none` (default): shared space, no login. Run it on a private network or behind Cloudflare Access,
+  Tailscale or another edge proxy.
+- `password`: local email + password accounts. Use `AUTH_REGISTRATION_ENABLED=true` to allow public
+  registration, or leave it `false` and create accounts as the owner in **Settings → Users**. The
+  first account becomes owner and claims any existing games.
+- `cloudflare_access`: identifies users from the email Cloudflare Access sends. Set
+  `CLOUDFLARE_ACCESS_TEAM_DOMAIN` and `CLOUDFLARE_ACCESS_AUD` to also verify the Access JWT.
+- `oidc`: generic OpenID Connect sign-in (Google, Authentik, Keycloak, etc.) using discovery,
+  PKCE, state/nonce and verified ID tokens.
+
+Each user sees only their own games, tutor chat and preferences (settings sync across devices);
+the historical catalog and daily puzzle are shared. In `none` mode, preferences stay in the
+browser.
 
 ## Links
 

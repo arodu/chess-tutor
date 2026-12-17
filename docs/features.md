@@ -16,6 +16,29 @@ The top navigation **New game** menu exposes the same creation sources plus
 configured in **Settings → Game**: mode (Stockfish or study), color (white,
 black or random) and Stockfish level.
 
+## Users and authentication
+
+Authentication is optional and controlled by `AUTH_MODE`:
+
+- `none`: shared space without login; use a private network or edge proxy.
+- `password`: local accounts with email + password. Registration can be open
+  (`AUTH_REGISTRATION_ENABLED=true`) or disabled, with the owner creating
+  member accounts in **Settings → Users**. The first user becomes owner and
+  claims existing games.
+- `cloudflare_access`: users are identified by the Cloudflare Access email
+  header, optionally verifying the Access JWT.
+- `oidc`: generic OpenID Connect login (Google, Authentik, Keycloak, etc.)
+  with PKCE, state/nonce and verified ID tokens.
+
+The providers live in `server/auth/providers/` behind a common interface, so
+additional systems can be added without touching the chess routes. Unknown
+`AUTH_MODE` values fail at startup.
+
+Games, variations and tutor chat are isolated per user. When authenticated,
+visual/game preferences are stored per user in SQLite (`/api/settings`) and
+synced across devices; in `none` mode they remain in browser `localStorage`.
+The historical catalog and daily puzzle remain shared.
+
 ## Analysis
 
 Evaluation from White's perspective, evaluation bar, top 3 moves in SAN with

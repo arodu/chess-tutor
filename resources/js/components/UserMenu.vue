@@ -82,7 +82,7 @@ async function handleLogout() {
                 </div>
             </div>
             <button
-                v-if="auth.mode === 'password'"
+                v-if="auth.mode === 'password' || auth.mode === 'oidc'"
                 type="button"
                 role="menuitem"
                 class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--danger)] transition hover:bg-red-500/10"

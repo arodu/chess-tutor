@@ -10,6 +10,7 @@ export const auth = reactive({
     registrationAvailable: false,
     bootstrapRequired: false,
     canManageUsers: false,
+    providerName: '',
     error: '',
 });
 
@@ -22,6 +23,7 @@ function applyAuth(payload = {}) {
     auth.registrationAvailable = Boolean(payload.registrationAvailable);
     auth.bootstrapRequired = Boolean(payload.bootstrapRequired);
     auth.canManageUsers = Boolean(payload.canManageUsers);
+    auth.providerName = payload.providerName || '';
     auth.loading = false;
     auth.error = '';
 }

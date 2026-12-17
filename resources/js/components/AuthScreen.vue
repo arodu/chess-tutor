@@ -6,6 +6,11 @@ import BrandIcon from './BrandIcon.vue';
 import { auth, login, register } from '../auth.js';
 
 const { t } = useI18n();
+const oidcBase = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+const oidcErrorFromUrl =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('auth_error') === 'oidc';
+
 const mode = ref(auth.bootstrapRequired ? 'register' : 'login');
 const name = ref('');
 const email = ref('');
@@ -15,6 +20,8 @@ const loading = ref(false);
 
 const isCloudflare = computed(() => auth.mode === 'cloudflare_access');
 const isUnavailable = computed(() => auth.mode === 'unavailable');
+const isOidc = computed(() => auth.mode === 'oidc');
+const oidcLoginUrl = computed(() => `${oidcBase}api/auth/oidc/login`);
 const showRegister = computed(() => auth.registrationAvailable);
 
 function setMode(next) {
@@ -80,6 +87,28 @@ function reloadPage() {
                     <RefreshCw class="h-4 w-4" aria-hidden="true" />
                     {{ t('auth.reload') }}
                 </button>
+            </template>
+
+            <template v-else-if="isOidc">
+                <h2 class="mt-5 text-base font-semibold text-[var(--ink-strong)]">
+                    {{ t('auth.loginTitle') }}
+                </h2>
+                <p class="mt-2 text-sm leading-relaxed text-[var(--muted)]">
+                    {{ t('auth.oidcHint') }}
+                </p>
+                <p
+                    v-if="oidcErrorFromUrl"
+                    class="mt-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs leading-snug text-[var(--danger)]"
+                    role="alert"
+                >
+                    {{ t('auth.oidcError') }}
+                </p>
+                <a
+                    :href="oidcLoginUrl"
+                    class="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-400"
+                >
+                    {{ t('auth.continueWith', { provider: auth.providerName || 'OIDC' }) }}
+                </a>
             </template>
 
             <template v-else>

@@ -4,7 +4,7 @@ import NewGameView from './views/NewGameView.vue';
 import GameView from './views/GameView.vue';
 
 const routes = [
-    { path: '/', redirect: '/games' },
+    { path: '/', redirect: (to) => ({ path: '/games', query: to.query, hash: to.hash }) },
     { path: '/games', name: 'games', component: GamesView },
     { path: '/games/new', name: 'new-game', component: NewGameView },
     { path: '/games/:id', name: 'game', component: GameView, props: true },

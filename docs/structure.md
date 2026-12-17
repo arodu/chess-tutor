@@ -3,10 +3,18 @@
 ``` text
 server/
   index.js                       HTTP server entrypoint and graceful shutdown
-  app.js                         Express app, routes, validation, static SPA serving
+  app.js                         Express app, routes, validation, auth middleware, static SPA serving
   config.js                      Environment configuration
+  auth.js                        Facade re-exporting the auth manager and providers
+  auth/index.js                  AuthManager provider registry (AUTH_MODE -> provider)
+  auth/shared.js                 Session tokens/cookies, email and public-user helpers
+  auth/jwt.js                    JWKS fetch/cache and RSA JWT verification (OIDC)
+  auth/providers/none.js         Shared no-login provider
+  auth/providers/password.js     Local email/password provider, sessions and user routes
+  auth/providers/cloudflareAccess.js  Cloudflare Access header/JWT provider
+  auth/providers/oidc.js         Generic OpenID Connect provider (discovery + PKCE)
   i18n.js                        English/Spanish server messages, prompts and fallbacks
-  db.js                          SQLite schema and queries (node:sqlite)
+  db.js                          SQLite schema and queries (node:sqlite), users/sessions/games/catalog
   chess.js                       FEN validation/normalization, legal moves, UCI/SAN (chess.js)
   stockfish.js                   UCI client via child_process.spawn (1 thread, 16 MB hash)
   llm.js                         OpenAI-compatible client (text + vision)
@@ -20,10 +28,12 @@ server/
   errors.js                      Typed application errors
 test/
   api.test.js                    API and tutor tests (real Stockfish, mocked LLM/vision)
+  api-auth.test.js               Auth modes, registration/login and per-user isolation
+  auth.test.js                   Password hashing, cookies/sessions and Cloudflare Access JWT
   access-session.test.js         Cloudflare Access session detection
   position-validator.test.js     Position legality checks
 resources/js/
-  App.vue, router.js, api.js, chessUtils.js, metadata.js, settings.js
+  App.vue, router.js, api.js, auth.js, chessUtils.js, metadata.js, settings.js, settingsSync.js
   themes/index.js, themes/boards.js  Auto-discovered visual themes + board palettes/piece sets
   themes/<id>/                   theme.js (metadata) + theme.css (light/dark tokens)
   locales/<code>/                index.js + messages.js (auto-discovered languages)
@@ -31,7 +41,10 @@ resources/js/
   components/ChessBoard.vue      Board, selection, legal moves, arrows and highlights
   components/SetupBoard.vue      Free editable board for building positions by hand
   components/EvalBar.vue
-  components/SettingsModal.vue   Tabs: appearance/visual themes, board/pieces, default level
+  components/AuthScreen.vue      Login/register screen for password mode and Access notice
+  components/UserMenu.vue        Current user menu and sign-out
+  components/MobileNav.vue       Compact mobile navigation menu
+  components/SettingsModal.vue   Tabs: appearance/visual themes, board/pieces, game defaults, users (owner)
   components/NewGameMenu.vue     Split button + dropdown for creating games
   components/BrandIcon.vue       Inline SVG brand logo using theme colors
   boardImage.js                  Board PNG export renderer

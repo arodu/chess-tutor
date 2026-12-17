@@ -3,7 +3,7 @@
 Chess tutor with a Node.js 26 backend (Express 5 + built-in `node:sqlite`) and a Vue 3 SPA
 (Vite + Tailwind v4), using Stockfish and an optional OpenAI-compatible LLM.
 Repo lives at `~/labs/chess-tutor` and is deployed in the homelab at
-`https://priv.arodu.dev/chess/` (no app auth; Cloudflare Access at the edge).
+`https://priv.arodu.dev/chess/` (`AUTH_MODE=none`; Cloudflare Access at the edge).
 
 ## Commands
 

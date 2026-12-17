@@ -3,6 +3,18 @@
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/api/health` | Engine, LLM and vision availability |
+| GET | `/api/auth/me` | Auth mode, current user, registration flags |
+| POST | `/api/auth/register` | Register local account (password mode) |
+| POST | `/api/auth/login` | Email/password sign-in |
+| POST | `/api/auth/logout` | Clear local session |
+| GET | `/api/auth/oidc/login` | Start OIDC redirect flow |
+| GET | `/api/auth/oidc/callback` | OIDC callback (sets session cookie) |
+| GET | `/api/settings` | Current user's synced preferences (or `null`) |
+| PUT | `/api/settings` | Save current user's preferences |
+| GET | `/api/users` | Owner: list local users (password mode) |
+| POST | `/api/users` | Owner: create member account |
+| PATCH | `/api/users/:id/password` | Owner: reset member password and sessions |
+| DELETE | `/api/users/:id` | Owner: delete member account and their games |
 | GET | `/api/games` | List games (including metadata) |
 | POST | `/api/games` | Create a game (`moves`, `variations`, `pgn`, `metadata`) |
 | GET | `/api/games/:id` | Game detail with tutor messages and metadata |
@@ -24,3 +36,9 @@
 The language header `X-App-Language` (`en` default, `es` supported) localizes API
 messages, hints, explanations, chat fallbacks and LLM prompts. The LLM key is
 configured server-side with `LLM_API_KEY`.
+
+When `AUTH_MODE` is `password` or `cloudflare_access`, all `/api/*` endpoints
+except `/api/health` and `/api/auth/*` require an authenticated request; failures
+return `401` with `{"code": "auth_required"}`. Games and tutor messages are scoped
+to the authenticated user (other users' game IDs return `404`), while the
+catalog and daily puzzle are shared.

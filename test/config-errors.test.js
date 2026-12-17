@@ -17,6 +17,14 @@ test('loadConfig uses defaults and parses environment overrides', () => {
         sessionDays: 30,
         cookieSecure: 'auto',
         cloudflare: { teamDomain: '', aud: '' },
+        oidc: {
+            issuerUrl: '',
+            clientId: '',
+            clientSecret: '',
+            redirectUri: '',
+            scopes: 'openid email profile',
+            providerName: 'SSO',
+        },
     });
     assert.equal(defaults.stockfish.analysisDepth, 12);
     assert.equal(defaults.stockfish.engineTimeout, 25);
@@ -44,6 +52,12 @@ test('loadConfig uses defaults and parses environment overrides', () => {
         AUTH_COOKIE_SECURE: 'true',
         CLOUDFLARE_ACCESS_TEAM_DOMAIN: 'https://team.cloudflareaccess.com/',
         CLOUDFLARE_ACCESS_AUD: 'aud-1',
+        OIDC_ISSUER_URL: 'https://idp.example.test/',
+        OIDC_CLIENT_ID: 'client-1',
+        OIDC_CLIENT_SECRET: 'secret-1',
+        OIDC_REDIRECT_URI: 'https://app.example.test/api/auth/oidc/callback',
+        OIDC_SCOPES: 'openid email',
+        OIDC_PROVIDER_NAME: 'Authentik',
     });
     assert.equal(custom.auth.mode, 'password');
     assert.equal(custom.auth.registrationEnabled, true);
@@ -52,6 +66,14 @@ test('loadConfig uses defaults and parses environment overrides', () => {
     assert.deepEqual(custom.auth.cloudflare, {
         teamDomain: 'team.cloudflareaccess.com',
         aud: 'aud-1',
+    });
+    assert.deepEqual(custom.auth.oidc, {
+        issuerUrl: 'https://idp.example.test',
+        clientId: 'client-1',
+        clientSecret: 'secret-1',
+        redirectUri: 'https://app.example.test/api/auth/oidc/callback',
+        scopes: 'openid email',
+        providerName: 'Authentik',
     });
     assert.equal(custom.port, 4321);
     assert.equal(custom.dbPath, '/tmp/custom.sqlite');

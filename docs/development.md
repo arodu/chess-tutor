@@ -31,6 +31,23 @@ npm run catalog:import -- --source pgnmentor /path/to/file.pgn-or-zip  # index h
   (default) and Spanish (`X-App-Language`); code, comments, tests and
   documentation are in English.
 
+## Authentication providers
+
+Each auth system is isolated in `server/auth/providers/<id>.js` and is
+registered in `server/auth/index.js` (`DEFAULT_AUTH_PROVIDERS`). A provider
+returns an object with:
+
+- `id`: provider/mode name (matches `AUTH_MODE`).
+- `protectsApi`: whether other `/api/*` routes require an authenticated user.
+- `authenticate(req)`: resolves `{ user, sessionTokenHash }` for each API request.
+- `mountRoutes(app)` (optional): mounts its `/api/auth/*` and management routes.
+
+`server/auth/shared.js` holds provider-agnostic primitives (cookies, session
+tokens, email helpers, public user projection). To add a provider, create its
+module, register it in `DEFAULT_AUTH_PROVIDERS`, and set `AUTH_MODE=<id>`.
+Unknown modes fail at startup instead of silently falling back to `none`.
+Current providers: `none`, `password`, `cloudflare_access`, `oidc`.
+
 ## Documentation site
 
 The documentation is built with [Zensical](https://zensical.org/). To preview it
