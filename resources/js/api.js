@@ -68,6 +68,14 @@ async function request(path, { method = 'GET', body, form, retries } = {}) {
     }
 
     if (!response.ok) {
+        if (
+            response.status === 401 &&
+            data?.code === 'auth_required' &&
+            typeof window !== 'undefined' &&
+            typeof window.dispatchEvent === 'function'
+        ) {
+            window.dispatchEvent(new CustomEvent('chess-tutor-auth-required'));
+        }
         let message = (data && data.message) || `Error ${response.status}`;
         if (data && data.errors) {
             const first = Object.values(data.errors)[0];
@@ -86,6 +94,18 @@ async function request(path, { method = 'GET', body, form, retries } = {}) {
 
 export const api = {
     health: () => request('/api/health'),
+    authMe: () => request('/api/auth/me', { retries: 0 }),
+    authLogin: (payload) => request('/api/auth/login', { method: 'POST', body: payload, retries: 0 }),
+    authRegister: (payload) =>
+        request('/api/auth/register', { method: 'POST', body: payload, retries: 0 }),
+    authLogout: () => request('/api/auth/logout', { method: 'POST', retries: 0 }),
+    listUsers: () => request('/api/users'),
+    createUser: (payload) => request('/api/users', { method: 'POST', body: payload }),
+    deleteUser: (id) => request(`/api/users/${id}`, { method: 'DELETE' }),
+    resetUserPassword: (id, password) =>
+        request(`/api/users/${id}/password`, { method: 'PATCH', body: { password } }),
+    getSettings: () => request('/api/settings'),
+    updateSettings: (payload) => request('/api/settings', { method: 'PUT', body: payload }),
     listGames: () => request('/api/games'),
     getGame: (id) => request(`/api/games/${id}`),
     createGame: (payload) => request('/api/games', { method: 'POST', body: payload }),

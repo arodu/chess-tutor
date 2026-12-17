@@ -8,12 +8,14 @@ import {
     FileText,
     ImageUp,
     LoaderCircle,
+    LogOut,
     Menu,
     Puzzle,
     X,
     Zap,
 } from '@lucide/vue';
 import { api } from '../api';
+import { auth, logout } from '../auth.js';
 import { setPendingGame } from '../gamePrefetch';
 import { buildQuickGamePayload, describeQuickSettings } from '../quickGame';
 import { settings } from '../settings';
@@ -27,6 +29,19 @@ const quickLoading = ref(false);
 const quickError = ref('');
 
 const quickSummary = computed(() => describeQuickSettings(t, settings));
+const accountInitials = computed(() =>
+    (auth.user?.display_name || auth.user?.email || '')
+        .split(/[\s@._-]+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0].toUpperCase())
+        .join(''),
+);
+
+async function handleLogout() {
+    close();
+    await logout();
+}
 
 function close() {
     open.value = false;
@@ -197,6 +212,32 @@ async function startQuickGame() {
                     <FileText class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
                     {{ t('newGame.importPgn') }}
                 </RouterLink>
+            </div>
+
+            <div
+                v-if="auth.mode !== 'none' && auth.user"
+                class="mt-2 border-t border-[var(--line)] pt-2"
+            >
+                <div class="flex items-center gap-2 px-2 py-1.5">
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-[11px] font-bold text-[var(--accent)]">
+                        {{ accountInitials || '?' }}
+                    </span>
+                    <div class="min-w-0">
+                        <div class="truncate text-xs font-semibold text-[var(--ink-strong)]">
+                            {{ auth.user.display_name || auth.user.email }}
+                        </div>
+                        <div class="truncate text-[10px] text-[var(--muted)]">{{ auth.user.email }}</div>
+                    </div>
+                </div>
+                <button
+                    v-if="auth.mode === 'password'"
+                    type="button"
+                    class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--danger)] transition hover:bg-red-500/10"
+                    @click="handleLogout"
+                >
+                    <LogOut class="h-3.5 w-3.5" aria-hidden="true" />
+                    {{ t('auth.logout') }}
+                </button>
             </div>
         </div>
     </div>

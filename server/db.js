@@ -24,8 +24,34 @@ export class ChessDb {
         }
 
         this.db.exec(`
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email VARCHAR NOT NULL UNIQUE,
+                display_name VARCHAR NOT NULL,
+                password_hash TEXT,
+                role VARCHAR NOT NULL DEFAULT 'member',
+                created_at DATETIME,
+                updated_at DATETIME
+            );
+
+            CREATE TABLE IF NOT EXISTS sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                token_hash VARCHAR NOT NULL UNIQUE,
+                created_at DATETIME,
+                expires_at DATETIME
+            );
+
+            CREATE TABLE IF NOT EXISTS user_settings (
+                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                settings TEXT NOT NULL,
+                updated_at DATETIME
+            );
+
+
             CREATE TABLE IF NOT EXISTS games (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
                 title VARCHAR NOT NULL,
                 source VARCHAR NOT NULL DEFAULT 'manual',
                 mode VARCHAR NOT NULL DEFAULT 'study',
@@ -83,6 +109,8 @@ export class ChessDb {
             CREATE INDEX IF NOT EXISTS idx_catalog_result ON catalog_games(result);
             CREATE INDEX IF NOT EXISTS idx_catalog_white ON catalog_games(white);
             CREATE INDEX IF NOT EXISTS idx_catalog_black ON catalog_games(black);
+            CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+            CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
         `);
 
         const columns = this.db.prepare('PRAGMA table_info(games)').all().map((column) => column.name);
@@ -92,6 +120,10 @@ export class ChessDb {
         if (!columns.includes('metadata')) {
             this.db.exec('ALTER TABLE games ADD COLUMN metadata TEXT');
         }
+        if (!columns.includes('user_id')) {
+            this.db.exec('ALTER TABLE games ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE CASCADE');
+        }
+        this.db.exec('CREATE INDEX IF NOT EXISTS idx_games_user ON games(user_id)');
     }
 
     close() {
@@ -143,6 +175,142 @@ export class ChessDb {
         };
     }
 
+    mapUser(row) {
+        if (!row) return null;
+        return {
+            id: Number(row.id),
+            email: row.email,
+            display_name: row.display_name,
+            role: row.role,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        };
+    }
+
+    countUsers() {
+        const row = this.db.prepare('SELECT COUNT(*) AS count FROM users').get();
+        return Number(row?.count ?? 0);
+    }
+
+    listUsers() {
+        const rows = this.db.prepare('SELECT * FROM users ORDER BY id ASC').all();
+        return rows.map((row) => this.mapUser(row));
+    }
+
+    getUser(id) {
+        const row = this.db.prepare('SELECT * FROM users WHERE id = ?').get(Number(id));
+        return this.mapUser(row);
+    }
+
+    getUserByEmail(email) {
+        const row = this.db
+            .prepare('SELECT * FROM users WHERE email = ?')
+            .get(String(email ?? '').trim().toLowerCase());
+        return this.mapUser(row);
+    }
+
+    getUserAuthByEmail(email) {
+        const row = this.db
+            .prepare('SELECT * FROM users WHERE email = ?')
+            .get(String(email ?? '').trim().toLowerCase());
+        if (!row) return null;
+        return { ...this.mapUser(row), password_hash: row.password_hash ?? null };
+    }
+
+    createUser({ email, displayName, passwordHash = null, role = 'member' }) {
+        const now = nowSql();
+        const normalizedEmail = String(email ?? '').trim().toLowerCase();
+        const name = String(displayName ?? '').trim() || normalizedEmail.split('@')[0];
+        const info = this.db
+            .prepare(
+                `INSERT INTO users (email, display_name, password_hash, role, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?)`,
+            )
+            .run(normalizedEmail, name, passwordHash, role, now, now);
+        return this.getUser(Number(info.lastInsertRowid));
+    }
+
+    updateUserPassword(id, passwordHash) {
+        this.db
+            .prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
+            .run(passwordHash, nowSql(), Number(id));
+        return this.getUser(id);
+    }
+
+    deleteUser(id) {
+        const info = this.db.prepare('DELETE FROM users WHERE id = ?').run(Number(id));
+        return Number(info.changes) > 0;
+    }
+
+    deleteUserSessions(userId) {
+        this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(Number(userId));
+    }
+
+    createSession(userId, tokenHash, expiresAt) {
+        this.deleteExpiredSessions();
+        const now = nowSql();
+        const expires = expiresAt instanceof Date ? expiresAt : new Date(expiresAt);
+        const info = this.db
+            .prepare(
+                `INSERT INTO sessions (user_id, token_hash, created_at, expires_at)
+                 VALUES (?, ?, ?, ?)`,
+            )
+            .run(Number(userId), tokenHash, now, nowSql(expires));
+        return Number(info.lastInsertRowid);
+    }
+
+    getSessionUser(tokenHash) {
+        const row = this.db
+            .prepare(
+                `SELECT u.*
+                 FROM sessions s
+                 JOIN users u ON u.id = s.user_id
+                 WHERE s.token_hash = ? AND s.expires_at > ?`,
+            )
+            .get(String(tokenHash ?? ''), nowSql());
+        return this.mapUser(row);
+    }
+
+    deleteSession(tokenHash) {
+        this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(String(tokenHash ?? ''));
+    }
+
+    deleteExpiredSessions() {
+        this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(nowSql());
+    }
+
+    claimLegacyGames(userId) {
+        const info = this.db
+            .prepare('UPDATE games SET user_id = ? WHERE user_id IS NULL')
+            .run(Number(userId));
+        return Number(info.changes);
+    }
+
+    getUserSettings(userId) {
+        const row = this.db
+            .prepare('SELECT settings FROM user_settings WHERE user_id = ?')
+            .get(Number(userId));
+        if (!row) return null;
+        try {
+            const parsed = JSON.parse(row.settings);
+            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+        } catch {
+            return null;
+        }
+    }
+
+    saveUserSettings(userId, settings) {
+        const now = nowSql();
+        this.db
+            .prepare(
+                `INSERT INTO user_settings (user_id, settings, updated_at)
+                 VALUES (?, ?, ?)
+                 ON CONFLICT(user_id) DO UPDATE SET settings = excluded.settings, updated_at = excluded.updated_at`,
+            )
+            .run(Number(userId), JSON.stringify(settings ?? {}), now);
+        return this.getUserSettings(userId);
+    }
+
     mapMessage(row) {
         if (!row) return null;
         return {
@@ -156,10 +324,13 @@ export class ChessDb {
         };
     }
 
-    listGames() {
-        const rows = this.db
-            .prepare('SELECT * FROM games ORDER BY updated_at DESC, id DESC')
-            .all();
+    listGames(userId = undefined) {
+        const rows =
+            userId === undefined
+                ? this.db.prepare('SELECT * FROM games ORDER BY updated_at DESC, id DESC').all()
+                : this.db
+                      .prepare('SELECT * FROM games WHERE user_id = ? ORDER BY updated_at DESC, id DESC')
+                      .all(Number(userId));
         return rows.map((row) => {
             const game = this.mapGame(row);
             return {
@@ -178,12 +349,18 @@ export class ChessDb {
         });
     }
 
-    getGame(id) {
-        const row = this.db.prepare('SELECT * FROM games WHERE id = ?').get(Number(id));
+    getGame(id, userId = undefined) {
+        const row =
+            userId === undefined
+                ? this.db.prepare('SELECT * FROM games WHERE id = ?').get(Number(id))
+                : this.db
+                      .prepare('SELECT * FROM games WHERE id = ? AND user_id = ?')
+                      .get(Number(id), Number(userId));
         return this.mapGame(row);
     }
 
     createGame({
+        userId = null,
         title,
         source = 'manual',
         mode = 'study',
@@ -199,10 +376,11 @@ export class ChessDb {
         const now = nowSql();
         const info = this.db
             .prepare(
-                `INSERT INTO games (title, source, mode, initial_fen, fen, moves, pgn, orientation, engine_level, variations, metadata, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                `INSERT INTO games (user_id, title, source, mode, initial_fen, fen, moves, pgn, orientation, engine_level, variations, metadata, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             )
             .run(
+                userId === null || userId === undefined ? null : Number(userId),
                 title,
                 source,
                 mode,
@@ -221,10 +399,13 @@ export class ChessDb {
                 now,
                 now,
             );
-        return this.getGame(Number(info.lastInsertRowid));
+        return this.getGame(
+            Number(info.lastInsertRowid),
+            userId === null || userId === undefined ? undefined : userId,
+        );
     }
 
-    updateGame(id, fields) {
+    updateGame(id, fields, userId = undefined) {
         const allowed = [
             'title',
             'fen',
@@ -252,13 +433,20 @@ export class ChessDb {
 
         sets.push('updated_at = ?');
         values.push(nowSql(), Number(id));
+        if (userId !== undefined) values.push(Number(userId));
 
-        this.db.prepare(`UPDATE games SET ${sets.join(', ')} WHERE id = ?`).run(...values);
-        return this.getGame(Number(id));
+        const where = userId === undefined ? 'WHERE id = ?' : 'WHERE id = ? AND user_id = ?';
+        this.db.prepare(`UPDATE games SET ${sets.join(', ')} ${where}`).run(...values);
+        return this.getGame(Number(id), userId);
     }
 
-    deleteGame(id) {
-        const info = this.db.prepare('DELETE FROM games WHERE id = ?').run(Number(id));
+    deleteGame(id, userId = undefined) {
+        const info =
+            userId === undefined
+                ? this.db.prepare('DELETE FROM games WHERE id = ?').run(Number(id))
+                : this.db
+                      .prepare('DELETE FROM games WHERE id = ? AND user_id = ?')
+                      .run(Number(id), Number(userId));
         return Number(info.changes) > 0;
     }
 

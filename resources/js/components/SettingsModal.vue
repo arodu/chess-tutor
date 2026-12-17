@@ -1,8 +1,9 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Gauge, LayoutGrid, Moon, Palette, Sun, X } from '@lucide/vue';
+import { Gauge, KeyRound, LayoutGrid, Moon, Palette, Sun, Trash2, Users, X } from '@lucide/vue';
 import { api } from '../api';
+import { auth } from '../auth.js';
 import { settings } from '../settings.js';
 import { engineLevelInfo } from '../chessUtils.js';
 import { BOARD_THEMES, BOARD_THEME_IDS, PIECE_SETS } from '../themes/boards.js';
@@ -19,6 +20,11 @@ const { t, locale } = useI18n();
 const activeTab = ref('appearance');
 const base = import.meta.env.BASE_URL || '/';
 const health = ref(null);
+const users = ref([]);
+const usersLoading = ref(false);
+const usersError = ref('');
+const creatingUser = ref(false);
+const newUser = reactive({ name: '', email: '', password: '' });
 
 const llmAvailable = computed(() => !health.value || health.value.llm_available !== false);
 
@@ -30,10 +36,70 @@ async function refreshHealth() {
     }
 }
 
+async function loadUsers() {
+    if (!auth.canManageUsers) {
+        users.value = [];
+        return;
+    }
+    usersLoading.value = true;
+    usersError.value = '';
+    try {
+        users.value = await api.listUsers();
+    } catch (e) {
+        usersError.value = e.message;
+    } finally {
+        usersLoading.value = false;
+    }
+}
+
+async function createUser() {
+    if (creatingUser.value) return;
+    creatingUser.value = true;
+    usersError.value = '';
+    try {
+        await api.createUser({ ...newUser });
+        newUser.name = '';
+        newUser.email = '';
+        newUser.password = '';
+        await loadUsers();
+    } catch (e) {
+        usersError.value = e.message;
+    } finally {
+        creatingUser.value = false;
+    }
+}
+
+async function resetUserPassword(user) {
+    const label = user.display_name || user.email;
+    const password = window.prompt(t('settings.resetPasswordPrompt', { name: label }));
+    if (password === null) return;
+    usersError.value = '';
+    try {
+        await api.resetUserPassword(user.id, password);
+    } catch (e) {
+        usersError.value = e.message;
+    }
+}
+
+async function removeUser(user) {
+    const label = user.display_name || user.email;
+    if (!window.confirm(t('settings.deleteUserConfirm', { name: label }))) return;
+    usersError.value = '';
+    try {
+        await api.deleteUser(user.id);
+        await loadUsers();
+    } catch (e) {
+        usersError.value = e.message;
+    }
+}
+
 watch(
     () => props.open,
     (isOpen) => {
-        if (isOpen) refreshHealth();
+        if (!isOpen) return;
+        refreshHealth();
+        if (auth.canManageUsers) loadUsers();
+        else if (activeTab.value === 'users') activeTab.value = 'appearance';
     },
     { immediate: true },
 );
@@ -70,11 +136,15 @@ const quickColorOptions = computed(() => [
     { id: 'random', label: t('settings.quickGameColorRandom') },
 ]);
 
-const tabs = computed(() => [
-    { id: 'appearance', label: t('settings.tabAppearance') },
-    { id: 'board', label: t('settings.tabBoard') },
-    { id: 'game', label: t('settings.tabGame') },
-]);
+const tabs = computed(() => {
+    const list = [
+        { id: 'appearance', label: t('settings.tabAppearance') },
+        { id: 'board', label: t('settings.tabBoard') },
+        { id: 'game', label: t('settings.tabGame') },
+    ];
+    if (auth.canManageUsers) list.push({ id: 'users', label: t('settings.tabUsers') });
+    return list;
+});
 
 function applyThemeDefaults(theme) {
     const defaults = theme?.defaults;
@@ -146,7 +216,8 @@ function selectTheme(theme) {
             </div>
 
             <div
-                class="mt-4 grid grid-cols-3 gap-1 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] p-1"
+                class="mt-4 grid gap-1 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] p-1"
+                :class="tabs.length > 3 ? 'grid-cols-4' : 'grid-cols-3'"
                 role="tablist"
                 :aria-label="t('settings.title')"
             >
@@ -166,7 +237,8 @@ function selectTheme(theme) {
                 >
                     <Palette v-if="tab.id === 'appearance'" class="h-3.5 w-3.5" aria-hidden="true" />
                     <LayoutGrid v-else-if="tab.id === 'board'" class="h-3.5 w-3.5" aria-hidden="true" />
-                    <Gauge v-else class="h-3.5 w-3.5" aria-hidden="true" />
+                    <Gauge v-else-if="tab.id === 'game'" class="h-3.5 w-3.5" aria-hidden="true" />
+                    <Users v-else class="h-3.5 w-3.5" aria-hidden="true" />
                     {{ tab.label }}
                 </button>
             </div>
@@ -344,7 +416,7 @@ function selectTheme(theme) {
                     </label>
                 </section>
 
-                <section v-else class="space-y-4" role="tabpanel">
+                <section v-else-if="activeTab === 'game'" class="space-y-4" role="tabpanel">
                     <div>
                         <span class="text-xs font-medium text-[var(--ink-muted)]">
                             {{ t('settings.quickGameTitle') }}
@@ -461,6 +533,125 @@ function selectTheme(theme) {
                             </span>
                         </span>
                     </label>
+                </section>
+
+                <section v-else-if="activeTab === 'users'" class="space-y-4" role="tabpanel">
+                    <div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-medium text-[var(--ink-muted)]">
+                                {{ t('settings.usersTitle') }}
+                            </span>
+                            <span class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[10px] text-[var(--muted)]">
+                                {{
+                                    auth.registrationEnabled
+                                        ? t('settings.registrationOn')
+                                        : t('settings.registrationOff')
+                                }}
+                            </span>
+                        </div>
+                        <p class="mt-0.5 text-[11px] leading-snug text-[var(--muted)]">
+                            {{ t('settings.usersHelp') }}
+                        </p>
+                    </div>
+
+                    <p
+                        v-if="usersError"
+                        class="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs leading-snug text-[var(--danger)]"
+                        role="alert"
+                    >
+                        {{ usersError }}
+                    </p>
+
+                    <div v-if="usersLoading" class="text-xs text-[var(--muted)]">
+                        {{ t('settings.usersLoading') }}
+                    </div>
+                    <div v-else class="space-y-1.5">
+                        <div
+                            v-for="user in users"
+                            :key="user.id"
+                            class="flex items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-soft-2)] px-3 py-2"
+                        >
+                            <div class="min-w-0">
+                                <div class="truncate text-xs font-semibold text-[var(--ink-strong)]">
+                                    {{ user.display_name || user.email }}
+                                </div>
+                                <div class="truncate text-[11px] text-[var(--muted)]">
+                                    {{ user.email }} · {{ t(`settings.role_${user.role}`) }}
+                                </div>
+                            </div>
+                            <div class="flex shrink-0 items-center gap-1">
+                                <button
+                                    v-if="user.role !== 'owner'"
+                                    type="button"
+                                    class="inline-flex items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] p-1.5 text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                                    :title="t('settings.resetPassword')"
+                                    :aria-label="t('settings.resetPassword')"
+                                    @click="resetUserPassword(user)"
+                                >
+                                    <KeyRound class="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                    v-if="user.id !== auth.user?.id && user.role !== 'owner'"
+                                    type="button"
+                                    class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-500/20 bg-red-500/5 p-1.5 text-[11px] font-medium text-[var(--danger)] transition hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-40"
+                                    :title="t('common.delete')"
+                                    :aria-label="t('common.delete')"
+                                    @click="removeUser(user)"
+                                >
+                                    <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form
+                        class="space-y-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface-soft-2)] p-3"
+                        @submit.prevent="createUser"
+                    >
+                        <div class="text-xs font-semibold text-[var(--ink-muted)]">
+                            {{ t('settings.createUser') }}
+                        </div>
+                        <label class="block">
+                            <span class="text-[11px] font-medium text-[var(--ink-muted)]">{{ t('auth.name') }}</span>
+                            <input
+                                v-model="newUser.name"
+                                type="text"
+                                maxlength="80"
+                                class="mt-1 w-full rounded-lg border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-1.5 text-xs text-[var(--ink-soft)] focus:border-sky-500/60 focus:outline-none"
+                            />
+                        </label>
+                        <label class="block">
+                            <span class="text-[11px] font-medium text-[var(--ink-muted)]">{{ t('auth.email') }}</span>
+                            <input
+                                v-model="newUser.email"
+                                type="email"
+                                required
+                                class="mt-1 w-full rounded-lg border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-1.5 text-xs text-[var(--ink-soft)] focus:border-sky-500/60 focus:outline-none"
+                            />
+                        </label>
+                        <label class="block">
+                            <span class="text-[11px] font-medium text-[var(--ink-muted)]">{{ t('auth.password') }}</span>
+                            <input
+                                v-model="newUser.password"
+                                type="password"
+                                minlength="8"
+                                required
+                                autocomplete="new-password"
+                                class="mt-1 w-full rounded-lg border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-1.5 text-xs text-[var(--ink-soft)] focus:border-sky-500/60 focus:outline-none"
+                            />
+                        </label>
+                        <button
+                            type="submit"
+                            :disabled="creatingUser"
+                            class="inline-flex w-full items-center justify-center rounded-lg bg-sky-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                            {{
+                                creatingUser
+                                    ? t('settings.creatingUser')
+                                    : t('settings.createUserButton')
+                            }}
+                        </button>
+                    </form>
                 </section>
             </div>
 

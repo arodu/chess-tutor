@@ -11,13 +11,43 @@ function intEnv(env, name, fallback) {
     return Number.isFinite(value) ? value : fallback;
 }
 
+function boolEnv(env, name, fallback = false) {
+    const raw = env?.[name];
+    if (raw === undefined || raw === null || raw === '') return fallback;
+    return ['1', 'true', 'yes', 'on'].includes(String(raw).trim().toLowerCase());
+}
+
+function authMode(value) {
+    const mode = String(value ?? '').trim().toLowerCase();
+    return mode || 'none';
+}
+
 export function loadConfig(env = process.env) {
     const stockfishPath = env.STOCKFISH_PATH || path.join(ROOT, 'bin', 'stockfish');
+    const cookieSecure = String(env.AUTH_COOKIE_SECURE ?? 'auto').trim().toLowerCase();
+    const teamDomain = String(env.CLOUDFLARE_ACCESS_TEAM_DOMAIN ?? '')
+        .trim()
+        .replace(/^https?:\/\//i, '')
+        .replace(/\/+$/, '');
 
     return {
         root: ROOT,
         port: intEnv(env, 'PORT', 3000),
         dbPath: env.DB_DATABASE || env.DB_PATH || path.join(ROOT, 'data', 'database.sqlite'),
+        auth: {
+            mode: authMode(env.AUTH_MODE),
+            registrationEnabled: boolEnv(env, 'AUTH_REGISTRATION_ENABLED', false),
+            sessionDays: Math.max(1, Math.min(365, intEnv(env, 'AUTH_SESSION_DAYS', 30))),
+            cookieSecure: ['true', '1', 'yes'].includes(cookieSecure)
+                ? 'true'
+                : ['false', '0', 'no'].includes(cookieSecure)
+                  ? 'false'
+                  : 'auto',
+            cloudflare: {
+                teamDomain,
+                aud: String(env.CLOUDFLARE_ACCESS_AUD ?? '').trim(),
+            },
+        },
         stockfish: {
             path: stockfishPath,
             fallbacks: [

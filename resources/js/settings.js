@@ -17,7 +17,7 @@ const DEFAULT_SETTINGS = {
     pieceSet: 'cburnett',
 };
 
-function normalizeSettings(raw) {
+export function normalizeSettings(raw) {
     const input = raw && typeof raw === 'object' ? raw : {};
     const theme = input.theme === 'light' ? 'light' : 'dark';
     const design = isValidTheme(input.design) ? input.design : DEFAULT_SETTINGS.design;
@@ -57,6 +57,25 @@ function loadSettings() {
 }
 
 export const settings = reactive(loadSettings());
+
+export function applySettings(raw) {
+    Object.assign(settings, normalizeSettings(raw));
+}
+
+export function snapshotSettings() {
+    return {
+        theme: settings.theme,
+        design: settings.design,
+        language: settings.language,
+        defaultEngineLevel: settings.defaultEngineLevel,
+        quickMode: settings.quickMode,
+        quickColor: settings.quickColor,
+        explainMoves: settings.explainMoves,
+        linkBoardToTheme: settings.linkBoardToTheme,
+        boardTheme: settings.boardTheme,
+        pieceSet: settings.pieceSet,
+    };
+}
 
 export function applyTheme(theme) {
     if (typeof document === 'undefined') return;

@@ -1,18 +1,44 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { Moon, Settings, Sun } from '@lucide/vue';
+import AuthScreen from './components/AuthScreen.vue';
 import BrandIcon from './components/BrandIcon.vue';
 import MobileNav from './components/MobileNav.vue';
 import NewGameMenu from './components/NewGameMenu.vue';
 import SettingsModal from './components/SettingsModal.vue';
+import UserMenu from './components/UserMenu.vue';
 import { accessExpired, renewSession } from './accessSession.js';
+import { auth, loadAuth } from './auth.js';
+import { initSettingsSync } from './settingsSync.js';
 import { settings } from './settings.js';
 
 const { t, locale } = useI18n();
 const route = useRoute();
 const settingsOpen = ref(false);
+
+let onAuthRequired = null;
+
+onMounted(() => {
+    loadAuth();
+    initSettingsSync();
+    onAuthRequired = () => {
+        loadAuth();
+    };
+    window.addEventListener('chess-tutor-auth-required', onAuthRequired);
+});
+
+onBeforeUnmount(() => {
+    if (onAuthRequired) window.removeEventListener('chess-tutor-auth-required', onAuthRequired);
+});
+
+watch(
+    () => auth.authenticated,
+    (authenticated) => {
+        if (!authenticated) settingsOpen.value = false;
+    },
+);
 
 const commitDate = new Date(__APP_COMMIT_DATE__);
 const commitSha = __APP_COMMIT_SHA__;
@@ -32,7 +58,14 @@ function toggleTheme() {
 </script>
 
 <template>
-    <div class="flex min-h-screen flex-col">
+    <div
+        v-if="auth.loading"
+        class="flex min-h-screen items-center justify-center px-4 text-sm text-[var(--muted)]"
+    >
+        {{ t('auth.loading') }}
+    </div>
+    <AuthScreen v-else-if="auth.mode !== 'none' && !auth.authenticated" />
+    <div v-else class="flex min-h-screen flex-col">
         <header class="app-header sticky top-0 z-40 border-b backdrop-blur">
             <div class="mx-auto flex max-w-6xl flex-nowrap items-center justify-between gap-2 px-4 py-2.5 sm:flex-wrap sm:gap-x-3 sm:gap-y-3 sm:py-3">
                 <RouterLink to="/games" class="order-1 flex min-w-0 items-center gap-3">
@@ -91,6 +124,7 @@ function toggleTheme() {
                     >
                         <Settings class="h-4 w-4" aria-hidden="true" />
                     </button>
+                    <UserMenu class="hidden sm:inline-flex" />
                     <MobileNav />
                 </div>
             </div>

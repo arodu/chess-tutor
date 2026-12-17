@@ -13,6 +13,7 @@ import { extractLichessGameId, importRemoteGames } from './remoteImport.js';
 import { fetchDailyPuzzle } from './puzzles.js';
 import * as ChessHelper from './chess.js';
 import { AppError, NotFoundError } from './errors.js';
+import { AuthManager } from './auth.js';
 import { normalizeLanguage, t } from './i18n.js';
 
 function asyncHandler(handler) {
@@ -76,6 +77,51 @@ function validateMetadataField(value, lang = 'en') {
     return { ok: true, value };
 }
 
+function sanitizeUserSettings(body, lang = 'en') {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return { ok: false, message: 'validation.invalid_settings' };
+    }
+    const invalid = { ok: false, message: 'validation.invalid_settings' };
+    const value = {};
+
+    if (body.theme !== undefined) {
+        if (!['light', 'dark'].includes(body.theme)) return invalid;
+        value.theme = body.theme;
+    }
+    for (const key of ['design', 'boardTheme', 'pieceSet', 'language']) {
+        if (body[key] === undefined) continue;
+        if (
+            typeof body[key] !== 'string' ||
+            body[key].length < 1 ||
+            body[key].length > 64 ||
+            !/^[A-Za-z0-9_-]+$/.test(body[key])
+        ) {
+            return invalid;
+        }
+        value[key] = body[key];
+    }
+    if (body.defaultEngineLevel !== undefined) {
+        const level = Number(body.defaultEngineLevel);
+        if (!Number.isInteger(level) || level < 0 || level > 20) return invalid;
+        value.defaultEngineLevel = level;
+    }
+    if (body.quickMode !== undefined) {
+        if (!['engine', 'study'].includes(body.quickMode)) return invalid;
+        value.quickMode = body.quickMode;
+    }
+    if (body.quickColor !== undefined) {
+        if (!['white', 'black', 'random'].includes(body.quickColor)) return invalid;
+        value.quickColor = body.quickColor;
+    }
+    for (const key of ['explainMoves', 'linkBoardToTheme']) {
+        if (body[key] === undefined) continue;
+        if (typeof body[key] !== 'boolean') return invalid;
+        value[key] = body[key];
+    }
+    if (JSON.stringify(value).length > 4000) return invalid;
+    return { ok: true, value };
+}
+
 function defaultGameTitle(lang = 'en', now = new Date()) {
     const pad = (value) => String(value).padStart(2, '0');
     return `${t(lang, 'game.default_title')} ${pad(now.getUTCDate())}/${pad(now.getUTCMonth() + 1)}/${now.getUTCFullYear()} ${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}`;
@@ -99,12 +145,31 @@ export function createApp(options = {}) {
     app.disable('x-powered-by');
     app.use(express.json({ limit: '2mb' }));
 
+    const auth = new AuthManager({ db, config, fetchImpl });
+
     app.use((req, _res, next) => {
         req.lang = normalizeLanguage(
             req.get('X-App-Language') || req.get('Accept-Language') || 'en',
         );
         next();
     });
+
+    app.use('/api', asyncHandler(async (req, _res, next) => {
+        const result = await auth.authenticate(req);
+        req.user = result.user;
+        req.authSessionHash = result.sessionTokenHash;
+        next();
+    }));
+
+    function ownerScope(req) {
+        if (auth.mode === 'none') return undefined;
+        return req.user ? req.user.id : -1;
+    }
+
+    function currentUserId(req) {
+        if (auth.mode === 'none') return null;
+        return req.user ? req.user.id : null;
+    }
 
     function requestTutor() {
         return new TutorService(stockfish, baseLlm, config);
@@ -139,8 +204,32 @@ export function createApp(options = {}) {
         });
     });
 
-    app.get('/api/games', (_req, res) => {
-        res.json(db.listGames());
+    auth.mountRoutes(app);
+
+    app.use('/api', (req, res, next) => {
+        if (!auth.protectsApi || req.user) return next();
+        res.status(401).json({ code: 'auth_required', message: t(req.lang, 'auth.required') });
+    });
+
+    app.use('/api/users', (req, res) => {
+        throw new AppError(t(req.lang, 'auth.users_disabled'), { status: 403 });
+    });
+
+    app.get('/api/settings', (req, res) => {
+        if (!req.user) throw new NotFoundError(t(req.lang, 'error.not_found'));
+        res.json({ settings: db.getUserSettings(req.user.id) });
+    });
+
+    app.put('/api/settings', (req, res) => {
+        if (!req.user) throw new NotFoundError(t(req.lang, 'error.not_found'));
+        const check = sanitizeUserSettings(req.body, req.lang);
+        if (!check.ok) return validationResponse(res, 'settings', check.message, req.lang);
+        const saved = db.saveUserSettings(req.user.id, check.value);
+        res.json({ settings: saved });
+    });
+
+    app.get('/api/games', (req, res) => {
+        res.json(db.listGames(ownerScope(req)));
     });
 
     app.post('/api/games', (req, res) => {
@@ -237,6 +326,7 @@ export function createApp(options = {}) {
         const title = String(titleCheck.value ?? '').trim() || defaultGameTitle(lang);
 
         const game = db.createGame({
+            userId: currentUserId(req),
             title,
             source,
             mode,
@@ -258,7 +348,7 @@ export function createApp(options = {}) {
         asyncHandler(async (req, res) => {
             const lang = req.lang;
             const gameId = Number(req.params.id);
-            const game = Number.isInteger(gameId) ? db.getGame(gameId) : null;
+            const game = Number.isInteger(gameId) ? db.getGame(gameId, ownerScope(req)) : null;
             if (!game) throw new NotFoundError(t(lang, 'error.game_not_found'));
 
             const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -307,7 +397,7 @@ export function createApp(options = {}) {
 
     app.get('/api/games/:id', (req, res) => {
         const gameId = Number(req.params.id);
-        const game = Number.isInteger(gameId) ? db.getGame(gameId) : null;
+        const game = Number.isInteger(gameId) ? db.getGame(gameId, ownerScope(req)) : null;
         if (!game) throw new NotFoundError(t(req.lang, 'error.game_not_found'));
         res.json({ ...game, messages: db.listMessages(game.id) });
     });
@@ -315,7 +405,7 @@ export function createApp(options = {}) {
     app.patch('/api/games/:id', (req, res) => {
         const lang = req.lang;
         const gameId = Number(req.params.id);
-        const game = Number.isInteger(gameId) ? db.getGame(gameId) : null;
+        const game = Number.isInteger(gameId) ? db.getGame(gameId, ownerScope(req)) : null;
         if (!game) throw new NotFoundError(t(lang, 'error.game_not_found'));
 
         const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
@@ -380,15 +470,15 @@ export function createApp(options = {}) {
             fields.engine_level = levelCheck.value;
         }
 
-        const updated = db.updateGame(game.id, fields);
+        const updated = db.updateGame(game.id, fields, ownerScope(req));
         res.json({ ...updated, messages: db.listMessages(game.id) });
     });
 
     app.delete('/api/games/:id', (req, res) => {
         const gameId = Number(req.params.id);
-        const game = Number.isInteger(gameId) ? db.getGame(gameId) : null;
+        const game = Number.isInteger(gameId) ? db.getGame(gameId, ownerScope(req)) : null;
         if (!game) throw new NotFoundError(t(req.lang, 'error.game_not_found'));
-        db.deleteGame(game.id);
+        db.deleteGame(game.id, ownerScope(req));
         res.status(204).end();
     });
 

@@ -11,6 +11,13 @@ test('loadConfig uses defaults and parses environment overrides', () => {
     assert.equal(defaults.root, ROOT);
     assert.equal(defaults.port, 3000);
     assert.equal(defaults.dbPath, path.join(ROOT, 'data', 'database.sqlite'));
+    assert.deepEqual(defaults.auth, {
+        mode: 'none',
+        registrationEnabled: false,
+        sessionDays: 30,
+        cookieSecure: 'auto',
+        cloudflare: { teamDomain: '', aud: '' },
+    });
     assert.equal(defaults.stockfish.analysisDepth, 12);
     assert.equal(defaults.stockfish.engineTimeout, 25);
     assert.equal(defaults.llm.model, 'fast');
@@ -31,6 +38,20 @@ test('loadConfig uses defaults and parses environment overrides', () => {
         LLM_VISION_MAX_TOKENS: '1200',
         LLM_TIMEOUT: '15',
         LLM_FETCH: 'custom-fetch',
+        AUTH_MODE: 'password',
+        AUTH_REGISTRATION_ENABLED: 'true',
+        AUTH_SESSION_DAYS: '14',
+        AUTH_COOKIE_SECURE: 'true',
+        CLOUDFLARE_ACCESS_TEAM_DOMAIN: 'https://team.cloudflareaccess.com/',
+        CLOUDFLARE_ACCESS_AUD: 'aud-1',
+    });
+    assert.equal(custom.auth.mode, 'password');
+    assert.equal(custom.auth.registrationEnabled, true);
+    assert.equal(custom.auth.sessionDays, 14);
+    assert.equal(custom.auth.cookieSecure, 'true');
+    assert.deepEqual(custom.auth.cloudflare, {
+        teamDomain: 'team.cloudflareaccess.com',
+        aud: 'aud-1',
     });
     assert.equal(custom.port, 4321);
     assert.equal(custom.dbPath, '/tmp/custom.sqlite');
@@ -53,7 +74,13 @@ test('loadConfig falls back on non-numeric environment values', () => {
         CHESS_ENGINE_TIMEOUT: '',
         LLM_VISION_MAX_TOKENS: 'NaN',
         LLM_TIMEOUT: '-',
+        AUTH_MODE: ' Unsupported ',
+        AUTH_SESSION_DAYS: '0',
+        AUTH_COOKIE_SECURE: 'weird',
     });
+    assert.equal(config.auth.mode, 'unsupported');
+    assert.equal(config.auth.sessionDays, 1);
+    assert.equal(config.auth.cookieSecure, 'auto');
     assert.equal(config.port, 3000);
     assert.equal(config.stockfish.analysisDepth, 12);
     assert.equal(config.stockfish.engineTimeout, 25);
