@@ -66,10 +66,13 @@ and history. Replies are stored per game.
 
 ## History and variations
 
-Navigate with the move controls or the move list. Jump to an earlier position,
-see its analysis, and play a different move: it becomes a variation while the
-main line and other variations are preserved. Variations can be nested and
-switched from the variation bar.
+Navigate with the move controls or the move list. The move list has three view
+modes: single row with horizontal scroll (default), wrapped lines, and a
+detailed table with move number, side, SAN, classification, evaluation,
+squares and description. Jump to an earlier position, see its analysis, and play
+a different move: it becomes a variation while the main line and other
+variations are preserved. Variations can be nested and switched from the
+variation bar.
 
 ## Board and interface display
 
@@ -81,7 +84,16 @@ slate, high contrast, plum) and fourteen SVG piece sets (`cburnett`, `merida`,
 last move, check, hints, best analysis move and move feedback. When a pawn
 reaches the last rank, an overlay on the board offers queen, rook, bishop or
 knight for promotion. The **Board** settings tab previews the selected board
-theme and piece set on a 2×2 mini board with white and black pieces.
+theme and piece set on a 2×2 mini board with white and black pieces. In games,
+player bars above and below the board show the opponent names from
+imported/historical metadata, **Stockfish** for local engine games and the
+configured player name (or “User”) for the local side; the name is configurable
+in **Settings → Game**. The active side shows the turn on its bar, the side
+giving check shows a check badge, and checkmate is shown on the winner’s bar
+with a red halo on the losing king and a green halo on the winning king; on a
+draw, both kings show a yellow halo. Synthesized Web Audio sounds play for
+moves, captures, promotions, check given or received, checkmate, draws, undo,
+new games and wrong puzzle moves; they can be muted in **Settings → Game**.
 
 A visual theme can optionally apply its preferred board theme and piece set;
 changing the board manually unlinks it and re-checking the option restores the
@@ -99,8 +111,10 @@ The board status box changes color and icon based on the position validity
 
 Every game has a **Download** dropdown in the game header:
 
-- **Board image (PNG)** — current position with board theme, piece set,
-  orientation, coordinates, last-move/check highlights and visible arrows.
+- **Board image (PNG)** — current position with top/bottom player bars (name,
+  Elo/level, side and turn/result badge), title, game metadata footer, board
+  theme, piece set, orientation, coordinates, last-move/check highlights and
+  visible arrows.
 - **PGN** — main line moves and metadata headers (players, event, site, date,
   result, ECO, opening, time control, etc.).
 - **FEN** — the current position only.

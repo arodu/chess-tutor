@@ -40,7 +40,13 @@ resources/js/
   i18n/index.js                  vue-i18n setup and document language sync
   components/ChessBoard.vue      Board, selection, legal moves, arrows and highlights
   components/SetupBoard.vue      Free editable board for building positions by hand
-  components/EvalBar.vue
+  components/EvalBar.vue         Win-probability evaluation bar
+  components/PlayerBar.vue       Player/opponent bar with color, turn, check/result badges
+  components/MovesPanel.vue      Move navigation, view modes (single row/wrap/table) and notation
+  components/VariationsPanel.vue Variation and main-line switcher
+  components/PuzzlePanel.vue     Daily puzzle info, rating, themes and status
+  components/AnalysisPanel.vue   Evaluation, best lines, hint controls, result banner
+  components/TutorPanel.vue      Move feedback cards, tutor chat feed and composer
   components/AuthScreen.vue      Login/register screen for password mode and Access notice
   components/UserMenu.vue        Current user menu and sign-out
   components/MobileNav.vue       Compact mobile navigation menu
