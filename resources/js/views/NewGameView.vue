@@ -18,6 +18,7 @@ import {
 import { api } from '../api';
 import { START_FEN, engineLevelInfo, normalizeFenInput } from '../chessUtils';
 import { settings } from '../settings';
+import { playSound, unlockAudio } from '../sounds';
 import {
     formatMetadataDate,
     mergeMetadata,
@@ -449,6 +450,7 @@ async function createGame() {
         return;
     }
     saving.value = true;
+    if (settings.soundEnabled) unlockAudio();
     try {
         const pgnMetadata = parsedPgn.value?.metadata || {};
         let pgnSource = 'pgn';
@@ -486,6 +488,7 @@ async function createGame() {
                   };
         const game = await api.createGame(payload);
         setPendingGame({ ...game, messages: [] });
+        if (settings.soundEnabled) playSound('newGame');
         router.push({ name: 'game', params: { id: game.id } });
     } catch (e) {
         error.value = e.message;

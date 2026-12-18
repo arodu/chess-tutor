@@ -52,6 +52,7 @@ import ChessBoard from '../components/ChessBoard.vue';
 import EvalBar from '../components/EvalBar.vue';
 import { formatMetadataDate } from '../metadata';
 import { settings } from '../settings';
+import { playSound, soundForMove, unlockAudio } from '../sounds';
 import PlayerBar from '../components/PlayerBar.vue';
 import { getBoardTheme } from '../themes/boards';
 
@@ -683,6 +684,17 @@ function pruneStaleFeedback() {
     );
 }
 
+function playMoveSound(move) {
+    if (!settings.soundEnabled) return;
+    unlockAudio();
+    let isOwnMove = true;
+    if ((game.value?.mode === 'engine' || isPuzzle.value) && move?.color) {
+        const ownColor = userColor.value === 'white' ? 'w' : 'b';
+        isOwnMove = move.color === ownColor;
+    }
+    playSound(soundForMove(move?.san, move?.fen_after, isOwnMove));
+}
+
 function buildMoveEntry(payload) {
     return {
         uid: payload.uid || newMoveUid(),
@@ -732,16 +744,19 @@ function placeMove(payload) {
     viewIndex.value = moves.value.length;
     resetBoardOverlays();
     analysis.value = null;
+    playMoveSound(entry);
     return entry;
 }
 
 async function applyPuzzleLineMove(index) {
     const move = puzzleData.value?.line?.[index];
     if (!move) return;
-    mainMoves.value = [...mainMoves.value, buildMoveEntry(move)];
+    const entry = buildMoveEntry(move);
+    mainMoves.value = [...mainMoves.value, entry];
     viewIndex.value = moves.value.length;
     resetBoardOverlays();
     analysis.value = null;
+    playMoveSound(entry);
 }
 
 function markPuzzleSolved() {
@@ -757,6 +772,7 @@ async function onPuzzleBoardMove(payload) {
     if (!expected) return;
     if (payload.uci !== expected.uci) {
         puzzleState.value = { ...puzzleState.value, wrong: true };
+        if (settings.soundEnabled) playSound('wrong');
         return;
     }
 
@@ -869,12 +885,17 @@ async function maybeEngineMove() {
         if (isViewingHistory.value || fen.value !== fenNow) return;
 
         const engineDescription = describeLine(fenNow, [res.move.uci], 1, t, locale.value)[0]?.plain || null;
-        appendEntryToActiveLine(
-            buildMoveEntry({ ...res.move, fen_after: res.fen_after, color: mover, description: engineDescription }),
-        );
+        const entry = buildMoveEntry({
+            ...res.move,
+            fen_after: res.fen_after,
+            color: mover,
+            description: engineDescription,
+        });
+        appendEntryToActiveLine(entry);
         viewIndex.value = moves.value.length;
         resetBoardOverlays();
         analysis.value = null;
+        playMoveSound(entry);
         await persistState();
         autoAnalyze();
     } catch (e) {
@@ -885,14 +906,9 @@ async function maybeEngineMove() {
 }
 
 watch(analysis, () => {
-    expandedLines.value = [];
     if (showCandidateArrows.value) {
         arrows.value = candidateArrows.value;
     }
-});
-
-watch(fen, () => {
-    expandedLines.value = [];
 });
 
 function toggleCandidateArrows() {
@@ -1067,6 +1083,10 @@ async function undoMove() {
     pruneStaleFeedback();
     resetBoardOverlays();
     analysis.value = null;
+    if (undid && settings.soundEnabled) {
+        unlockAudio();
+        playSound('undo');
+    }
 
     await persistState();
     autoAnalyze();

@@ -19,6 +19,7 @@ import { auth, logout } from '../auth.js';
 import { setPendingGame } from '../gamePrefetch';
 import { buildQuickGamePayload, describeQuickSettings } from '../quickGame';
 import { settings } from '../settings';
+import { playSound, unlockAudio } from '../sounds';
 
 const route = useRoute();
 const router = useRouter();
@@ -81,10 +82,12 @@ async function startQuickGame() {
     if (quickLoading.value) return;
     quickLoading.value = true;
     quickError.value = '';
+    if (settings.soundEnabled) unlockAudio();
     try {
         const game = await api.createGame(buildQuickGamePayload(settings));
         setPendingGame({ ...game, messages: [] });
         close();
+        if (settings.soundEnabled) playSound('newGame');
         await router.push({ name: 'game', params: { id: game.id } });
     } catch (e) {
         quickError.value = e.message;
