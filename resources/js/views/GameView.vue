@@ -52,6 +52,7 @@ import ChessBoard from '../components/ChessBoard.vue';
 import EvalBar from '../components/EvalBar.vue';
 import { formatMetadataDate } from '../metadata';
 import { settings } from '../settings';
+import PlayerBar from '../components/PlayerBar.vue';
 import { getBoardTheme } from '../themes/boards';
 
 const props = defineProps({
@@ -247,6 +248,49 @@ const boardOrientation = computed(() => {
     return base === 'white' ? 'black' : 'white';
 });
 
+function buildBoardPlayer(color) {
+    const colorLabel = color === 'white' ? t('common.white') : t('common.black');
+    const ownSide = color === userColor.value;
+    const userName = settings.playerName?.trim() || t('game.defaultUserName');
+
+    if (game.value?.mode === 'engine') {
+        if (ownSide) {
+            return { color, colorLabel, name: userName, subtitle: t('game.playerYou') };
+        }
+        const info = engineLevelInfo(game.value.engine_level ?? 5);
+        return {
+            color,
+            colorLabel,
+            name: 'Stockfish',
+            subtitle: t('levels.short', { level: info.level, elo: info.eloLabel }),
+        };
+    }
+
+    const meta = gameMetadata.value;
+    const metaName = color === 'white' ? meta.white : meta.black;
+    const metaElo = color === 'white' ? meta.whiteElo : meta.blackElo;
+    if (metaName) {
+        const elo =
+            metaElo !== null && metaElo !== undefined && metaElo !== '' ? Number(metaElo) : NaN;
+        return {
+            color,
+            colorLabel,
+            name: String(metaName),
+            subtitle: Number.isFinite(elo) ? t('game.playerElo', { elo }) : '',
+        };
+    }
+
+    if (ownSide) {
+        return { color, colorLabel, name: userName, subtitle: t('game.playerYou') };
+    }
+    return {
+        color,
+        colorLabel,
+        name: t('game.defaultOpponentName'),
+        subtitle: '',
+    };
+}
+
 // Position currently being viewed (may be an earlier move in the history)
 const fen = computed(() => {
     if (viewIndex.value > 0 && moves.value[viewIndex.value - 1]) {
@@ -266,6 +310,36 @@ const isViewingHistory = computed(() => viewIndex.value < moves.value.length);
 
 const status = computed(() => positionStatus(fen.value));
 const isGameOver = computed(() => status.value.gameOver);
+
+function boardPlayer(color) {
+    const base = buildBoardPlayer(color);
+    const turnColor = status.value.turn === 'w' ? 'white' : 'black';
+    let badge = null;
+
+    if (status.value.checkmate) {
+        const winner = turnColor === 'white' ? 'black' : 'white';
+        if (color === winner) {
+            badge = { tone: 'checkmate', text: t('game.checkmateBadge') };
+        }
+    } else if (status.value.stalemate || status.value.draw) {
+        badge = { tone: 'draw', text: t('game.drawBadge') };
+    } else if (status.value.inCheck && color !== turnColor) {
+        badge = { tone: 'check', text: t('game.checkBadge') };
+    } else if (!status.value.gameOver && color === turnColor) {
+        const thinking =
+            engineThinking.value && game.value?.mode === 'engine' && color !== userColor.value;
+        badge = thinking
+            ? { tone: 'thinking', text: t('game.thinkingShort') }
+            : { tone: 'turn', text: t('game.turnBadge') };
+    }
+
+    return { ...base, badge };
+}
+
+const topPlayer = computed(() =>
+    boardPlayer(boardOrientation.value === 'white' ? 'black' : 'white'),
+);
+const bottomPlayer = computed(() => boardPlayer(boardOrientation.value));
 
 const movable = computed(() => {
     if (!game.value || engineThinking.value) return 'none';
@@ -1567,6 +1641,9 @@ async function deleteGame() {
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]">
             <section class="min-w-0">
                 <div class="mx-auto w-full max-w-[680px] lg:mx-0">
+                <div class="mb-2">
+                    <PlayerBar :player="topPlayer" />
+                </div>
                 <div class="flex items-stretch gap-2">
                     <EvalBar
                         v-if="!isPuzzle || puzzleState.status === 'solved'"
@@ -1586,32 +1663,8 @@ async function deleteGame() {
                         />
                     </div>
                 </div>
-
-                <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs">
-                    <div class="flex flex-wrap items-center gap-3">
-                        <span class="text-[var(--muted)]">
-                            {{ t('game.turn') }} <span class="font-semibold text-[var(--ink)]">{{ turnLabel }}</span>
-                        </span>
-                        <span v-if="engineThinking" class="inline-flex items-center gap-1.5 text-[var(--violet)]">
-                            <span class="h-3 w-3 animate-spin rounded-full border-2 border-violet-400/40 border-t-violet-300"></span>
-                            {{ t('game.thinking') }}
-                        </span>
-                        <span v-else-if="isGameOver" class="font-semibold text-[var(--warn)]">{{ banner }}</span>
-                        <span
-                            v-else-if="isPuzzle && puzzleState.status === 'solved'"
-                            class="font-semibold text-[var(--ok)]"
-                        >
-                            {{ t('game.puzzleSolvedStatus') }}
-                        </span>
-                        <span v-else-if="isPuzzle && puzzleState.busy" class="text-[var(--muted-2)]">
-                            {{ t('game.puzzleOpponentReply') }}
-                        </span>
-                        <span v-else-if="isPuzzle" class="text-[var(--muted-2)]">
-                            {{ status.turn === 'w' ? t('game.puzzlePlayWhite') : t('game.puzzlePlayBlack') }}
-                        </span>
-                        <span v-else-if="game.mode === 'study'" class="text-[var(--muted-2)]">{{ t('game.studyMoveHint') }}</span>
-                    </div>
-                    <span class="font-mono text-[11px] text-[var(--muted-2)]">{{ status.inCheck && !isGameOver ? t('game.check') : '' }}</span>
+                <div class="mt-2">
+                    <PlayerBar :player="bottomPlayer" />
                 </div>
 
                 <div

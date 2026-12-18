@@ -35,21 +35,37 @@ const chessState = computed(() => {
         const chess = new Chess(props.fen);
         const pieces = {};
         let checkSquare = null;
+        let winnerSquare = null;
         const turn = chess.turn();
+        const inCheck = chess.isCheck();
+        const checkmate = chess.isCheckmate();
+        const draw = !checkmate && chess.isDraw();
 
         for (const row of chess.board()) {
             for (const cell of row) {
                 if (!cell) continue;
                 pieces[cell.square] = cell;
-                if (chess.isCheck() && cell.type === 'k' && cell.color === turn) {
-                    checkSquare = cell.square;
+                if (cell.type === 'k') {
+                    if (inCheck && cell.color === turn) {
+                        checkSquare = cell.square;
+                    }
+                    if (checkmate && cell.color !== turn) {
+                        winnerSquare = cell.square;
+                    }
                 }
             }
         }
 
-        return { pieces, checkSquare, turn, gameOver: chess.isGameOver() };
+        return { pieces, checkSquare, winnerSquare, draw, turn, gameOver: chess.isGameOver() };
     } catch {
-        return { pieces: {}, checkSquare: null, turn: 'w', gameOver: true };
+        return {
+            pieces: {},
+            checkSquare: null,
+            winnerSquare: null,
+            draw: false,
+            turn: 'w',
+            gameOver: true,
+        };
     }
 });
 
@@ -72,6 +88,9 @@ const squares = computed(() => {
                 isLast: !!props.lastMove && (props.lastMove.from === square || props.lastMove.to === square),
                 isHighlighted: props.highlights.includes(square),
                 isCheck: chessState.value.checkSquare === square,
+                isWinnerKing: chessState.value.winnerSquare === square,
+                isDrawKing:
+                    chessState.value.draw && chessState.value.pieces[square]?.type === 'k',
                 target: targets.value.find((t) => t.to === square) || null,
             });
         }
@@ -368,6 +387,16 @@ const arrowShapes = computed(() =>
                     v-if="sq.isCheck"
                     class="absolute inset-0"
                     style="background: radial-gradient(circle, rgba(239, 68, 68, 0.85) 0%, rgba(239, 68, 68, 0.3) 45%, transparent 72%)"
+                ></div>
+                <div
+                    v-if="sq.isWinnerKing"
+                    class="absolute inset-0"
+                    style="background: radial-gradient(circle, rgba(34, 197, 94, 0.85) 0%, rgba(34, 197, 94, 0.3) 45%, transparent 72%)"
+                ></div>
+                <div
+                    v-if="sq.isDrawKing"
+                    class="absolute inset-0"
+                    style="background: radial-gradient(circle, rgba(250, 204, 21, 0.85) 0%, rgba(250, 204, 21, 0.3) 45%, transparent 72%)"
                 ></div>
 
                 <img
