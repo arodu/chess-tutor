@@ -13,6 +13,8 @@ const DEFAULT_SETTINGS = {
     quickMode: 'engine',
     quickColor: 'random',
     explainMoves: false,
+    soundEnabled: true,
+    playerName: '',
     boardTheme: 'classic',
     pieceSet: 'cburnett',
 };
@@ -29,6 +31,10 @@ export function normalizeSettings(raw) {
         ? input.quickColor
         : DEFAULT_SETTINGS.quickColor;
     const explainMoves = input.explainMoves === true;
+    const soundEnabled =
+        typeof input.soundEnabled === 'boolean' ? input.soundEnabled : DEFAULT_SETTINGS.soundEnabled;
+    const playerName =
+        typeof input.playerName === 'string' ? input.playerName.trim().slice(0, 40) : '';
     const linkBoardToTheme = input.linkBoardToTheme === true;
     const boardTheme = BOARD_THEME_IDS.includes(input.boardTheme) ? input.boardTheme : 'classic';
     const pieceSet = PIECE_SETS.includes(input.pieceSet) ? input.pieceSet : 'cburnett';
@@ -41,6 +47,8 @@ export function normalizeSettings(raw) {
         quickMode,
         quickColor,
         explainMoves,
+        soundEnabled,
+        playerName,
         linkBoardToTheme,
         boardTheme,
         pieceSet,
@@ -71,6 +79,8 @@ export function snapshotSettings() {
         quickMode: settings.quickMode,
         quickColor: settings.quickColor,
         explainMoves: settings.explainMoves,
+        soundEnabled: settings.soundEnabled,
+        playerName: settings.playerName,
         linkBoardToTheme: settings.linkBoardToTheme,
         boardTheme: settings.boardTheme,
         pieceSet: settings.pieceSet,

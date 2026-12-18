@@ -365,6 +365,16 @@ test('password mode persists settings per user in the backend', async (t) => {
         ).status,
         422,
     );
+    assert.equal(
+        (
+            await ctx.request('/api/settings', {
+                method: 'PUT',
+                body: { soundEnabled: 'yes' },
+                cookie: alice.cookie,
+            })
+        ).status,
+        422,
+    );
 
     const saved = await ctx.request('/api/settings', {
         method: 'PUT',
@@ -376,6 +386,8 @@ test('password mode persists settings per user in the backend', async (t) => {
             quickMode: 'study',
             quickColor: 'black',
             explainMoves: true,
+            soundEnabled: false,
+            playerName: '  Alice  ',
             linkBoardToTheme: true,
             boardTheme: 'slate',
             pieceSet: 'merida',
@@ -392,6 +404,8 @@ test('password mode persists settings per user in the backend', async (t) => {
         quickMode: 'study',
         quickColor: 'black',
         explainMoves: true,
+        soundEnabled: false,
+        playerName: 'Alice',
         linkBoardToTheme: true,
         boardTheme: 'slate',
         pieceSet: 'merida',
@@ -404,6 +418,8 @@ test('password mode persists settings per user in the backend', async (t) => {
         quickMode: 'study',
         quickColor: 'black',
         explainMoves: true,
+        soundEnabled: false,
+        playerName: 'Alice',
         linkBoardToTheme: true,
         boardTheme: 'slate',
         pieceSet: 'merida',

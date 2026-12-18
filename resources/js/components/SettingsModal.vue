@@ -466,6 +466,41 @@ function selectTheme(theme) {
                 </section>
 
                 <section v-else-if="activeTab === 'game'" class="space-y-4" role="tabpanel">
+                    <label class="block">
+                        <span class="text-xs font-medium text-[var(--ink-muted)]">
+                            {{ t('settings.playerName') }}
+                        </span>
+                        <input
+                            v-model="settings.playerName"
+                            type="text"
+                            maxlength="40"
+                            :placeholder="t('game.defaultUserName')"
+                            class="mt-1.5 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 text-sm text-[var(--ink-soft)] placeholder:text-[var(--muted-2)] focus:border-sky-500/60 focus:outline-none"
+                        />
+                        <span class="mt-1 block text-xs text-[var(--muted-2)]">
+                            {{ t('settings.playerNameHelp') }}
+                        </span>
+                    </label>
+
+                    <label
+                        class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface-soft-2)] px-3 py-2.5 transition hover:bg-[var(--surface-soft)]"
+                    >
+                        <input
+                            type="checkbox"
+                            class="mt-0.5 accent-sky-500"
+                            :checked="settings.soundEnabled"
+                            @change="settings.soundEnabled = $event.target.checked"
+                        />
+                        <span class="min-w-0">
+                            <span class="block text-xs font-medium text-[var(--ink-muted)]">
+                                {{ t('settings.sounds') }}
+                            </span>
+                            <span class="mt-0.5 block text-[11px] leading-snug text-[var(--muted)]">
+                                {{ t('settings.soundsHelp') }}
+                            </span>
+                        </span>
+                    </label>
+
                     <div>
                         <span class="text-xs font-medium text-[var(--ink-muted)]">
                             {{ t('settings.quickGameTitle') }}

@@ -113,10 +113,14 @@ function sanitizeUserSettings(body, lang = 'en') {
         if (!['white', 'black', 'random'].includes(body.quickColor)) return invalid;
         value.quickColor = body.quickColor;
     }
-    for (const key of ['explainMoves', 'linkBoardToTheme']) {
+    for (const key of ['explainMoves', 'soundEnabled', 'linkBoardToTheme']) {
         if (body[key] === undefined) continue;
         if (typeof body[key] !== 'boolean') return invalid;
         value[key] = body[key];
+    }
+    if (body.playerName !== undefined) {
+        if (typeof body.playerName !== 'string' || body.playerName.length > 100) return invalid;
+        value.playerName = body.playerName.trim().slice(0, 40);
     }
     if (JSON.stringify(value).length > 4000) return invalid;
     return { ok: true, value };
