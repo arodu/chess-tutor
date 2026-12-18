@@ -167,6 +167,7 @@ samp,
 /* Thin scrollbar for tutor panels */
 .thin-scroll::-webkit-scrollbar {
     width: 6px;
+    height: 6px;
 }
 .thin-scroll::-webkit-scrollbar-thumb {
     background: color-mix(in srgb, var(--muted) 40%, transparent);

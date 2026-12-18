@@ -4,7 +4,6 @@ import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import {
     ArrowLeft,
-    ArrowRight,
     Check,
     ChevronDown,
     ChevronLeft,
@@ -18,14 +17,11 @@ import {
     FileText,
     FlipVertical2,
     ImageDown,
-    Lightbulb,
     LoaderCircle,
     MessageCircle,
     Pencil,
     ChartNoAxesColumn,
     RefreshCw,
-    Send,
-    Sparkles,
     Trash2,
     Undo2,
     X,
@@ -36,24 +32,25 @@ import { takePendingGame } from '../gamePrefetch';
 import {
     CANDIDATE_ARROW_COLORS,
     CLASSIFICATION_ARROW_COLORS,
-    CLASSIFICATION_MARKS,
-    CLASSIFICATION_STYLES,
     START_FEN,
     buildPgn,
-    describeEval,
     describeLine,
     engineLevelInfo,
     evalWhiteToPawns,
     formatEval,
-    localizedSan,
     positionStatus,
 } from '../chessUtils';
+import AnalysisPanel from '../components/AnalysisPanel.vue';
 import ChessBoard from '../components/ChessBoard.vue';
 import EvalBar from '../components/EvalBar.vue';
+import MovesPanel from '../components/MovesPanel.vue';
+import PlayerBar from '../components/PlayerBar.vue';
+import PuzzlePanel from '../components/PuzzlePanel.vue';
+import TutorPanel from '../components/TutorPanel.vue';
+import VariationsPanel from '../components/VariationsPanel.vue';
 import { formatMetadataDate } from '../metadata';
 import { settings } from '../settings';
 import { playSound, soundForMove, unlockAudio } from '../sounds';
-import PlayerBar from '../components/PlayerBar.vue';
 import { getBoardTheme } from '../themes/boards';
 
 const props = defineProps({
@@ -75,8 +72,6 @@ const flipped = ref(false);
 const arrows = ref([]);
 const highlights = ref([]);
 const showCandidateArrows = ref(false);
-const showNotation = ref(false);
-const expandedLines = ref([]);
 const activeFeedbackId = ref(null);
 const analysis = ref(null);
 const analyzing = ref(false);
@@ -84,7 +79,7 @@ const hint = ref(null);
 const hintLevel = ref(0);
 const hintLoading = ref(false);
 const feed = ref([]);
-const feedEl = ref(null);
+const tutorPanel = ref(null);
 const chatInput = ref('');
 const chatLoading = ref(false);
 const engineThinking = ref(false);
@@ -106,12 +101,6 @@ const puzzleMoveCount = computed(() => Math.ceil((puzzleData.value?.line?.length
 
 const isPuzzle = computed(() => Boolean(props.puzzle));
 
-const quickQuestions = computed(() => [
-    t('game.quickQuestion1'),
-    t('game.quickQuestion2'),
-    t('game.quickQuestion3'),
-]);
-
 function sourceLabel(source) {
     if (source === 'manual') return t('games.sourceManual');
     if (source === 'screenshot') return t('games.sourceScreenshot');
@@ -128,20 +117,8 @@ function levelText(level) {
     return t('levels.short', { level: info.level, elo: info.eloLabel });
 }
 
-function formatSan(san) {
-    return localizedSan(san, locale.value);
-}
-
-function localizedLine(list) {
-    return (list || []).map((san) => formatSan(san)).join(' ');
-}
-
 function movesCountText(count) {
     return count === 1 ? t('game.moveCountOne', { count }) : t('game.moveCountMany', { count });
-}
-
-function classificationLabel(classification) {
-    return t(`classifications.${classification}`);
 }
 
 function lineMovesFor(lineId, seen = new Set()) {
@@ -249,6 +226,10 @@ const exportFooterLines = computed(() => {
 });
 
 const initialFen = computed(() => game.value?.initial_fen || START_FEN);
+const startMoveNumber = computed(() => {
+    const parsed = Number.parseInt((initialFen.value || '').split(' ')[5] || '1', 10);
+    return Number.isFinite(parsed) ? Math.max(1, parsed) : 1;
+});
 const userColor = computed(() => game.value?.orientation || 'white');
 const boardOrientation = computed(() => {
     const base = game.value?.orientation || 'white';
@@ -421,30 +402,6 @@ const hintButtonLabel = computed(() => {
     return t('game.hintNew');
 });
 
-const movePairs = computed(() => {
-    if (!game.value) return [];
-    const startFull = parseInt((initialFen.value || '').split(' ')[5] || '1', 10) || 1;
-    const pairs = [];
-    let number = startFull;
-    let pendingWhite = null;
-
-    moves.value.forEach((move, index) => {
-        if (move.color === 'w') {
-            pendingWhite = { move, index };
-        } else if (pendingWhite !== null) {
-            pairs.push({ n: number, w: pendingWhite, b: { move, index } });
-            pendingWhite = null;
-            number++;
-        } else {
-            pairs.push({ n: number, w: null, b: { move, index } });
-            number++;
-        }
-    });
-    if (pendingWhite !== null) pairs.push({ n: number, w: pendingWhite, b: null });
-
-    return pairs;
-});
-
 onMounted(() => {
     document.addEventListener('click', onDownloadOutsideClick);
     document.addEventListener('keydown', onDownloadKeydown);
@@ -568,7 +525,7 @@ async function load() {
 
 function scrollFeed() {
     nextTick(() => {
-        if (feedEl.value) feedEl.value.scrollTop = feedEl.value.scrollHeight;
+        tutorPanel.value?.scrollToBottom();
     });
 }
 
@@ -584,32 +541,8 @@ watch(llmAvailable, (available) => {
     if (!available) feedbackEnabled.value = false;
 });
 
-function classStyle(classification) {
-    return (CLASSIFICATION_STYLES[classification] || CLASSIFICATION_STYLES.good).classes;
-}
-
-function classMark(classification) {
-    return CLASSIFICATION_MARKS[classification] || '';
-}
-
 function classArrowColor(classification) {
     return CLASSIFICATION_ARROW_COLORS[classification] || '#f59e0b';
-}
-
-function candidateColor(index) {
-    return CANDIDATE_ARROW_COLORS[index] || '#94a3b8';
-}
-
-function evalText(evalValue) {
-    return formatEval(evalValue, 'w');
-}
-
-function toggleLine(index) {
-    if (expandedLines.value.includes(index)) {
-        expandedLines.value = expandedLines.value.filter((i) => i !== index);
-    } else {
-        expandedLines.value = [...expandedLines.value, index];
-    }
 }
 
 let analysisSeq = 0;
@@ -1076,8 +1009,10 @@ async function undoMove() {
     actionError.value = '';
 
     let guard = 0;
+    let undid = false;
     do {
         if (!popActiveMove()) break;
+        undid = true;
         guard++;
     } while (
         game.value.mode === 'engine' &&
@@ -1784,136 +1719,20 @@ async function deleteGame() {
                     </div>
                 </div>
 
-                <div v-if="movePairs.length" class="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
-                    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">{{ t('game.moves') }}</span>
-                        <div class="flex items-center gap-1">
-                            <button
-                                type="button"
-                                :title="t('game.goStart')"
-                                :aria-label="t('game.goStart')"
-                                :disabled="(isPuzzle && puzzleState.status !== 'solved') || viewIndex === 0"
-                                class="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
-                                @click="goFirst"
-                            >
-                                <ChevronsLeft class="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                            <button
-                                type="button"
-                                :title="t('game.prevMove')"
-                                :aria-label="t('game.prevMove')"
-                                :disabled="(isPuzzle && puzzleState.status !== 'solved') || viewIndex === 0"
-                                class="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
-                                @click="goPrev"
-                            >
-                                <ChevronLeft class="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                            <span class="min-w-[4.5rem] text-center text-[11px] tabular-nums text-[var(--muted)]">
-                                {{ viewIndex }} / {{ moves.length }}
-                            </span>
-                            <button
-                                type="button"
-                                :title="t('game.nextMove')"
-                                :aria-label="t('game.nextMove')"
-                                :disabled="(isPuzzle && puzzleState.status !== 'solved') || viewIndex >= moves.length"
-                                class="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
-                                @click="goNext"
-                            >
-                                <ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                            <button
-                                type="button"
-                                :title="t('game.goEnd')"
-                                :aria-label="t('game.goEnd')"
-                                :disabled="(isPuzzle && puzzleState.status !== 'solved') || viewIndex >= moves.length"
-                                class="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
-                                @click="goLast"
-                            >
-                                <ChevronsRight class="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                        </div>
-                    </div>
-                    <div class="thin-scroll flex max-h-28 flex-wrap content-start gap-x-3 gap-y-1 overflow-y-auto font-mono text-xs text-[var(--ink-muted)]">
-                        <span v-for="pair in movePairs" :key="pair.n" class="whitespace-nowrap">
-                            <span class="text-[var(--muted-2)]">{{ pair.n }}.</span>
-                            <button
-                                v-if="pair.w"
-                                type="button"
-                                :disabled="isPuzzle && puzzleState.status !== 'solved'"
-                                class="ml-1 rounded px-1 py-0.5 transition hover:bg-[var(--surface-hover)]"
-                                :class="viewIndex - 1 === pair.w.index ? 'bg-sky-500/25 text-[var(--accent)]' : ''"
-                                :title="pair.w.move.description || formatSan(pair.w.move.san)"
-                                @click="goToView(pair.w.index + 1)"
-                            >
-                                {{ formatSan(pair.w.move.san) }}
-                                <span
-                                    v-if="pair.w.move.evaluation"
-                                    class="ml-0.5 font-bold"
-                                    :style="{ color: classArrowColor(pair.w.move.evaluation.classification) }"
-                                    :title="classificationLabel(pair.w.move.evaluation.classification)"
-                                >{{ classMark(pair.w.move.evaluation.classification) }}</span>
-                            </button>
-                            <button
-                                v-if="pair.b"
-                                type="button"
-                                :disabled="isPuzzle && puzzleState.status !== 'solved'"
-                                class="ml-1 rounded px-1 py-0.5 transition hover:bg-[var(--surface-hover)]"
-                                :class="viewIndex - 1 === pair.b.index ? 'bg-sky-500/25 text-[var(--accent)]' : ''"
-                                :title="pair.b.move.description || formatSan(pair.b.move.san)"
-                                @click="goToView(pair.b.index + 1)"
-                            >
-                                {{ formatSan(pair.b.move.san) }}
-                                <span
-                                    v-if="pair.b.move.evaluation"
-                                    class="ml-0.5 font-bold"
-                                    :style="{ color: classArrowColor(pair.b.move.evaluation.classification) }"
-                                    :title="classificationLabel(pair.b.move.evaluation.classification)"
-                                >{{ classMark(pair.b.move.evaluation.classification) }}</span>
-                            </button>
-                        </span>
-                    </div>
-                </div>
+                <MovesPanel
+                    v-if="moves.length"
+                    :moves="moves"
+                    :start-number="startMoveNumber"
+                    :view-index="viewIndex"
+                    :disabled="isPuzzle && puzzleState.status !== 'solved'"
+                    @select="goToView"
+                />
 
-                <div
-                    v-if="variations.length || activeLineId !== 'main'"
-                    class="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3"
-                >
-                    <div class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-                        {{ t('game.variations') }}
-                    </div>
-                    <div class="flex flex-wrap gap-2 text-xs">
-                        <button
-                            type="button"
-                            class="rounded-lg border px-2.5 py-1 font-medium transition"
-                            :class="
-                                activeLineId === 'main'
-                                    ? 'border-sky-500/60 bg-sky-500/10 text-[var(--accent)]'
-                                    : 'border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink-muted)] hover:bg-[var(--surface-hover)]'
-                            "
-                            @click="switchLine('main')"
-                        >
-                            {{ t('game.mainLine') }}
-                        </button>
-                        <button
-                            v-for="(variation, index) in variations"
-                            :key="variation.id"
-                            type="button"
-                            class="rounded-lg border px-2.5 py-1 font-medium transition"
-                            :class="
-                                activeLineId === variation.id
-                                    ? 'border-sky-500/60 bg-sky-500/10 text-[var(--accent)]'
-                                    : 'border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink-muted)] hover:bg-[var(--surface-hover)]'
-                            "
-                            @click="switchLine(variation.id)"
-                        >
-                            {{ t('game.variationName', { n: index + 1 }) }}:
-                            {{ formatSan(variation.moves?.[0]?.san) }}
-                            <span class="opacity-70">
-                                ({{ t('game.variationFrom', { ply: variation.parentPly }) }})
-                            </span>
-                        </button>
-                    </div>
-                </div>
+                <VariationsPanel
+                    :variations="variations"
+                    :active-line-id="activeLineId"
+                    @switch-line="switchLine"
+                />
                 </div>
             </section>
 
@@ -1952,325 +1771,44 @@ async function deleteGame() {
                     </button>
                 </div>
 
-                <div
+                <AnalysisPanel
                     v-if="analysisPanelVisible"
-                    class="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xl"
                     :class="mobilePanel === 'analysis' ? 'block' : 'hidden lg:block'"
-                >
-                    <div class="flex items-center justify-between gap-2">
-                        <h2 class="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]">{{ t('game.analysisTitle') }}</h2>
-                        <span class="text-[11px] text-[var(--muted)]">
-                            {{ analyzing ? t('game.analyzing') : analysis ? t('game.depth', { depth: analysis.depth }) : t('game.noAnalysis') }}
-                        </span>
-                    </div>
+                    :analysis="analysis"
+                    :analyzing="analyzing"
+                    :eval-white="evalWhite"
+                    :eval-turn="evalTurn"
+                    :eval-label="evalLabel"
+                    :eval-text-class="evalTextClass"
+                    :candidate-lines="candidateLines"
+                    :has-candidate-arrows="candidateArrows.length > 0"
+                    :show-candidate-arrows="showCandidateArrows"
+                    :hint="hint"
+                    :hint-loading="hintLoading"
+                    :hint-button-label="hintButtonLabel"
+                    :is-game-over="isGameOver"
+                    :banner="banner"
+                    :turn-label="turnLabel"
+                    @toggle-arrows="toggleCandidateArrows"
+                    @manual-analyze="manualAnalyze"
+                    @request-hint="requestHint"
+                />
 
-                    <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-                        <div class="text-2xl font-bold tabular-nums" :class="evalTextClass">{{ evalLabel }}</div>
-                        <div class="text-[11px] leading-snug text-[var(--muted)]">
-                            {{ describeEval(evalWhite, evalTurn, t) || t('game.evalFallback') }}<br />
-                            {{ t('game.turn') }} {{ turnLabel }}
-                        </div>
-                        <div class="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
-                            <button
-                                type="button"
-                                :disabled="!candidateArrows.length"
-                                :title="t('game.showArrows')"
-                                class="rounded-lg border px-3 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40"
-                                :class="
-                                    showCandidateArrows
-                                        ? 'border-sky-500/50 bg-sky-500/15 text-[var(--accent)]'
-                                        : 'border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] hover:bg-[var(--surface-hover)]'
-                                "
-                                @click="toggleCandidateArrows"
-                            >
-                                {{ showCandidateArrows ? t('game.hideArrows') : t('game.showArrows') }}
-                            </button>
-                            <button
-                                type="button"
-                                :disabled="analyzing"
-                                class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
-                                @click="manualAnalyze"
-                            >
-                                <Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
-                                {{ t('game.analyzeDeeply') }}
-                            </button>
-                        </div>
-                    </div>
-
-                    <div v-if="candidateLines.length" class="mt-3 space-y-2 rounded-lg bg-[var(--surface-inset)] px-3 py-2 text-xs">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-2)]">
-                                {{ t('game.bestMoves', { count: candidateLines.length }) }}
-                            </span>
-                            <button
-                                type="button"
-                                class="text-[10px] text-[var(--muted)] underline decoration-dotted underline-offset-2 transition hover:text-[var(--ink)]"
-                                @click="showNotation = !showNotation"
-                            >
-                                {{ showNotation ? t('game.hideNotation') : t('game.showNotation') }}
-                            </button>
-                        </div>
-                        <div
-                            v-for="(line, index) in candidateLines"
-                            :key="line.multipv ?? index"
-                            class="flex items-start gap-2"
-                        >
-                            <span
-                                class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold leading-none text-[var(--ink-strong)]"
-                                :style="{ backgroundColor: candidateColor(index) }"
-                            >
-                                {{ index + 1 }}
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <div class="flex flex-wrap items-baseline gap-x-1.5">
-                                    <span class="font-semibold text-[var(--ink-soft)]">
-                                        {{ line.described[0]?.plain || formatSan(line.pv_san?.[0]) }}
-                                    </span>
-                                    <span v-if="showNotation" class="font-mono text-[10px] text-[var(--muted-2)]">
-                                        {{ line.described[0]?.san || formatSan(line.pv_san?.[0]) }}
-                                    </span>
-                                </div>
-                                <div class="mt-0.5 text-[11px] text-[var(--muted)]">
-                                    {{ describeEval(line.score_white, analysis?.turn, t) }}
-                                </div>
-                                <template v-if="line.described.length > 1">
-                                    <button
-                                        type="button"
-                                        class="mt-1 text-[11px] text-[var(--accent)] transition hover:text-[var(--accent)]"
-                                        @click="toggleLine(index)"
-                                    >
-                                        {{ expandedLines.includes(index) ? t('game.hideContinuation') : t('game.showContinuation') }}
-                                    </button>
-                                    <div
-                                        v-if="expandedLines.includes(index)"
-                                        class="mt-1 space-y-0.5 text-[11px] text-[var(--muted)]"
-                                    >
-                                        <div v-for="(move, j) in line.described.slice(1)" :key="j">
-                                            · {{ move.plain }}
-                                            <span v-if="showNotation" class="font-mono text-[var(--muted-2)]">{{ move.san }}</span>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
-                            <span class="ml-auto shrink-0 rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[11px] tabular-nums text-[var(--ink-muted)]">
-                                {{ evalText(line.score_white) }}
-                            </span>
-                        </div>
-                    </div>
-
-                    <div class="mt-3 flex items-center gap-2">
-                        <button
-                            type="button"
-                            :disabled="hintLoading || isGameOver"
-                            class="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-2 text-sm font-semibold text-[var(--ok)] ring-1 ring-inset ring-emerald-500/30 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-40"
-                            @click="requestHint"
-                        >
-                            <Lightbulb class="h-4 w-4" aria-hidden="true" />
-                            {{ hintButtonLabel }}
-                        </button>
-                        <span v-if="hint" class="text-xs text-[var(--muted)]">{{ t('game.hintLevel', { level: hint.level }) }}</span>
-                    </div>
-
-                    <div v-if="hint" class="mt-3 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-sm leading-relaxed text-[var(--ok)]">
-                        {{ hint.text }}
-                        <div v-if="hint.move" class="mt-1 text-xs text-[var(--ok)]">
-                            {{ t('game.suggestedMove') }}
-                            <span class="font-semibold">{{ hint.plain || formatSan(hint.move.san) }}</span>
-                            <span class="font-mono">({{ formatSan(hint.move.san) }})</span>
-                            · {{ t('game.arrowHint') }}
-                        </div>
-                        <div v-else-if="hint.level === 2" class="mt-1 text-xs text-[var(--ok)]">
-                            {{ t('game.amberHint') }}
-                        </div>
-                    </div>
-
-                    <div v-if="banner" class="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-[var(--warn)]">
-                        {{ banner }}
-                    </div>
-                </div>
-
-                <div
-                    class="min-h-0 flex-1 flex-col rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xl lg:min-h-[24rem]"
+                <TutorPanel
+                    ref="tutorPanel"
                     :class="mobilePanel === 'tutor' || !analysisPanelVisible ? 'flex' : 'hidden lg:flex'"
-                >
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h2 class="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]">{{ t('game.tutorTitle') }}</h2>
-                        <label
-                            class="flex items-center gap-2 text-xs text-[var(--muted)]"
-                            :class="llmAvailable ? 'cursor-pointer select-none' : 'cursor-not-allowed opacity-60'"
-                            :title="llmAvailable ? undefined : t('game.tutorNotConfiguredTitle')"
-                        >
-                            <input
-                                type="checkbox"
-                                :checked="llmAvailable && feedbackEnabled"
-                                :disabled="!llmAvailable"
-                                class="accent-emerald-500 disabled:cursor-not-allowed"
-                                @change="toggleFeedback($event.target.checked)"
-                            />
-                            {{ t('game.explainMoves') }}
-                        </label>
-                    </div>
-
-                    <div
-                        v-if="!llmAvailable"
-                        class="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-3 text-sm text-[var(--warn)]"
-                    >
-                        <p class="font-semibold">{{ t('game.tutorNotConfiguredTitle') }}</p>
-                        <p class="mt-1 text-xs leading-relaxed">{{ t('game.tutorNotConfiguredBody') }}</p>
-                    </div>
-
-                    <template v-else>
-                    <div ref="feedEl" class="thin-scroll mt-3 flex max-h-[22rem] min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1 lg:max-h-[27rem] lg:min-h-[16rem]">
-                        <div v-if="feed.length === 0" class="text-sm text-[var(--muted)]">
-                            <p>{{ t('game.emptyChat') }}</p>
-                            <div class="mt-3 flex flex-wrap gap-2">
-                                <button
-                                    v-for="q in quickQuestions"
-                                    :key="q"
-                                    type="button"
-                                    class="rounded-full border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-1 text-xs text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
-                                    @click="quickAsk(q)"
-                                >
-                                    {{ q }}
-                                </button>
-                            </div>
-                        </div>
-
-                        <template v-for="item in feed" :key="item.id">
-                            <div
-                                v-if="item.kind === 'chat'"
-                                class="flex"
-                                :class="item.role === 'user' ? 'justify-end' : 'justify-start'"
-                            >
-                                <div
-                                    class="max-w-[92%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm"
-                                    :class="
-                                        item.role === 'user'
-                                            ? 'rounded-br-sm bg-sky-600/80 text-white'
-                                            : 'rounded-bl-sm bg-[var(--surface-2)] text-[var(--ink-soft)] ring-1 ring-[var(--line-soft)]'
-                                    "
-                                >
-                                    {{ item.content }}
-                                    <span
-                                        v-if="item.role === 'assistant' && item.source === 'engine'"
-                                        class="mt-1 block text-[10px] text-[var(--muted-2)]"
-                                    >
-                                        {{ t('game.localEngineReply') }}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div v-else-if="item.kind === 'feedback'" class="rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] p-3 text-sm">
-                                <div v-if="item.loading" class="flex items-center gap-2 text-[var(--muted)]">
-                                    <span class="h-3 w-3 animate-spin rounded-full border-2 border-slate-500 border-t-transparent"></span>
-                                    {{ t('game.evaluating', { san: item.san }) }}
-                                </div>
-                                <div v-else-if="item.error" class="text-xs text-[var(--warn)]">
-                                    {{ t('game.evalFailed', { san: item.san, error: item.error }) }}
-                                </div>
-                                <div v-else-if="item.result">
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <span class="text-sm font-semibold text-[var(--ink-strong)]">{{ formatSan(item.result.played?.san) }}</span>
-                                        <span
-                                            class="rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset"
-                                            :class="classStyle(item.result.classification)"
-                                        >
-                                            {{ classificationLabel(item.result.classification) }}
-                                        </span>
-                                        <span class="ml-auto inline-flex items-center gap-1 text-[11px] tabular-nums text-[var(--muted)]">
-                                            {{ evalText(item.result.eval_before_white) }}
-                                            <ArrowRight class="h-3 w-3" aria-hidden="true" />
-                                            {{ evalText(item.result.eval_after_white) }}
-                                        </span>
-                                    </div>
-                                    <div v-if="item.result.plain_played" class="mt-1 text-[11px] text-[var(--muted)]">
-                                        {{ item.result.plain_played }}
-                                    </div>
-                                    <p class="mt-2 leading-relaxed text-[var(--ink)]">{{ item.result.explanation }}</p>
-                                    <p
-                                        v-if="
-                                            item.result.best_move &&
-                                            item.result.classification !== 'best' &&
-                                            item.result.classification !== 'excellent'
-                                        "
-                                        class="mt-1.5 text-xs text-[var(--muted)]"
-                                    >
-                                        {{ t('game.bestMove') }}
-                                        <span class="font-semibold text-[var(--ink)]">{{ formatSan(item.result.best_move.san) }}</span>
-                                        <span v-if="item.result.plain_best">— {{ item.result.plain_best }}</span>
-                                        <span v-if="item.result.best_line_san?.length">
-                                            · {{ t('game.line', { line: localizedLine(item.result.best_line_san.slice(0, 5)) }) }}
-                                        </span>
-                                    </p>
-                                    <div class="mt-2 flex flex-wrap items-center gap-2">
-                                        <button
-                                            type="button"
-                                            class="rounded-md border border-[var(--line)] bg-[var(--surface-soft)] px-2 py-1 text-[11px] font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
-                                            @click="toggleFeedbackArrows(item)"
-                                        >
-                                            {{ activeFeedbackId === item.id ? t('game.hideFeedbackArrows') : t('game.showFeedbackArrows') }}
-                                        </button>
-                                        <span
-                                            v-if="activeFeedbackId === item.id"
-                                            class="inline-flex flex-wrap items-center gap-3 text-[10px] text-[var(--muted)]"
-                                        >
-                                            <span class="inline-flex items-center gap-1">
-                                                <span
-                                                    class="h-2 w-2 rounded-full"
-                                                    :style="{ backgroundColor: classArrowColor(item.result.classification) }"
-                                                ></span>
-                                                {{ t('game.legendYourMove') }}
-                                            </span>
-                                            <span
-                                                v-if="
-                                                    item.result.best_move &&
-                                                    item.result.best_move.uci !== item.result.played.uci
-                                                "
-                                                class="inline-flex items-center gap-1"
-                                            >
-                                                <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
-                                                {{ t('game.legendBestMove') }}
-                                            </span>
-                                        </span>
-                                    </div>
-                                    <span v-if="item.result.source === 'engine'" class="mt-1 block text-[10px] text-[var(--muted-2)]">
-                                        {{ t('game.localEngineExplanation') }}
-                                    </span>
-                                </div>
-                            </div>
-                        </template>
-
-                        <div v-if="chatLoading" class="flex justify-start">
-                            <div class="rounded-2xl rounded-bl-sm bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--ink-muted)] ring-1 ring-[var(--line-soft)]">
-                                <span class="inline-flex items-center gap-2">
-                                    <span class="h-3 w-3 animate-spin rounded-full border-2 border-slate-500 border-t-transparent"></span>
-                                    {{ t('game.thinkingChat') }}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <form class="mt-3 flex items-end gap-2" @submit.prevent="sendChat">
-                        <textarea
-                            v-model="chatInput"
-                            rows="2"
-                            :placeholder="t('game.chatPlaceholder')"
-                            class="thin-scroll flex-1 resize-none rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 text-sm text-[var(--ink-soft)] placeholder:text-[var(--muted-2)] focus:border-sky-500/60 focus:outline-none"
-                            @keydown.enter.exact.prevent="sendChat"
-                        ></textarea>
-                        <button
-                            type="submit"
-                            :disabled="chatLoading || !chatInput.trim()"
-                            class="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40 sm:px-4"
-                            :aria-label="t('game.send')"
-                            :title="t('game.send')"
-                        >
-                            <Send class="h-4 w-4" aria-hidden="true" />
-                            <span class="hidden sm:inline">{{ t('game.send') }}</span>
-                        </button>
-                    </form>
-                    </template>
-                </div>
+                    :llm-available="llmAvailable"
+                    :feedback-enabled="feedbackEnabled"
+                    :feed="feed"
+                    :chat-input="chatInput"
+                    :chat-loading="chatLoading"
+                    :active-feedback-id="activeFeedbackId"
+                    @toggle-feedback="toggleFeedback"
+                    @quick-ask="quickAsk"
+                    @send="sendChat"
+                    @chat-input="chatInput = $event"
+                    @toggle-feedback-arrows="toggleFeedbackArrows"
+                />
             </aside>
         </div>
     </template>
