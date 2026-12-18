@@ -122,7 +122,7 @@ defineExpose({ scrollToBottom });
         <template v-else>
             <div
                 ref="feedEl"
-                class="thin-scroll mt-3 flex max-h-[22rem] min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1 lg:max-h-[27rem] lg:min-h-[16rem]"
+                class="thin-scroll mt-3 flex max-h-[22rem] min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1 lg:max-h-none lg:min-h-[16rem]"
             >
                 <div v-if="feed.length === 0" class="text-sm text-[var(--muted)]">
                     <p>{{ t('game.emptyChat') }}</p>
@@ -284,7 +284,7 @@ defineExpose({ scrollToBottom });
                 </div>
             </div>
 
-            <form class="mt-3 flex items-end gap-2" @submit.prevent="send">
+            <form class="mt-3 flex shrink-0 items-end gap-2" @submit.prevent="send">
                 <textarea
                     :value="chatInput"
                     rows="2"

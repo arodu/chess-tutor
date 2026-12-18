@@ -1650,6 +1650,15 @@ async function deleteGame() {
                     <PlayerBar :player="bottomPlayer" />
                 </div>
 
+                <MovesPanel
+                    v-if="moves.length"
+                    :moves="moves"
+                    :start-number="startMoveNumber"
+                    :view-index="viewIndex"
+                    :disabled="isPuzzle && puzzleState.status !== 'solved'"
+                    @select="goToView"
+                />
+
                 <div
                     v-if="isViewingHistory && !isPuzzle"
                     class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--warn)]"
@@ -1675,15 +1684,6 @@ async function deleteGame() {
                         </button>
                     </div>
                 </div>
-
-                <MovesPanel
-                    v-if="moves.length"
-                    :moves="moves"
-                    :start-number="startMoveNumber"
-                    :view-index="viewIndex"
-                    :disabled="isPuzzle && puzzleState.status !== 'solved'"
-                    @select="goToView"
-                />
 
                 <VariationsPanel
                     :variations="variations"
