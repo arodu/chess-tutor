@@ -74,6 +74,7 @@ const highlights = ref([]);
 const showCandidateArrows = ref(false);
 const activeFeedbackId = ref(null);
 const analysis = ref(null);
+const lastEval = ref(null);
 const analyzing = ref(false);
 const hint = ref(null);
 const hintLevel = ref(0);
@@ -352,8 +353,12 @@ const engineTurn = computed(() => {
     return turnColor !== userColor.value;
 });
 
-const evalWhite = computed(() => analysis.value?.eval_white || null);
-const evalTurn = computed(() => analysis.value?.turn || status.value.turn);
+const evalWhite = computed(
+    () => analysis.value?.eval_white ?? lastEval.value?.evalWhite ?? null,
+);
+const evalTurn = computed(
+    () => analysis.value?.turn ?? lastEval.value?.turn ?? status.value.turn,
+);
 const evalLabel = computed(() => formatEval(evalWhite.value, evalTurn.value));
 const evalTextClass = computed(() => {
     if (!evalWhite.value) return 'text-[var(--ink-muted)]';
@@ -435,6 +440,7 @@ function feedbackItemFromMove(move) {
 async function load() {
     loading.value = true;
     loadError.value = '';
+    lastEval.value = null;
     const healthPromise = api.health().catch(() => null);
     const applyHealth = (healthData) => {
         if (healthData && typeof healthData.llm_available === 'boolean') {
@@ -556,6 +562,10 @@ async function runAnalysis(depth = 12, multipv = 3, reportError = false) {
         const res = await api.analyze({ fen: targetFen, depth, multipv });
         if (seq === analysisSeq && targetFen === fen.value) {
             analysis.value = res;
+            lastEval.value = {
+                evalWhite: res.eval_white ?? null,
+                turn: res.turn ?? null,
+            };
         }
     } catch (e) {
         if (reportError) {
