@@ -1599,6 +1599,13 @@ async function deleteGame() {
             </a>
         </div>
 
+        <PuzzlePanel
+            v-if="isPuzzle && puzzleData"
+            class="mb-4"
+            :puzzle="puzzleData"
+            :state="puzzleState"
+        />
+
         <div v-if="actionError" class="mb-4 flex items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-[var(--danger)]">
             <span>{{ actionError }}</span>
             <button type="button" class="text-xs text-[var(--danger)] hover:text-[var(--danger)]" @click="actionError = ''">{{ t('game.closeError') }}</button>
@@ -1631,66 +1638,6 @@ async function deleteGame() {
                 </div>
                 <div class="mt-2">
                     <PlayerBar :player="bottomPlayer" />
-                </div>
-
-                <div
-                    v-if="isPuzzle && puzzleData"
-                    class="mt-3 rounded-xl border px-3 py-2.5 text-xs"
-                    :class="
-                        puzzleState.status === 'solved'
-                            ? 'border-emerald-500/30 bg-emerald-500/10'
-                            : puzzleState.wrong
-                              ? 'border-red-500/30 bg-red-500/10'
-                              : 'border-[var(--line)] bg-[var(--surface)]'
-                    "
-                >
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-semibold text-[var(--ink-strong)]">{{ t('game.puzzleDailyTitle') }}</span>
-                            <span
-                                v-if="puzzleData.rating"
-                                class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--line)]"
-                            >
-                                {{ t('game.puzzleRating', { rating: puzzleData.rating }) }}
-                            </span>
-                            <span
-                                v-for="theme in puzzleData.themes || []"
-                                :key="theme"
-                                class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[11px] text-[var(--muted)]"
-                            >
-                                {{ theme }}
-                            </span>
-                        </div>
-                        <a
-                            v-if="puzzleData.url"
-                            :href="puzzleData.url"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
-                        >
-                            {{ t('game.puzzleViewOnLichess') }}
-                            <ExternalLink class="h-3 w-3" aria-hidden="true" />
-                        </a>
-                    </div>
-                    <p v-if="puzzleState.status === 'solved'" class="mt-2 font-semibold text-[var(--ok)]">
-                        {{ t('game.puzzleSolvedTitle') }}
-                        {{
-                            t('game.puzzleSolvedBody', {
-                                count: Math.ceil((puzzleData.line?.length || 0) / 2),
-                            })
-                        }}
-                    </p>
-                    <p v-else-if="puzzleState.wrong" class="mt-2 font-semibold text-[var(--danger)]">
-                        {{ t('game.puzzleWrong') }}
-                    </p>
-                    <p v-else-if="!puzzleState.busy" class="mt-2 text-[var(--muted)]">
-                        {{
-                            puzzleData.player_color === 'black'
-                                ? t('game.puzzlePlayBlack')
-                                : t('game.puzzlePlayWhite')
-                        }}
-                    </p>
-                    <p v-else class="mt-2 text-[var(--muted)]">{{ t('game.puzzleOpponentReply') }}</p>
                 </div>
 
                 <div
