@@ -240,6 +240,13 @@ const metadataSourceLabel = computed(() => {
     if (platform === 'catalog') return t('game.metadataCatalog');
     return t('game.metadataSource');
 });
+const exportFooterLines = computed(() => {
+    const meta = gameMetadata.value;
+    const first = [meta.event, meta.site, metadataDate.value].filter(Boolean).join(' · ');
+    const result = meta.result ? `${t('game.metadataResult')}: ${meta.result}` : '';
+    const second = [result, metadataOpening.value, metadataTime.value].filter(Boolean).join(' · ');
+    return [first, second].filter(Boolean);
+});
 
 const initialFen = computed(() => game.value?.initial_fen || START_FEN);
 const userColor = computed(() => game.value?.orientation || 'white');
@@ -1210,6 +1217,10 @@ async function downloadBoardImage() {
             highlights: highlights.value,
             arrows: arrows.value,
             size: 1024,
+            title: game.value?.title || '',
+            topPlayer: topPlayer.value,
+            bottomPlayer: bottomPlayer.value,
+            footerLines: exportFooterLines.value,
         });
         triggerDownload(blob, `${downloadFileBase()}-board.png`);
     } catch (error) {

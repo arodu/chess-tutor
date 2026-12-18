@@ -414,7 +414,7 @@ export default {
         download: 'Descargar',
         downloadOptions: 'Opciones de descarga',
         downloadImage: 'Imagen del tablero (PNG)',
-        downloadImageHint: 'Posición actual con tema del tablero y superposiciones visibles',
+        downloadImageHint: 'Posición actual con jugadores, título, metadatos de la partida y superposiciones visibles',
         downloadPgn: 'PGN',
         downloadPgnHint: 'Jugadas y metadatos de la partida',
         downloadFen: 'FEN',

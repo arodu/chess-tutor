@@ -414,7 +414,7 @@ export default {
         download: 'Download',
         downloadOptions: 'Download options',
         downloadImage: 'Board image (PNG)',
-        downloadImageHint: 'Current position with board theme and visible overlays',
+        downloadImageHint: 'Current position with player info, title, game metadata and visible overlays',
         downloadPgn: 'PGN',
         downloadPgnHint: 'Moves and game metadata',
         downloadFen: 'FEN',
