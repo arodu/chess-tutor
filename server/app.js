@@ -407,6 +407,46 @@ export function createApp(options = {}) {
         res.json({ ...game, messages: db.listMessages(game.id) });
     });
 
+    app.get('/api/games/:id/analysis', (req, res) => {
+        const lang = req.lang;
+        const gameId = Number(req.params.id);
+        const game = Number.isInteger(gameId) ? db.getGame(gameId, ownerScope(req)) : null;
+        if (!game) throw new NotFoundError(t(lang, 'error.game_not_found'));
+
+        const fingerprint = requestTutor().gameFingerprint(game);
+        const cached = db.getGameAnalysis(game.id);
+        const valid = cached && cached.fingerprint === fingerprint;
+        res.json({
+            analysis: valid ? cached.analysis : null,
+            cached: Boolean(valid),
+        });
+    });
+
+    app.post(
+        '/api/games/:id/analysis',
+        asyncHandler(async (req, res) => {
+            const lang = req.lang;
+            const gameId = Number(req.params.id);
+            const game = Number.isInteger(gameId) ? db.getGame(gameId, ownerScope(req)) : null;
+            if (!game) throw new NotFoundError(t(lang, 'error.game_not_found'));
+            if (!Array.isArray(game.moves) || game.moves.length === 0) {
+                return validationResponse(res, 'moves', 'validation.no_moves', lang);
+            }
+
+            const tutor = requestTutor();
+            const fingerprint = tutor.gameFingerprint(game);
+            const cached = db.getGameAnalysis(game.id);
+            if (cached && cached.fingerprint === fingerprint) {
+                res.json({ analysis: cached.analysis, cached: true });
+                return;
+            }
+
+            const analysis = await tutor.analyzeGame(game, lang);
+            db.saveGameAnalysis(game.id, analysis.fingerprint, analysis);
+            res.json({ analysis, cached: false });
+        }),
+    );
+
     app.patch('/api/games/:id', (req, res) => {
         const lang = req.lang;
         const gameId = Number(req.params.id);

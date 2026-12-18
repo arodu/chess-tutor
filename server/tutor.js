@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import * as ChessHelper from './chess.js';
 import { ServiceError, ValidationError } from './errors.js';
 import { t } from './i18n.js';
@@ -26,8 +27,69 @@ export class TutorService {
         return Number(this.config.stockfish.analysisDepth) || 12;
     }
 
+    get gameAnalysisDepth() {
+        const configured = Number(this.config.stockfish?.gameAnalysisDepth);
+        if (Number.isFinite(configured) && configured > 0) {
+            return Math.max(4, Math.min(20, Math.round(configured)));
+        }
+        return Math.max(4, Math.min(this.analysisDepth, 10));
+    }
+
+    gameFingerprint(game = {}) {
+        const moves = Array.isArray(game?.moves) ? game.moves : [];
+        const payload = JSON.stringify({
+            initial_fen: String(game?.initial_fen ?? ''),
+            moves: moves.map((move) => [
+                String(
+                    move?.uci ||
+                        `${move?.from ?? ''}${move?.to ?? ''}${move?.promotion ?? ''}`,
+                ),
+                String(move?.san ?? ''),
+            ]),
+        });
+        return createHash('sha256').update(payload).digest('hex');
+    }
+
     async analyze(fen, depth = null, multipv = 3, lang = 'en') {
         return this.stockfish.analyze(fen, depth, multipv, lang);
+    }
+
+    assessMove(before, after, played) {
+        const mover = played.color;
+        let beforeForMover = this.whiteEvalToNumber(before.eval_white, before.turn);
+        if (mover === 'b') beforeForMover *= -1;
+        let afterForMover = this.whiteEvalToNumber(after.eval_white, after.turn);
+        if (mover === 'b') afterForMover *= -1;
+
+        const loss = Math.max(0.0, beforeForMover - afterForMover);
+        const hasBest = typeof before.best_move === 'string' && before.best_move !== '';
+        const isBest = hasBest && this.sameMove(before.best_move, played.uci);
+
+        let classification;
+        if (isBest) classification = 'best';
+        else if (loss <= 0.15) classification = 'excellent';
+        else if (loss <= 0.5) classification = 'good';
+        else if (loss <= 1.0) classification = 'inaccuracy';
+        else if (loss <= 2.5) classification = 'mistake';
+        else classification = 'blunder';
+
+        let bestMove = null;
+        if (hasBest) {
+            bestMove = {
+                uci: before.best_move,
+                san: before.best_move_san,
+            };
+        }
+        const bestLine = before.lines?.[0]?.pv_san ?? [];
+
+        return {
+            classification,
+            loss,
+            beforeForMover,
+            afterForMover,
+            bestMove,
+            bestLine,
+        };
     }
 
     async engineMove(fen, skillLevel = 5, movetimeMs = 700, lang = 'en') {
@@ -146,30 +208,8 @@ export class TutorService {
         const before = await this.stockfish.analyze(fenBefore, depth, 3, lang);
         const after = await this.stockfish.analyze(fenAfter, depth, 1, lang);
 
-        let beforeForMover = this.whiteEvalToNumber(before.eval_white, before.turn);
-        if (mover === 'b') beforeForMover *= -1;
-        let afterForMover = this.whiteEvalToNumber(after.eval_white, after.turn);
-        if (mover === 'b') afterForMover *= -1;
-
-        const loss = Math.max(0.0, beforeForMover - afterForMover);
-        const isBest = before.best_move !== null && this.sameMove(before.best_move, played.uci);
-
-        let classification;
-        if (isBest) classification = 'best';
-        else if (loss <= 0.15) classification = 'excellent';
-        else if (loss <= 0.5) classification = 'good';
-        else if (loss <= 1.0) classification = 'inaccuracy';
-        else if (loss <= 2.5) classification = 'mistake';
-        else classification = 'blunder';
-
-        let bestMove = null;
-        if (before.best_move !== null) {
-            bestMove = {
-                uci: before.best_move,
-                san: before.best_move_san,
-            };
-        }
-        const bestLine = before.lines?.[0]?.pv_san ?? [];
+        const { classification, loss, beforeForMover, afterForMover, bestMove, bestLine } =
+            this.assessMove(before, after, played);
 
         let explanation = null;
         let source = 'engine';
@@ -287,6 +327,167 @@ export class TutorService {
         }
 
         return { content: reply, source, analysis };
+    }
+
+    async analyzeGame(game, lang = 'en') {
+        const rawMoves = Array.isArray(game?.moves) ? game.moves : [];
+        if (rawMoves.length === 0) {
+            throw new ValidationError(t(lang, 'validation.no_moves'));
+        }
+        const initialFen = ChessHelper.normalizeFen(game?.initial_fen || ChessHelper.START_FEN);
+        if (initialFen === null) {
+            throw new ValidationError(t(lang, 'validation.invalid_initial_fen'));
+        }
+
+        const depth = this.gameAnalysisDepth;
+        const positions = [initialFen];
+        const playedMoves = [];
+        for (const move of rawMoves) {
+            const beforeFen = positions[positions.length - 1];
+            const uci =
+                typeof move?.uci === 'string' && move.uci
+                    ? move.uci
+                    : `${move?.from ?? ''}${move?.to ?? ''}${move?.promotion ?? ''}`;
+            const played = ChessHelper.applyUci(beforeFen, uci);
+            if (played === null) {
+                throw new ValidationError(t(lang, 'move.illegal'));
+            }
+            playedMoves.push(played);
+            positions.push(played.fen_after);
+        }
+
+        const analyses = [];
+        for (const positionFen of positions) {
+            analyses.push(await this.stockfish.analyze(positionFen, depth, 1, lang));
+        }
+
+        const classifications = ['best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder'];
+        const weights = {
+            best: 100,
+            excellent: 95,
+            good: 80,
+            inaccuracy: 60,
+            mistake: 35,
+            blunder: 0,
+        };
+        const counts = {
+            white: Object.fromEntries(classifications.map((key) => [key, 0])),
+            black: Object.fromEntries(classifications.map((key) => [key, 0])),
+        };
+        const weighted = { white: 0, black: 0 };
+        const moves = [];
+        const keyCandidates = [];
+
+        playedMoves.forEach((played, index) => {
+            const before = analyses[index];
+            const after = analyses[index + 1];
+            const assessment = this.assessMove(before, after, played);
+            const side = played.color === 'w' ? 'white' : 'black';
+            counts[side][assessment.classification] += 1;
+            weighted[side] += weights[assessment.classification];
+
+            const moveNumber =
+                Number.parseInt(String(positions[index]).split(' ')[5] ?? '1', 10) || 1;
+            const entry = {
+                ply: index + 1,
+                move_number: moveNumber,
+                color: played.color,
+                san: played.san,
+                uci: played.uci,
+                classification: assessment.classification,
+                label: label(lang, assessment.classification),
+                loss_pawns: round2(assessment.loss),
+                best_move: assessment.bestMove,
+                eval_before_white: before.eval_white,
+                eval_after_white: after.eval_white,
+            };
+            moves.push(entry);
+            if (assessment.classification !== 'best' && assessment.loss > 0) {
+                keyCandidates.push(entry);
+            }
+        });
+
+        const totalFor = (side) =>
+            classifications.reduce((sum, key) => sum + counts[side][key], 0);
+        const accuracyFor = (side) => {
+            const total = totalFor(side);
+            return total > 0 ? Math.round(weighted[side] / total) : null;
+        };
+        const accuracy = { white: accuracyFor('white'), black: accuracyFor('black') };
+        const keyMoments = keyCandidates
+            .sort((a, b) => b.loss_pawns - a.loss_pawns || a.ply - b.ply)
+            .slice(0, 5);
+
+        let summary = null;
+        if (this.llm?.textAvailable?.()) {
+            try {
+                const meta =
+                    game.metadata && typeof game.metadata === 'object' ? game.metadata : {};
+                const white = meta.white || t(lang, 'color.white_cap');
+                const black = meta.black || t(lang, 'color.black_cap');
+                const result = meta.result || t(lang, 'context.none');
+                const opening =
+                    [meta.opening, meta.eco ? `(${meta.eco})` : '']
+                        .filter(Boolean)
+                        .join(' ') || t(lang, 'context.none');
+                const countsText = (side) =>
+                    classifications
+                        .filter((key) => counts[side][key] > 0)
+                        .map((key) => `${t(lang, `labels.${key}`)} ${counts[side][key]}`)
+                        .join(', ') || t(lang, 'context.none');
+                const keyText =
+                    keyMoments
+                        .map((moment) => {
+                            const number =
+                                moment.color === 'b'
+                                    ? `${moment.move_number}...`
+                                    : `${moment.move_number}.`;
+                            const best = moment.best_move?.san
+                                ? ` (${moment.best_move.san})`
+                                : '';
+                            return `${number} ${moment.san} ${moment.label} -${moment.loss_pawns.toFixed(2)}${best}`;
+                        })
+                        .join('\n') || t(lang, 'context.none');
+                const prompt = t(lang, 'game_analysis.task', {
+                    white,
+                    black,
+                    result,
+                    opening,
+                    white_accuracy: accuracy.white ?? '—',
+                    black_accuracy: accuracy.black ?? '—',
+                    white_counts: countsText('white'),
+                    black_counts: countsText('black'),
+                    key_moments: keyText,
+                });
+                const answer = await this.callLlm(
+                    [
+                        { role: 'system', content: t(lang, 'game_analysis.system_prompt') },
+                        { role: 'user', content: prompt },
+                    ],
+                    900,
+                    0.4,
+                    lang,
+                );
+                summary = this.cleanLlmText(answer) || null;
+            } catch (error) {
+                console.warn('LLM game analysis failed:', error.message);
+                summary = null;
+            }
+        }
+
+        return {
+            version: 1,
+            fingerprint: this.gameFingerprint(game),
+            depth,
+            analyzed_at: new Date().toISOString(),
+            move_count: moves.length,
+            accuracy,
+            counts,
+            moves,
+            key_moments: keyMoments,
+            summary,
+            summary_source: summary ? 'llm' : null,
+        };
     }
 
     async callLlm(messages, maxTokens, temperature, lang = 'en') {

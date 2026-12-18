@@ -15,6 +15,7 @@ async function startTestApp(overrides = {}) {
         ...process.env,
         DB_DATABASE: path.join(dir, 'test.sqlite'),
         CHESS_ANALYSIS_DEPTH: '8',
+        CHESS_GAME_ANALYSIS_DEPTH: '6',
         LLM_BASE_URL: '',
         LLM_API_KEY: '',
         LLM_MODEL: 'fast',
@@ -263,6 +264,80 @@ test('analyze returns eval, lines and SAN', async (t) => {
         body: { fen: 'no es un fen' },
     });
     assert.equal(invalid.status, 422);
+});
+
+test('game analysis endpoint runs on demand, caches by game fingerprint and rejects empty games', async (t) => {
+    const ctx = await startTestApp();
+    t.after(() => ctx.close());
+
+    const empty = await ctx.request('/api/games', { method: 'POST', body: { title: 'Empty' } });
+    const emptyGet = await ctx.request(`/api/games/${empty.data.id}/analysis`);
+    assert.equal(emptyGet.status, 200);
+    assert.deepEqual(emptyGet.data, { analysis: null, cached: false });
+    const emptyPost = await ctx.request(`/api/games/${empty.data.id}/analysis`, {
+        method: 'POST',
+        body: {},
+    });
+    assert.equal(emptyPost.status, 422);
+    assert.ok(emptyPost.data.errors?.moves);
+
+    const fenAfterE4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+    const fenAfterE5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+    const moves = [
+        { uid: 'm1', san: 'e4', uci: 'e2e4', from: 'e2', to: 'e4', color: 'w', fen_after: fenAfterE4 },
+        { uid: 'm2', san: 'e5', uci: 'e7e5', from: 'e7', to: 'e5', color: 'b', fen_after: fenAfterE5 },
+    ];
+    const created = await ctx.request('/api/games', {
+        method: 'POST',
+        body: {
+            title: 'Review',
+            metadata: { white: 'Alice', black: 'Bob', result: '*', opening: 'Open Game' },
+        },
+    });
+    const gameId = created.data.id;
+    await ctx.request(`/api/games/${gameId}`, {
+        method: 'PATCH',
+        body: { fen: fenAfterE5, moves, pgn: '1. e4 e5 *' },
+    });
+
+    const analyzed = await ctx.request(`/api/games/${gameId}/analysis`, {
+        method: 'POST',
+        body: {},
+    });
+    assert.equal(analyzed.status, 200);
+    assert.equal(analyzed.data.cached, false);
+    const review = analyzed.data.analysis;
+    assert.equal(review.move_count, 2);
+    assert.equal(review.moves.length, 2);
+    assert.equal(review.depth, 6);
+    assert.equal(typeof review.accuracy.white, 'number');
+    assert.equal(typeof review.accuracy.black, 'number');
+    assert.equal(review.summary, null);
+    assert.equal(review.summary_source, null);
+    assert.ok(Array.isArray(review.key_moments));
+
+    const cachedPost = await ctx.request(`/api/games/${gameId}/analysis`, {
+        method: 'POST',
+        body: {},
+    });
+    assert.equal(cachedPost.status, 200);
+    assert.equal(cachedPost.data.cached, true);
+    assert.deepEqual(cachedPost.data.analysis, review);
+
+    const cachedGet = await ctx.request(`/api/games/${gameId}/analysis`);
+    assert.equal(cachedGet.status, 200);
+    assert.equal(cachedGet.data.cached, true);
+    assert.deepEqual(cachedGet.data.analysis, review);
+
+    await ctx.request(`/api/games/${gameId}`, {
+        method: 'PATCH',
+        body: { fen: fenAfterE4, moves: [moves[0]] },
+    });
+    const invalidated = await ctx.request(`/api/games/${gameId}/analysis`);
+    assert.deepEqual(invalidated.data, { analysis: null, cached: false });
+
+    const missing = await ctx.request('/api/games/999999/analysis');
+    assert.equal(missing.status, 404);
 });
 
 test('hint levels progress from concept to exact move', async (t) => {

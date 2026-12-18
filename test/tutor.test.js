@@ -448,6 +448,145 @@ test('TutorService helper methods format text, evaluations, situations and conte
     );
 });
 
+function gameAnalysisFixture() {
+    return [
+        makeAnalysis({
+            turn: 'w',
+            eval_white: { type: 'cp', value: 20 },
+            best_move: 'e2e4',
+            best_move_san: 'e4',
+        }),
+        makeAnalysis({
+            turn: 'b',
+            eval_white: { type: 'cp', value: 30 },
+            best_move: 'd7d5',
+            best_move_san: 'd5',
+        }),
+        makeAnalysis({
+            turn: 'w',
+            eval_white: { type: 'cp', value: 300 },
+            best_move: null,
+            best_move_san: null,
+        }),
+    ];
+}
+
+const REVIEW_GAME = {
+    initial_fen: START_FEN,
+    moves: [
+        { uci: 'e2e4', san: 'e4' },
+        { uci: 'e7e5', san: 'e5' },
+    ],
+    metadata: {
+        white: 'Alice',
+        black: 'Bob',
+        result: '1-0',
+        opening: 'Open Game',
+        eco: 'C20',
+    },
+};
+
+test('TutorService analyzeGame computes accuracy, classifications, key moments and AI summary', async () => {
+    const calls = [];
+    const { tutor } = makeTutor({
+        analyses: gameAnalysisFixture(),
+        llm: {
+            textAvailable: () => true,
+            chat: async (...args) => {
+                calls.push(args);
+                return '**Great game**';
+            },
+        },
+    });
+
+    assert.equal(new TutorService({}, {}, { stockfish: { analysisDepth: 12 } }).gameAnalysisDepth, 10);
+    assert.equal(
+        new TutorService({}, {}, { stockfish: { analysisDepth: 12, gameAnalysisDepth: 6 } })
+            .gameAnalysisDepth,
+        6,
+    );
+    assert.equal(
+        new TutorService({}, {}, { stockfish: { analysisDepth: 12, gameAnalysisDepth: 99 } })
+            .gameAnalysisDepth,
+        20,
+    );
+    assert.notEqual(
+        tutor.gameFingerprint(REVIEW_GAME),
+        tutor.gameFingerprint({
+            ...REVIEW_GAME,
+            moves: [{ uci: 'd2d4', san: 'd4' }],
+        }),
+    );
+
+    const review = await tutor.analyzeGame(REVIEW_GAME, 'en');
+    assert.equal(review.version, 1);
+    assert.equal(review.fingerprint, tutor.gameFingerprint(REVIEW_GAME));
+    assert.equal(review.depth, 10);
+    assert.equal(review.move_count, 2);
+    assert.equal(review.moves.length, 2);
+    assert.equal(review.moves[0].classification, 'best');
+    assert.equal(review.moves[0].loss_pawns, 0);
+    assert.equal(review.moves[1].classification, 'blunder');
+    assert.ok(review.moves[1].loss_pawns > 2);
+    assert.equal(review.accuracy.white, 100);
+    assert.equal(review.accuracy.black, 0);
+    assert.equal(review.counts.white.best, 1);
+    assert.equal(review.counts.black.blunder, 1);
+    assert.equal(review.key_moments.length, 1);
+    assert.equal(review.key_moments[0].san, 'e5');
+    assert.equal(review.key_moments[0].ply, 2);
+    assert.equal(review.summary, 'Great game');
+    assert.equal(review.summary_source, 'llm');
+    assert.equal(calls.length, 1);
+    assert.match(calls[0][0][1].content, /Alice vs Bob/);
+    assert.match(calls[0][0][1].content, /Open Game \(C20\)/);
+    assert.match(calls[0][0][1].content, /1\.\.\. e5/);
+    assert.equal(calls[0][2], 900);
+    assert.equal(calls[0][4], 'en');
+});
+
+test('TutorService analyzeGame handles errors, missing LLM and failing LLM', async (t) => {
+    t.mock.method(console, 'warn', () => {});
+
+    const invalid = makeTutor();
+    await assert.rejects(
+        () => invalid.tutor.analyzeGame({ initial_fen: START_FEN, moves: [] }, 'en'),
+        (error) => error instanceof ValidationError && error.status === 422,
+    );
+    await assert.rejects(
+        () =>
+            invalid.tutor.analyzeGame(
+                { initial_fen: START_FEN, moves: [{ uci: 'e2e5', san: 'e5' }] },
+                'en',
+            ),
+        (error) => error instanceof ValidationError && error.status === 422,
+    );
+    await assert.rejects(
+        () => invalid.tutor.analyzeGame({ initial_fen: 'bad fen', moves: [{ uci: 'e2e4' }] }),
+        (error) => error instanceof ValidationError && error.status === 422,
+    );
+
+    const noLlm = makeTutor({ analyses: gameAnalysisFixture() });
+    const withoutSummary = await noLlm.tutor.analyzeGame(REVIEW_GAME, 'es');
+    assert.equal(withoutSummary.summary, null);
+    assert.equal(withoutSummary.summary_source, null);
+    assert.equal(withoutSummary.moves[0].label, translate('es', 'labels.best'));
+
+    const failingLlm = makeTutor({
+        analyses: gameAnalysisFixture(),
+        llm: {
+            textAvailable: () => true,
+            chat: async () => {
+                throw new Error('offline');
+            },
+        },
+    });
+    const failedSummary = await failingLlm.tutor.analyzeGame(REVIEW_GAME, 'en');
+    assert.equal(failedSummary.summary, null);
+    assert.equal(failedSummary.summary_source, null);
+    assert.equal(failedSummary.move_count, 2);
+});
+
 test('TutorService positionContext includes position, state, history and legal moves', () => {
     const { tutor } = makeTutor();
     const analysis = makeAnalysis();

@@ -74,6 +74,44 @@ test('ChessDb migrates older game tables by adding variations and metadata', (t)
     assert.deepEqual(game.metadata, {});
 });
 
+test('ChessDb stores, replaces and deletes cached game analyses', (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chess-db-analysis-'));
+    const repo = new ChessDb(path.join(dir, 'analysis.sqlite'));
+    t.after(() => {
+        repo.close();
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    const game = repo.createGame({ title: 'Review', initial_fen: START_FEN, fen: START_FEN });
+    assert.equal(repo.getGameAnalysis(game.id), null);
+
+    const saved = repo.saveGameAnalysis(game.id, 'fingerprint-1', {
+        accuracy: { white: 90, black: 80 },
+        summary: 'Nice game',
+    });
+    assert.equal(saved.game_id, game.id);
+    assert.equal(saved.fingerprint, 'fingerprint-1');
+    assert.equal(saved.analysis.summary, 'Nice game');
+    assert.equal(saved.analysis.accuracy.white, 90);
+    assert.equal(typeof saved.updated_at, 'string');
+
+    const replaced = repo.saveGameAnalysis(game.id, 'fingerprint-2', {
+        accuracy: { white: 95, black: 70 },
+    });
+    assert.equal(replaced.fingerprint, 'fingerprint-2');
+    assert.equal(replaced.analysis.summary, undefined);
+    assert.equal(replaced.analysis.accuracy.white, 95);
+
+    repo.db
+        .prepare('UPDATE game_analyses SET analysis = ? WHERE game_id = ?')
+        .run('not-json', game.id);
+    assert.equal(repo.getGameAnalysis(game.id), null);
+
+    repo.saveGameAnalysis(game.id, 'fingerprint-3', { accuracy: { white: 50, black: 50 } });
+    repo.deleteGame(game.id);
+    assert.equal(repo.getGameAnalysis(game.id), null);
+});
+
 test('ChessDb coexists with users/sessions tables from another app and migrates FKs', (t) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chess-db-conflict-'));
     const file = path.join(dir, 'shared.sqlite');

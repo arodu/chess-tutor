@@ -213,7 +213,16 @@ export class ChessDb {
             }
         }
 
-        this.db.exec('CREATE INDEX IF NOT EXISTS idx_games_user ON games(user_id)');
+        this.db.exec(`
+            CREATE INDEX IF NOT EXISTS idx_games_user ON games(user_id);
+
+            CREATE TABLE IF NOT EXISTS game_analyses (
+                game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+                fingerprint TEXT NOT NULL,
+                analysis TEXT NOT NULL,
+                updated_at DATETIME
+            );
+        `);
     }
 
     close() {
@@ -567,6 +576,42 @@ export class ChessDb {
                       .prepare('DELETE FROM games WHERE id = ? AND user_id = ?')
                       .run(Number(id), Number(userId));
         return Number(info.changes) > 0;
+    }
+
+    getGameAnalysis(gameId) {
+        const row = this.db
+            .prepare('SELECT * FROM game_analyses WHERE game_id = ?')
+            .get(Number(gameId));
+        if (!row) return null;
+        let analysis = null;
+        try {
+            const parsed = JSON.parse(row.analysis);
+            analysis = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+        } catch {
+            analysis = null;
+        }
+        if (!analysis) return null;
+        return {
+            game_id: Number(row.game_id),
+            fingerprint: row.fingerprint,
+            analysis,
+            updated_at: row.updated_at,
+        };
+    }
+
+    saveGameAnalysis(gameId, fingerprint, analysis) {
+        const now = nowSql();
+        this.db
+            .prepare(
+                `INSERT INTO game_analyses (game_id, fingerprint, analysis, updated_at)
+                 VALUES (?, ?, ?, ?)
+                 ON CONFLICT(game_id) DO UPDATE SET
+                    fingerprint = excluded.fingerprint,
+                    analysis = excluded.analysis,
+                    updated_at = excluded.updated_at`,
+            )
+            .run(Number(gameId), String(fingerprint), JSON.stringify(analysis ?? {}), now);
+        return this.getGameAnalysis(gameId);
     }
 
     listMessages(gameId) {

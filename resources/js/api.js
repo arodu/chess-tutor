@@ -111,6 +111,9 @@ export const api = {
     createGame: (payload) => request('/api/games', { method: 'POST', body: payload }),
     updateGame: (id, payload) => request(`/api/games/${id}`, { method: 'PATCH', body: payload }),
     deleteGame: (id) => request(`/api/games/${id}`, { method: 'DELETE' }),
+    getGameAnalysis: (id) => request(`/api/games/${id}/analysis`),
+    analyzeGame: (id) =>
+        request(`/api/games/${id}/analysis`, { method: 'POST', body: {}, retries: 0 }),
     analyze: (payload) =>
         request('/api/analyze', { method: 'POST', body: payload, retries: 2 }),
     hint: (payload) => request('/api/tutor/hint', { method: 'POST', body: payload, retries: 2 }),

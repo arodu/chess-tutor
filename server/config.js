@@ -67,6 +67,7 @@ export function loadConfig(env = process.env) {
                 '/usr/bin/stockfish',
             ],
             analysisDepth: intEnv(env, 'CHESS_ANALYSIS_DEPTH', 12),
+            gameAnalysisDepth: intEnv(env, 'CHESS_GAME_ANALYSIS_DEPTH', 10),
             engineTimeout: intEnv(env, 'CHESS_ENGINE_TIMEOUT', 25),
         },
         llm: {

@@ -27,6 +27,7 @@ test('loadConfig uses defaults and parses environment overrides', () => {
         },
     });
     assert.equal(defaults.stockfish.analysisDepth, 12);
+    assert.equal(defaults.stockfish.gameAnalysisDepth, 10);
     assert.equal(defaults.stockfish.engineTimeout, 25);
     assert.equal(defaults.llm.model, 'fast');
     assert.equal(defaults.llm.visionModel, 'vision');
@@ -38,6 +39,7 @@ test('loadConfig uses defaults and parses environment overrides', () => {
         DB_PATH: '/tmp/custom.sqlite',
         STOCKFISH_PATH: '/opt/stockfish',
         CHESS_ANALYSIS_DEPTH: '16',
+        CHESS_GAME_ANALYSIS_DEPTH: '12',
         CHESS_ENGINE_TIMEOUT: '30',
         LLM_BASE_URL: 'http://llm.test/v1',
         LLM_API_KEY: 'key',
@@ -79,6 +81,7 @@ test('loadConfig uses defaults and parses environment overrides', () => {
     assert.equal(custom.dbPath, '/tmp/custom.sqlite');
     assert.equal(custom.stockfish.path, '/opt/stockfish');
     assert.equal(custom.stockfish.analysisDepth, 16);
+    assert.equal(custom.stockfish.gameAnalysisDepth, 12);
     assert.equal(custom.stockfish.engineTimeout, 30);
     assert.equal(custom.llm.baseUrl, 'http://llm.test/v1');
     assert.equal(custom.llm.apiKey, 'key');

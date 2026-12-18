@@ -38,6 +38,7 @@ const messages = {
         'validation.invalid_game_url': 'Enter a valid Lichess game URL or 8-character game ID.',
         'validation.invalid_result': 'Invalid result filter.',
         'validation.invalid_settings': 'Settings are invalid.',
+        'validation.no_moves': 'The game has no moves to analyze.',
         'auth.required': 'Authentication required.',
         'auth.invalid_credentials': 'Incorrect email or password.',
         'auth.registration_disabled': 'Registration is disabled on this server.',
@@ -80,6 +81,10 @@ const messages = {
         'stockfish.comm_failed': 'Could not communicate with Stockfish.',
         'stockfish.exited': 'Stockfish exited unexpectedly.',
         'game.already_over': 'The game is already over; no moves available.',
+        'game_analysis.system_prompt':
+            'You are a chess coach reviewing a complete game for a student. Always answer in clear, friendly, concise English.\nUse algebraic notation (SAN) and base your review only on the provided engine analysis and statistics. Do not invent moves or evaluations.\nWrite a short, encouraging review (maximum 2 short paragraphs or 4 bullet points): mention the opening/plan, the key turning points and one practical lesson for each side. Do not use markdown headings.',
+        'game_analysis.task':
+            'Players: {white} vs {black}. Result: {result}. Opening: {opening}.\nAccuracy (weighted by move classification): White {white_accuracy}%, Black {black_accuracy}%.\nMove classifications: White {white_counts}; Black {black_counts}.\nKey moments:\n{key_moments}\n\nWrite the game review in English.',
         'engine.no_legal_move': 'The engine could not find a legal move.',
         'engine.apply_failed': 'Could not apply the engine move.',
         'move.illegal': 'The move is not legal in the given position.',
@@ -235,6 +240,7 @@ Respond ONLY with a valid JSON object, without markdown, with this exact shape:
         'validation.invalid_game_url': 'Ingresa una URL de partida de Lichess o un ID de 8 caracteres válido.',
         'validation.invalid_result': 'Filtro de resultado inválido.',
         'validation.invalid_settings': 'La configuración no es válida.',
+        'validation.no_moves': 'La partida no tiene jugadas para analizar.',
         'auth.required': 'Se requiere iniciar sesión.',
         'auth.invalid_credentials': 'Email o contraseña incorrectos.',
         'auth.registration_disabled': 'El registro está deshabilitado en este servidor.',
@@ -277,6 +283,10 @@ Respond ONLY with a valid JSON object, without markdown, with this exact shape:
         'stockfish.comm_failed': 'No se pudo comunicar con Stockfish.',
         'stockfish.exited': 'Stockfish terminó inesperadamente.',
         'game.already_over': 'La partida ya terminó; no hay jugadas disponibles.',
+        'game_analysis.system_prompt':
+            'Sos un entrenador de ajedrez que revisa una partida completa para un estudiante. Respondé siempre en español claro, amable y conciso.\nUsá notación algebraica (SAN) y basate solo en el análisis del motor y las estadísticas proporcionadas. No inventes jugadas ni evaluaciones.\nEscribí una revisión breve y alentadora (máximo 2 párrafos cortos o 4 vinetas): mencioná la apertura o el plan, los momentos clave y una lección práctica para cada bando. No uses títulos ni markdown.',
+        'game_analysis.task':
+            'Jugadores: {white} vs {black}. Resultado: {result}. Apertura: {opening}.\nPrecisión (ponderada por clasificación de jugadas): Blancas {white_accuracy}%, Negras {black_accuracy}%.\nClasificación de jugadas: Blancas {white_counts}; Negras {black_counts}.\nMomentos clave:\n{key_moments}\n\nEscribí la revisión de la partida en español.',
         'engine.no_legal_move': 'El motor no encontró una jugada legal.',
         'engine.apply_failed': 'No se pudo aplicar la jugada del motor.',
         'move.illegal': 'La jugada no es legal en la posición indicada.',

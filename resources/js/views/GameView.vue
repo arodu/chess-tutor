@@ -43,6 +43,7 @@ import {
 import AnalysisPanel from '../components/AnalysisPanel.vue';
 import ChessBoard from '../components/ChessBoard.vue';
 import EvalBar from '../components/EvalBar.vue';
+import GameAnalysisPanel from '../components/GameAnalysisPanel.vue';
 import MovesPanel from '../components/MovesPanel.vue';
 import PlayerBar from '../components/PlayerBar.vue';
 import PuzzlePanel from '../components/PuzzlePanel.vue';
@@ -290,6 +291,10 @@ const fen = computed(() => {
 });
 const latestFen = computed(() =>
     mainMoves.value.length ? mainMoves.value[mainMoves.value.length - 1].fen_after : initialFen.value,
+);
+const isMainGameOver = computed(() => positionStatus(latestFen.value).gameOver);
+const hasReview = computed(
+    () => isMainGameOver.value || Boolean(gameMetadata.value.result),
 );
 const lastMove = computed(() => {
     if (viewIndex.value === 0) return null;
@@ -975,6 +980,11 @@ function switchLine(lineId) {
     if (game.value?.mode === 'engine') {
         maybeEngineMove();
     }
+}
+
+function selectReviewMove(ply) {
+    if (activeLineId.value !== 'main') switchLine('main');
+    goToView(ply);
 }
 
 function popActiveMove() {
@@ -1691,6 +1701,14 @@ async function deleteGame() {
                     :variations="variations"
                     :active-line-id="activeLineId"
                     @switch-line="switchLine"
+                />
+
+                <GameAnalysisPanel
+                    v-if="hasReview && !isPuzzle && game?.id && mainMoves.length"
+                    :game-id="game.id"
+                    :moves-count="mainMoves.length"
+                    :llm-available="llmAvailable"
+                    @select-move="selectReviewMove"
                 />
                 </div>
             </section>
