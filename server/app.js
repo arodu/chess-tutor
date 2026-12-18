@@ -395,6 +395,7 @@ export function createApp(options = {}) {
                 user_message: userMessage,
                 assistant_message: assistantMessage,
                 source: result.source,
+                analysis: result.analysis ?? null,
             });
         }),
     );
@@ -661,6 +662,7 @@ export function createApp(options = {}) {
                 user_message: { role: 'user', content: message, fen },
                 assistant_message: { role: 'assistant', content: result.content, fen },
                 source: result.source,
+                analysis: result.analysis ?? null,
             });
         }),
     );

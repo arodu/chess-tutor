@@ -217,6 +217,8 @@ test('chat uses the local engine fallback and persists messages', async (t) => {
     assert.equal(chat.data.user_message.content, '¿Qué debería mover?');
     assert.equal(chat.data.assistant_message.role, 'assistant');
     assert.match(chat.data.assistant_message.content, /The conversational AI tutor is not configured/);
+    assert.equal(typeof chat.data.analysis.eval_white.value, 'number');
+    assert.ok(Array.isArray(chat.data.analysis.lines));
 
     const show = await ctx.request(`/api/games/${gameId}`);
     assert.equal(show.data.messages.length, 2);
@@ -276,6 +278,9 @@ test('hint levels progress from concept to exact move', async (t) => {
     assert.equal(level1.data.move, null);
     assert.equal(level1.data.source, 'engine');
     assert.match(level1.data.text, /^Hint:/);
+    assert.ok(level1.data.analysis);
+    assert.equal(typeof level1.data.analysis.eval_white.value, 'number');
+    assert.ok(level1.data.analysis.lines.length > 0);
 
     const level2 = await ctx.request('/api/tutor/hint', {
         method: 'POST',
@@ -886,6 +891,8 @@ test('loads the daily puzzle without saving a game', async (t) => {
     assert.equal(chat.data.user_message.content, 'What should I move?');
     assert.equal(chat.data.assistant_message.role, 'assistant');
     assert.equal(chat.data.assistant_message.content.length > 0, true);
+    assert.ok(chat.data.analysis);
+    assert.ok(Array.isArray(chat.data.analysis.lines));
     assert.equal((await ctx.request('/api/games')).data.length, 0);
 });
 

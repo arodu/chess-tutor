@@ -80,7 +80,11 @@ function toggleLine(index) {
         <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
             <div class="text-2xl font-bold tabular-nums" :class="evalTextClass">{{ evalLabel }}</div>
             <div class="text-[11px] leading-snug text-[var(--muted)]">
-                {{ describeEval(evalWhite, evalTurn, t) || t('game.evalFallback') }}<br />
+                {{
+                    evalWhite
+                        ? describeEval(evalWhite, evalTurn, t) || t('game.evalFallback')
+                        : t('game.noAnalysis')
+                }}<br />
                 {{ t('game.turn') }} {{ turnLabel }}
             </div>
             <div class="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
@@ -105,10 +109,23 @@ function toggleLine(index) {
                     @click="emit('manual-analyze')"
                 >
                     <Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
-                    {{ t('game.analyzeDeeply') }}
+                    {{
+                        analyzing
+                            ? t('game.analyzing')
+                            : analysis
+                              ? t('game.analysisAgain')
+                              : t('game.analyzePosition')
+                    }}
                 </button>
             </div>
         </div>
+
+        <p
+            v-if="!analysis && !analyzing"
+            class="mt-3 rounded-lg border border-dashed border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 text-xs text-[var(--muted)]"
+        >
+            {{ t('game.analysisEmpty') }}
+        </p>
 
         <div
             v-if="candidateLines.length"

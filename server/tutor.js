@@ -129,6 +129,7 @@ export class TutorService {
             eval_white: analysis.eval_white,
             turn: analysis.turn,
             source,
+            analysis,
         };
     }
 
@@ -285,7 +286,7 @@ export class TutorService {
             reply = this.fallbackChatAnswer(analysis, lang);
         }
 
-        return { content: reply, source };
+        return { content: reply, source, analysis };
     }
 
     async callLlm(messages, maxTokens, temperature, lang = 'en') {

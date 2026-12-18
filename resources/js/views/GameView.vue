@@ -74,7 +74,7 @@ const highlights = ref([]);
 const showCandidateArrows = ref(false);
 const activeFeedbackId = ref(null);
 const analysis = ref(null);
-const lastEval = ref(null);
+const analysisCache = new Map();
 const analyzing = ref(false);
 const hint = ref(null);
 const hintLevel = ref(0);
@@ -353,13 +353,9 @@ const engineTurn = computed(() => {
     return turnColor !== userColor.value;
 });
 
-const evalWhite = computed(
-    () => analysis.value?.eval_white ?? lastEval.value?.evalWhite ?? null,
-);
-const evalTurn = computed(
-    () => analysis.value?.turn ?? lastEval.value?.turn ?? status.value.turn,
-);
-const evalLabel = computed(() => formatEval(evalWhite.value, evalTurn.value));
+const evalWhite = computed(() => analysis.value?.eval_white ?? null);
+const evalTurn = computed(() => analysis.value?.turn ?? status.value.turn);
+const evalLabel = computed(() => (evalWhite.value ? formatEval(evalWhite.value, evalTurn.value) : '—'));
 const evalTextClass = computed(() => {
     if (!evalWhite.value) return 'text-[var(--ink-muted)]';
     const pawns = evalWhiteToPawns(evalWhite.value, evalTurn.value);
@@ -440,7 +436,9 @@ function feedbackItemFromMove(move) {
 async function load() {
     loading.value = true;
     loadError.value = '';
-    lastEval.value = null;
+    analysis.value = null;
+    analysisCache.clear();
+    analyzing.value = false;
     const healthPromise = api.health().catch(() => null);
     const applyHealth = (healthData) => {
         if (healthData && typeof healthData.llm_available === 'boolean') {
@@ -519,7 +517,6 @@ async function load() {
 
         loading.value = false;
         scrollFeed();
-        autoAnalyze();
         if (game.value.mode === 'engine') {
             await maybeEngineMove();
         }
@@ -553,19 +550,21 @@ function classArrowColor(classification) {
 
 let analysisSeq = 0;
 
-async function runAnalysis(depth = 12, multipv = 3, reportError = false) {
+async function runAnalysis(depth = 12, multipv = 3, reportError = false, force = false) {
     if (!game.value) return;
-    const seq = ++analysisSeq;
     const targetFen = fen.value;
+    if (!force && analysisCache.has(targetFen)) {
+        analysis.value = analysisCache.get(targetFen);
+        analyzing.value = false;
+        return;
+    }
+    const seq = ++analysisSeq;
     analyzing.value = true;
     try {
         const res = await api.analyze({ fen: targetFen, depth, multipv });
         if (seq === analysisSeq && targetFen === fen.value) {
             analysis.value = res;
-            lastEval.value = {
-                evalWhite: res.eval_white ?? null,
-                turn: res.turn ?? null,
-            };
+            analysisCache.set(targetFen, res);
         }
     } catch (e) {
         if (reportError) {
@@ -578,14 +577,9 @@ async function runAnalysis(depth = 12, multipv = 3, reportError = false) {
     }
 }
 
-function autoAnalyze() {
-    if (!game.value) return;
-    runAnalysis(12, 3, false);
-}
-
 function manualAnalyze() {
     actionError.value = '';
-    runAnalysis(16, 3, true);
+    runAnalysis(12, 3, true, true);
 }
 
 let saveQueue = Promise.resolve();
@@ -712,7 +706,6 @@ async function applyPuzzleLineMove(index) {
 function markPuzzleSolved() {
     puzzleState.value = { ...puzzleState.value, status: 'solved', busy: false, wrong: false };
     resetBoardOverlays();
-    autoAnalyze();
 }
 
 async function onPuzzleBoardMove(payload) {
@@ -761,7 +754,6 @@ async function onBoardMove(payload) {
 
     const entry = placeMove(payload);
     await persistState();
-    autoAnalyze();
 
     if (isUserMove && feedbackEnabled.value && llmAvailable.value) {
         evaluateMove(fenBefore, entry, historyBefore);
@@ -847,7 +839,6 @@ async function maybeEngineMove() {
         analysis.value = null;
         playMoveSound(entry);
         await persistState();
-        autoAnalyze();
     } catch (e) {
         actionError.value = t('game.engineMoveError', { message: e.message });
     } finally {
@@ -859,6 +850,10 @@ watch(analysis, () => {
     if (showCandidateArrows.value) {
         arrows.value = candidateArrows.value;
     }
+});
+
+watch(fen, (nextFen) => {
+    analysis.value = analysisCache.get(nextFen) || null;
 });
 
 function toggleCandidateArrows() {
@@ -907,14 +902,19 @@ function toggleFeedbackArrows(item) {
 async function requestHint() {
     if (!game.value || isGameOver.value || hintLoading.value) return;
     actionError.value = '';
+    const targetFen = fen.value;
     const nextLevel = hintLevel.value >= 3 ? 1 : hintLevel.value + 1;
     hintLoading.value = true;
     try {
         const res = await api.hint({
-            fen: fen.value,
+            fen: targetFen,
             level: nextLevel,
             move_history: moves.value.slice(0, viewIndex.value).map((m) => m.san).slice(-16),
         });
+        if (res.analysis && targetFen === fen.value) {
+            analysis.value = res.analysis;
+            analysisCache.set(targetFen, res.analysis);
+        }
         hintLevel.value = res.level;
         const hintDescription = res.move
             ? describeLine(fen.value, [res.move.uci], 1, t, locale.value)[0]?.plain || null
@@ -944,7 +944,6 @@ function goToView(index) {
     viewIndex.value = clamped;
     resetBoardOverlays();
     analysis.value = null;
-    autoAnalyze();
     if (clamped === moves.value.length && game.value?.mode === 'engine') {
         maybeEngineMove();
     }
@@ -973,7 +972,6 @@ function switchLine(lineId) {
     viewIndex.value = moves.value.length;
     resetBoardOverlays();
     analysis.value = null;
-    autoAnalyze();
     if (game.value?.mode === 'engine') {
         maybeEngineMove();
     }
@@ -1041,7 +1039,6 @@ async function undoMove() {
     }
 
     await persistState();
-    autoAnalyze();
     if (game.value.mode === 'engine') {
         await maybeEngineMove();
     }
@@ -1060,14 +1057,19 @@ async function sendChat() {
     scrollFeed();
 
     try {
+        const targetFen = fen.value;
         const payload = {
             message,
-            fen: fen.value,
+            fen: targetFen,
             move_history: moves.value.slice(0, viewIndex.value).map((m) => m.san).slice(-16),
         };
         const res = isPuzzle.value
             ? await api.chatEphemeral(payload)
             : await api.chat(game.value.id, payload);
+        if (res.analysis && targetFen === fen.value) {
+            analysis.value = res.analysis;
+            analysisCache.set(targetFen, res.analysis);
+        }
         const index = feed.value.findIndex((item) => item.id === tempId);
         if (index !== -1) {
             feed.value[index].id = res.user_message?.id ?? tempId;
@@ -1629,7 +1631,7 @@ async function deleteGame() {
                 </div>
                 <div class="flex items-stretch gap-2">
                     <EvalBar
-                        v-if="!isPuzzle || puzzleState.status === 'solved'"
+                        v-if="analysis && (!isPuzzle || puzzleState.status === 'solved')"
                         :eval-white="evalWhite"
                         :turn="evalTurn"
                         :orientation="boardOrientation"
