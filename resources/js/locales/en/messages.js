@@ -465,6 +465,7 @@ export default {
         analyzing: 'Analyzing…',
         depth: 'Depth {depth}',
         noAnalysis: 'No analysis',
+        evalBarTitle: 'White win probability: {value}%',
         analysisEmpty: 'No analysis yet. Request an analysis of this position whenever you want.',
         analyzePosition: 'Analyze position',
         analysisAgain: 'Analyze again',

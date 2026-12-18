@@ -1771,7 +1771,7 @@ async function deleteGame() {
                 </div>
                 <div class="flex items-stretch gap-2">
                     <EvalBar
-                        v-if="analysis && (!isPuzzle || puzzleState.status === 'solved')"
+                        v-if="!isPuzzle || puzzleState.status === 'solved'"
                         :eval-white="evalWhite"
                         :turn="evalTurn"
                         :orientation="boardOrientation"
