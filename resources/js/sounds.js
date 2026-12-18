@@ -1,12 +1,11 @@
 import { positionStatus } from './chessUtils.js';
 
-const AudioContextCtor =
-    typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : null;
-
 let audioCtx = null;
 let masterGain = null;
 
 function getContext() {
+    if (typeof window === 'undefined') return null;
+    const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextCtor) return null;
     try {
         if (!audioCtx) {
