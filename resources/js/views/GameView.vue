@@ -47,9 +47,11 @@ import GameAnalysisPanel from '../components/GameAnalysisPanel.vue';
 import MovesPanel from '../components/MovesPanel.vue';
 import PlayerBar from '../components/PlayerBar.vue';
 import PuzzlePanel from '../components/PuzzlePanel.vue';
+import ReviewPlayer from '../components/ReviewPlayer.vue';
 import TutorPanel from '../components/TutorPanel.vue';
 import VariationsPanel from '../components/VariationsPanel.vue';
 import { formatMetadataDate } from '../metadata';
+import { isReviewKeyMove, reviewPlaybackStep } from '../reviewPlayback';
 import { settings } from '../settings';
 import { playSound, soundForMove, unlockAudio } from '../sounds';
 import { getBoardTheme } from '../themes/boards';
@@ -77,6 +79,11 @@ const activeFeedbackId = ref(null);
 const analysis = ref(null);
 const analysisCache = new Map();
 const analyzing = ref(false);
+const reviewAnalysis = ref(null);
+const reviewPlaying = ref(false);
+const reviewKeyPly = ref(null);
+const reviewSpeed = ref(1500);
+let reviewTimer = null;
 const hint = ref(null);
 const hintLevel = ref(0);
 const hintLoading = ref(false);
@@ -338,6 +345,7 @@ const bottomPlayer = computed(() => boardPlayer(boardOrientation.value));
 
 const movable = computed(() => {
     if (!game.value || engineThinking.value) return 'none';
+    if (reviewPlaying.value || reviewKeyPly.value !== null) return 'none';
     if (isPuzzle.value) {
         if (puzzleState.value.status !== 'playing' || puzzleState.value.busy) return 'none';
         return 'both';
@@ -415,6 +423,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+    clearReviewTimer();
     document.removeEventListener('click', onDownloadOutsideClick);
     document.removeEventListener('keydown', onDownloadKeydown);
 });
@@ -441,6 +450,8 @@ function feedbackItemFromMove(move) {
 async function load() {
     loading.value = true;
     loadError.value = '';
+    stopReviewPlayback();
+    reviewAnalysis.value = null;
     analysis.value = null;
     analysisCache.clear();
     analyzing.value = false;
@@ -744,6 +755,7 @@ async function onPuzzleBoardMove(payload) {
 }
 
 async function onBoardMove(payload) {
+    stopReviewPlayback();
     if (isPuzzle.value) {
         await onPuzzleBoardMove(payload);
         return;
@@ -811,6 +823,7 @@ async function evaluateMove(fenBefore, moveEntry, historyBefore) {
 
 async function maybeEngineMove() {
     if (isPuzzle.value || !game.value || game.value.mode !== 'engine') return;
+    if (reviewPlaying.value || reviewKeyPly.value !== null) return;
     if (isViewingHistory.value || engineThinking.value || !engineTurn.value) return;
 
     engineThinking.value = true;
@@ -942,14 +955,128 @@ async function requestHint() {
     }
 }
 
-function goToView(index) {
+function clearReviewTimer() {
+    if (reviewTimer !== null) {
+        clearTimeout(reviewTimer);
+        reviewTimer = null;
+    }
+}
+
+function stopReviewPlayback({ clearOverlays = true } = {}) {
+    clearReviewTimer();
+    const wasActive = reviewPlaying.value || reviewKeyPly.value !== null;
+    reviewPlaying.value = false;
+    reviewKeyPly.value = null;
+    if (wasActive && clearOverlays) {
+        arrows.value = [];
+        highlights.value = [];
+    }
+}
+
+function showReviewKeyOverlays(move) {
+    const best = move?.best_move;
+    if (best?.uci && best.uci.length >= 4) {
+        arrows.value = [
+            {
+                from: best.uci.slice(0, 2),
+                to: best.uci.slice(2, 4),
+                color: '#22c55e',
+                label: '1',
+            },
+        ];
+    } else {
+        arrows.value = [];
+    }
+    highlights.value = [];
+}
+
+function scheduleReviewStep() {
+    clearReviewTimer();
+    reviewTimer = setTimeout(() => {
+        reviewTimer = null;
+        advanceReviewPlayback();
+    }, reviewSpeed.value);
+}
+
+function advanceReviewPlayback() {
+    if (!reviewPlaying.value || !reviewAnalysis.value) return;
+    const step = reviewPlaybackStep(reviewAnalysis.value, viewIndex.value);
+    if (step.finished && step.nextPly <= viewIndex.value) {
+        stopReviewPlayback();
+        return;
+    }
+    goToView(step.nextPly, { fromPlayback: true });
+    const move = reviewAnalysis.value.moves?.[step.nextPly - 1];
+    if (step.key && isReviewKeyMove(move)) {
+        reviewPlaying.value = false;
+        reviewKeyPly.value = step.nextPly;
+        showReviewKeyOverlays(move);
+        return;
+    }
+    if (step.finished) {
+        stopReviewPlayback();
+        return;
+    }
+    scheduleReviewStep();
+}
+
+function startReviewPlayback() {
+    if (!reviewAnalysis.value) return;
+    clearReviewTimer();
+    reviewKeyPly.value = null;
+    if (activeLineId.value !== 'main') {
+        activeLineId.value = 'main';
+        resetBoardOverlays();
+        viewIndex.value = 0;
+    } else if (viewIndex.value >= moves.value.length) {
+        resetBoardOverlays();
+        viewIndex.value = 0;
+    }
+    arrows.value = [];
+    highlights.value = [];
+    reviewPlaying.value = true;
+    scheduleReviewStep();
+}
+
+function pauseReviewPlayback() {
+    clearReviewTimer();
+    reviewPlaying.value = false;
+}
+
+function continueReviewPlayback() {
+    if (!reviewAnalysis.value) return;
+    reviewKeyPly.value = null;
+    arrows.value = [];
+    highlights.value = [];
+    if (viewIndex.value >= moves.value.length) {
+        stopReviewPlayback();
+        return;
+    }
+    reviewPlaying.value = true;
+    scheduleReviewStep();
+}
+
+function setReviewSpeed(speed) {
+    const value = Number(speed);
+    if (!Number.isFinite(value) || value <= 0) return;
+    reviewSpeed.value = value;
+    if (reviewPlaying.value) scheduleReviewStep();
+}
+
+function onReviewAnalysisChange(value) {
+    stopReviewPlayback();
+    reviewAnalysis.value = value || null;
+}
+
+function goToView(index, { fromPlayback = false } = {}) {
+    if (!fromPlayback) stopReviewPlayback();
     if (isPuzzle.value && puzzleState.value.status !== 'solved') return;
     const clamped = Math.max(0, Math.min(moves.value.length, index));
     if (clamped === viewIndex.value) return;
     viewIndex.value = clamped;
     resetBoardOverlays();
     analysis.value = null;
-    if (clamped === moves.value.length && game.value?.mode === 'engine') {
+    if (!fromPlayback && clamped === moves.value.length && game.value?.mode === 'engine') {
         maybeEngineMove();
     }
 }
@@ -973,6 +1100,7 @@ function goLast() {
 function switchLine(lineId) {
     if (lineId === activeLineId.value) return;
     if (lineId !== 'main' && !variations.value.some((item) => item.id === lineId)) return;
+    stopReviewPlayback();
     activeLineId.value = lineId;
     viewIndex.value = moves.value.length;
     resetBoardOverlays();
@@ -983,6 +1111,7 @@ function switchLine(lineId) {
 }
 
 function selectReviewMove(ply) {
+    stopReviewPlayback();
     if (activeLineId.value !== 'main') switchLine('main');
     goToView(ply);
 }
@@ -1024,6 +1153,7 @@ function fenAfterList(list) {
 
 async function undoMove() {
     if (!game.value || !moves.value.length || engineThinking.value) return;
+    stopReviewPlayback();
     actionError.value = '';
 
     let guard = 0;
@@ -1709,6 +1839,21 @@ async function deleteGame() {
                     :moves-count="mainMoves.length"
                     :llm-available="llmAvailable"
                     @select-move="selectReviewMove"
+                    @analysis-change="onReviewAnalysisChange"
+                />
+
+                <ReviewPlayer
+                    v-if="reviewAnalysis"
+                    :analysis="reviewAnalysis"
+                    :current-ply="viewIndex"
+                    :key-ply="reviewKeyPly"
+                    :playing="reviewPlaying"
+                    :speed="reviewSpeed"
+                    @play="startReviewPlayback"
+                    @pause="pauseReviewPlayback"
+                    @continue="continueReviewPlayback"
+                    @stop="stopReviewPlayback()"
+                    @change-speed="setReviewSpeed"
                 />
                 </div>
             </section>
