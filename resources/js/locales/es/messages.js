@@ -553,6 +553,8 @@ export default {
         promotionTitle: 'Promocionar a',
     },
     gameAnalysis: {
+        positionTab: 'Posición',
+        gameTab: 'Partida',
         title: 'Análisis de la partida',
         movesCount: '{count} jugadas analizadas',
         loadingCached: 'Cargando análisis…',

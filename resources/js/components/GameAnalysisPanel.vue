@@ -126,7 +126,7 @@ watch(
 </script>
 
 <template>
-    <div class="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
+    <div class="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
                 {{ t('gameAnalysis.title') }}

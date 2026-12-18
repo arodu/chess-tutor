@@ -72,7 +72,7 @@ function formatSan(san) {
 </script>
 
 <template>
-    <div class="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
+    <div class="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
                 <button

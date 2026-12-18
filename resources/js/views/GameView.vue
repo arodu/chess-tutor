@@ -102,6 +102,7 @@ const titleInput = ref('');
 const titleInputEl = ref(null);
 const savingTitle = ref(false);
 const mobilePanel = ref('analysis');
+const analysisView = ref('position');
 
 const analysisPanelVisible = computed(() => !isPuzzle.value || puzzleState.value.status === 'solved');
 const puzzleData = ref(null);
@@ -303,6 +304,13 @@ const isMainGameOver = computed(() => positionStatus(latestFen.value).gameOver);
 const hasReview = computed(
     () => isMainGameOver.value || Boolean(gameMetadata.value.result),
 );
+const canReviewGame = computed(
+    () =>
+        hasReview.value &&
+        !isPuzzle.value &&
+        Boolean(game.value?.id) &&
+        mainMoves.value.length > 0,
+);
 const lastMove = computed(() => {
     if (viewIndex.value === 0) return null;
     const move = moves.value[viewIndex.value - 1];
@@ -455,6 +463,7 @@ async function load() {
     analysis.value = null;
     analysisCache.clear();
     analyzing.value = false;
+    analysisView.value = 'position';
     const healthPromise = api.health().catch(() => null);
     const applyHealth = (healthData) => {
         if (healthData && typeof healthData.llm_available === 'boolean') {
@@ -1067,6 +1076,14 @@ function onReviewAnalysisChange(value) {
     stopReviewPlayback();
     reviewAnalysis.value = value || null;
 }
+
+watch(canReviewGame, (available) => {
+    if (available) {
+        analysisView.value = 'game';
+    } else if (analysisView.value === 'game') {
+        analysisView.value = 'position';
+    }
+});
 
 function goToView(index, { fromPlayback = false } = {}) {
     if (!fromPlayback) stopReviewPlayback();
@@ -1832,29 +1849,6 @@ async function deleteGame() {
                     :active-line-id="activeLineId"
                     @switch-line="switchLine"
                 />
-
-                <GameAnalysisPanel
-                    v-if="hasReview && !isPuzzle && game?.id && mainMoves.length"
-                    :game-id="game.id"
-                    :moves-count="mainMoves.length"
-                    :llm-available="llmAvailable"
-                    @select-move="selectReviewMove"
-                    @analysis-change="onReviewAnalysisChange"
-                />
-
-                <ReviewPlayer
-                    v-if="reviewAnalysis"
-                    :analysis="reviewAnalysis"
-                    :current-ply="viewIndex"
-                    :key-ply="reviewKeyPly"
-                    :playing="reviewPlaying"
-                    :speed="reviewSpeed"
-                    @play="startReviewPlayback"
-                    @pause="pauseReviewPlayback"
-                    @continue="continueReviewPlayback"
-                    @stop="stopReviewPlayback()"
-                    @change-speed="setReviewSpeed"
-                />
                 </div>
             </section>
 
@@ -1893,28 +1887,90 @@ async function deleteGame() {
                     </button>
                 </div>
 
-                <AnalysisPanel
+                <div
                     v-if="analysisPanelVisible"
-                    :class="mobilePanel === 'analysis' ? 'block' : 'hidden lg:block'"
-                    :analysis="analysis"
-                    :analyzing="analyzing"
-                    :eval-white="evalWhite"
-                    :eval-turn="evalTurn"
-                    :eval-label="evalLabel"
-                    :eval-text-class="evalTextClass"
-                    :candidate-lines="candidateLines"
-                    :has-candidate-arrows="candidateArrows.length > 0"
-                    :show-candidate-arrows="showCandidateArrows"
-                    :hint="hint"
-                    :hint-loading="hintLoading"
-                    :hint-button-label="hintButtonLabel"
-                    :is-game-over="isGameOver"
-                    :banner="banner"
-                    :turn-label="turnLabel"
-                    @toggle-arrows="toggleCandidateArrows"
-                    @manual-analyze="manualAnalyze"
-                    @request-hint="requestHint"
-                />
+                    :class="mobilePanel === 'analysis' ? 'block space-y-3' : 'hidden lg:block space-y-3'"
+                >
+                    <div
+                        v-if="canReviewGame"
+                        class="grid grid-cols-2 gap-1 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] p-1"
+                        role="group"
+                        :aria-label="t('game.analysisTitle')"
+                    >
+                        <button
+                            type="button"
+                            class="inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+                            :class="
+                                analysisView === 'position'
+                                    ? 'bg-[var(--surface)] text-[var(--ink-strong)] ring-1 ring-inset ring-[var(--line)]'
+                                    : 'text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
+                            "
+                            :aria-pressed="analysisView === 'position'"
+                            @click="analysisView = 'position'"
+                        >
+                            {{ t('gameAnalysis.positionTab') }}
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+                            :class="
+                                analysisView === 'game'
+                                    ? 'bg-[var(--surface)] text-[var(--ink-strong)] ring-1 ring-inset ring-[var(--line)]'
+                                    : 'text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
+                            "
+                            :aria-pressed="analysisView === 'game'"
+                            @click="analysisView = 'game'"
+                        >
+                            {{ t('gameAnalysis.gameTab') }}
+                        </button>
+                    </div>
+
+                    <AnalysisPanel
+                        v-if="!canReviewGame || analysisView === 'position'"
+                        :analysis="analysis"
+                        :analyzing="analyzing"
+                        :eval-white="evalWhite"
+                        :eval-turn="evalTurn"
+                        :eval-label="evalLabel"
+                        :eval-text-class="evalTextClass"
+                        :candidate-lines="candidateLines"
+                        :has-candidate-arrows="candidateArrows.length > 0"
+                        :show-candidate-arrows="showCandidateArrows"
+                        :hint="hint"
+                        :hint-loading="hintLoading"
+                        :hint-button-label="hintButtonLabel"
+                        :is-game-over="isGameOver"
+                        :banner="banner"
+                        :turn-label="turnLabel"
+                        @toggle-arrows="toggleCandidateArrows"
+                        @manual-analyze="manualAnalyze"
+                        @request-hint="requestHint"
+                    />
+
+                    <template v-else>
+                        <ReviewPlayer
+                            v-if="reviewAnalysis"
+                            :analysis="reviewAnalysis"
+                            :current-ply="viewIndex"
+                            :key-ply="reviewKeyPly"
+                            :playing="reviewPlaying"
+                            :speed="reviewSpeed"
+                            @play="startReviewPlayback"
+                            @pause="pauseReviewPlayback"
+                            @continue="continueReviewPlayback"
+                            @stop="stopReviewPlayback()"
+                            @change-speed="setReviewSpeed"
+                        />
+
+                        <GameAnalysisPanel
+                            :game-id="game.id"
+                            :moves-count="mainMoves.length"
+                            :llm-available="llmAvailable"
+                            @select-move="selectReviewMove"
+                            @analysis-change="onReviewAnalysisChange"
+                        />
+                    </template>
+                </div>
 
                 <TutorPanel
                     ref="tutorPanel"
