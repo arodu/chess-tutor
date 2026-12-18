@@ -47,6 +47,9 @@ resources/js/
   components/PuzzlePanel.vue     Daily puzzle info, rating, themes and status
   components/AnalysisPanel.vue   Evaluation, best lines, hint controls, result banner
   components/TutorPanel.vue      Move feedback cards, tutor chat feed and composer
+  components/GameAnalysisPanel.vue On-demand full-game review, cached per game
+  components/ReviewPlayer.vue    Guided review playback controls and key-moment callout
+  reviewPlayback.js              Pure helper to step and detect key review moves
   components/AuthScreen.vue      Login/register screen for password mode and Access notice
   components/UserMenu.vue        Current user menu and sign-out
   components/MobileNav.vue       Compact mobile navigation menu

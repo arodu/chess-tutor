@@ -41,9 +41,29 @@ The historical catalog and daily puzzle remain shared.
 
 ## Analysis
 
-Evaluation from White's perspective, evaluation bar, top 3 moves in SAN with
-evaluation and depth, and deep-analysis button. Board arrows show the best moves
-with colors and numbers (1 green, 2 blue, 3 amber).
+Analysis is **on demand**: positions are not analyzed automatically after every
+move, so Stockfish does not compete with its own engine moves and the game flow
+stays fast. The analysis panel starts with no evaluation; use **Analyze
+position** to compute the evaluation from White's perspective, the evaluation
+bar, the top 3 moves in SAN with evaluation and depth, and board arrows for the
+best moves (1 green, 2 blue, 3 amber). Results are cached per position during
+the session. Requesting a hint or asking the tutor uses the same Stockfish
+analysis and fills the panel with it.
+
+When a saved game ends (or when imported metadata records a result), the
+**Game analysis** panel offers an on-demand review of the complete main line:
+accuracy and move classification counts for both sides, key moments that jump
+to the move on the board, and an AI-written summary when the LLM is configured
+(engine metrics are still shown without it). Reviews are cached in SQLite per
+game and invalidated if the main line changes.
+
+The **Review player** steps through the analyzed main line automatically. It
+pauses on inaccuracies, mistakes and blunders for either side, shows a short
+deterministic engine comment with evaluation change and the better move, draws
+an arrow to the best move, and waits for **Continue**. Playback speed is
+configurable; manual navigation, moving a piece, undo or changing lines stops
+the review. The board is locked while the review is playing or paused on a key
+moment.
 
 ## Hints and move feedback
 
