@@ -67,16 +67,6 @@ const badgeClasses = {
                 ></span>
                 {{ player.badge.text }}
             </span>
-            <span
-                class="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset"
-                :class="
-                    player.color === 'black'
-                        ? 'bg-violet-500/10 text-[var(--violet)] ring-violet-500/25'
-                        : 'bg-sky-500/10 text-[var(--accent)] ring-sky-500/25'
-                "
-            >
-                {{ player.colorLabel }}
-            </span>
         </div>
     </div>
 </template>
