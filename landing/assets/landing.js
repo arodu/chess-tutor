@@ -265,7 +265,15 @@
     function initialLanguage() {
         const saved = stored('chess-tutor-landing-lang');
         if (saved === 'es' || saved === 'en') return saved;
-        return (navigator.language || 'es').toLowerCase().startsWith('es') ? 'es' : 'en';
+        const candidates = Array.isArray(navigator.languages) && navigator.languages.length
+            ? navigator.languages
+            : [navigator.language || 'en'];
+        for (const candidate of candidates) {
+            const code = String(candidate || '').toLowerCase();
+            if (code.startsWith('es')) return 'es';
+            if (code.startsWith('en')) return 'en';
+        }
+        return 'en';
     }
 
     let language = initialLanguage();
