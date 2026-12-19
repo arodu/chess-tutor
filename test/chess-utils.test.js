@@ -15,9 +15,11 @@ import {
     evalWhiteToPawns,
     evaluatePosition,
     formatEval,
+    hasThreefoldRepetition,
     localizedSan,
     normalizeFenInput,
     positionStatus,
+    repetitionKey,
     pvToSan,
     relativeTime,
     winProbWhite,
@@ -341,4 +343,21 @@ test('evaluatePosition reports invalid structures, warnings and illegal checks',
     const bishopWarning = evaluatePosition('k7/8/8/8/8/8/PPPPPPP1/K1B3B1 w - - 0 1', keyT);
     assert.equal(bishopWarning.status, 'warning');
     assert.ok(bishopWarning.details.includes('position.warnBishopsDark'));
+});
+
+test('repetition helpers detect threefold repetition ignoring move counters', () => {
+    assert.equal(repetitionKey(''), '');
+    assert.equal(repetitionKey('bad'), '');
+    assert.equal(
+        repetitionKey('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'),
+        'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -',
+    );
+
+    const start = '8/8/8/8/8/8/4k3/4K3 w - - 0 1';
+    const moved = '8/8/8/8/8/8/4k3/4K3 w - - 7 4';
+    const other = '8/8/8/8/8/8/4k3/4K3 b - - 0 1';
+    assert.equal(hasThreefoldRepetition([start, moved]), false);
+    assert.equal(hasThreefoldRepetition([start, other, moved]), false);
+    assert.equal(hasThreefoldRepetition([start, other, moved, other, start]), true);
+    assert.equal(hasThreefoldRepetition(null), false);
 });

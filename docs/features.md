@@ -16,6 +16,17 @@ The top navigation **New game** menu exposes the same creation sources plus
 configured in **Settings → Game**: mode (Stockfish or study), color (white,
 black or random) and Stockfish level.
 
+## Matching and game endings
+
+Games against Stockfish (and local study games) include **Offer draw** and
+**Resign** actions in the game header. Stockfish accepts a draw offer when the
+position is roughly balanced and declines otherwise; study games declare a draw
+immediately. Local endings are stored in game metadata (`result`,
+`termination`) and appear in the game review panel. A draw is also declared
+automatically when the same position occurs three times on the played line
+(threefold repetition), in addition to checkmate, stalemate, insufficient
+material and the fifty-move rule.
+
 ## Users and authentication
 
 Authentication is optional and controlled by `AUTH_MODE`:

@@ -15,7 +15,9 @@ import {
     FileCode,
     FileJson,
     FileText,
+    Flag,
     FlipVertical2,
+    Handshake,
     ImageDown,
     LoaderCircle,
     MessageCircle,
@@ -38,6 +40,7 @@ import {
     engineLevelInfo,
     evalWhiteToPawns,
     formatEval,
+    hasThreefoldRepetition,
     positionStatus,
 } from '../chessUtils';
 import AnalysisPanel from '../components/AnalysisPanel.vue';
@@ -103,6 +106,8 @@ const titleInputEl = ref(null);
 const savingTitle = ref(false);
 const mobilePanel = ref('analysis');
 const analysisView = ref('position');
+const drawOffering = ref(false);
+const localNotice = ref('');
 
 const analysisPanelVisible = computed(() => !isPuzzle.value || puzzleState.value.status === 'solved');
 const puzzleData = ref(null);
@@ -195,6 +200,14 @@ const metadataOpening = computed(() => {
     if (!m.opening && !m.eco) return null;
     if (m.opening && m.eco) return `${m.opening} (${m.eco})`;
     return m.opening || m.eco;
+});
+const metadataTermination = computed(() => {
+    const value = gameMetadata.value.termination;
+    if (!value) return null;
+    if (value === 'resignation') return t('game.terminationResignation');
+    if (value === 'agreement') return t('game.terminationAgreement');
+    if (value === 'threefold') return t('game.terminationThreefold');
+    return value;
 });
 const metadataTime = computed(() => {
     const m = gameMetadata.value;
@@ -300,7 +313,48 @@ const fen = computed(() => {
 const latestFen = computed(() =>
     mainMoves.value.length ? mainMoves.value[mainMoves.value.length - 1].fen_after : initialFen.value,
 );
-const isMainGameOver = computed(() => positionStatus(latestFen.value).gameOver);
+const gameEndType = computed(() => {
+    const value = gameMetadata.value.gameEnd;
+    return ['resignation', 'agreement', 'threefold'].includes(value) ? value : null;
+});
+const localWinner = computed(() => {
+    if (gameMetadata.value.result === '1-0') return 'white';
+    if (gameMetadata.value.result === '0-1') return 'black';
+    return null;
+});
+function lineFens(list, limit = list.length) {
+    return [
+        initialFen.value,
+        ...list
+            .slice(0, limit)
+            .map((move) => move.fen_after)
+            .filter(Boolean),
+    ];
+}
+function buildPositionStatus(fenValue, historyFens, includeLocalEnd) {
+    const base = positionStatus(fenValue);
+    const threefold = hasThreefoldRepetition(historyFens);
+    const localEnd = includeLocalEnd ? gameEndType.value : null;
+    const localDraw = localEnd === 'agreement' || localEnd === 'threefold';
+    return {
+        ...base,
+        draw: base.draw || threefold || localDraw,
+        gameOver: base.gameOver || threefold || Boolean(localEnd),
+        threefold,
+        localEnd,
+    };
+}
+const currentLineFens = computed(() => lineFens(moves.value, viewIndex.value));
+const mainLineFens = computed(() => lineFens(mainMoves.value));
+const isAtMainLineEnd = computed(
+    () => activeLineId.value === 'main' && viewIndex.value === moves.value.length,
+);
+const status = computed(() =>
+    buildPositionStatus(fen.value, currentLineFens.value, isAtMainLineEnd.value),
+);
+const isGameOver = computed(() => status.value.gameOver);
+const mainStatus = computed(() => buildPositionStatus(latestFen.value, mainLineFens.value, true));
+const isMainGameOver = computed(() => mainStatus.value.gameOver);
 const hasReview = computed(
     () => isMainGameOver.value || Boolean(gameMetadata.value.result),
 );
@@ -311,15 +365,17 @@ const canReviewGame = computed(
         Boolean(game.value?.id) &&
         mainMoves.value.length > 0,
 );
+const canEndGame = computed(() => {
+    if (!game.value || isPuzzle.value || isMainGameOver.value) return false;
+    if (game.value.mode === 'engine') return true;
+    return ['manual', 'fen', 'screenshot'].includes(game.value.source);
+});
 const lastMove = computed(() => {
     if (viewIndex.value === 0) return null;
     const move = moves.value[viewIndex.value - 1];
     return move ? { from: move.from, to: move.to } : null;
 });
 const isViewingHistory = computed(() => viewIndex.value < moves.value.length);
-
-const status = computed(() => positionStatus(fen.value));
-const isGameOver = computed(() => status.value.gameOver);
 
 function boardPlayer(color) {
     const base = buildBoardPlayer(color);
@@ -330,6 +386,10 @@ function boardPlayer(color) {
         const winner = turnColor === 'white' ? 'black' : 'white';
         if (color === winner) {
             badge = { tone: 'checkmate', text: t('game.checkmateBadge') };
+        }
+    } else if (status.value.localEnd === 'resignation') {
+        if (color === localWinner.value) {
+            badge = { tone: 'checkmate', text: t('game.winnerBadge') };
         }
     } else if (status.value.stalemate || status.value.draw) {
         badge = { tone: 'draw', text: t('game.drawBadge') };
@@ -412,7 +472,14 @@ const banner = computed(() => {
     if (status.value.checkmate) {
         return status.value.turn === 'w' ? t('game.checkmateBlack') : t('game.checkmateWhite');
     }
+    if (status.value.localEnd === 'resignation') {
+        return localWinner.value === 'white'
+            ? t('game.resignationBlack')
+            : t('game.resignationWhite');
+    }
     if (status.value.stalemate) return t('game.stalemate');
+    if (status.value.threefold) return t('game.threefold');
+    if (status.value.localEnd === 'agreement') return t('game.drawAgreement');
     return t('game.draw');
 });
 
@@ -464,6 +531,7 @@ async function load() {
     analysisCache.clear();
     analyzing.value = false;
     analysisView.value = 'position';
+    localNotice.value = '';
     const healthPromise = api.health().catch(() => null);
     const applyHealth = (healthData) => {
         if (healthData && typeof healthData.llm_available === 'boolean') {
@@ -618,6 +686,7 @@ function persistState() {
             ...variation,
             moves: (variation.moves || []).map((m) => ({ ...m })),
         })),
+        metadata: gameMetadata.value,
         pgn: buildPgn(initialFen.value, mainMoves.value, gameMetadata.value),
     };
     const gameId = game.value.id;
@@ -765,6 +834,7 @@ async function onPuzzleBoardMove(payload) {
 
 async function onBoardMove(payload) {
     stopReviewPlayback();
+    localNotice.value = '';
     if (isPuzzle.value) {
         await onPuzzleBoardMove(payload);
         return;
@@ -851,7 +921,7 @@ async function maybeEngineMove() {
         if (!res || !res.move || !res.fen_after) {
             throw new Error(t('game.engineInvalidResponse'));
         }
-        if (isViewingHistory.value || fen.value !== fenNow) return;
+        if (isViewingHistory.value || fen.value !== fenNow || isGameOver.value) return;
 
         const engineDescription = describeLine(fenNow, [res.move.uci], 1, t, locale.value)[0]?.plain || null;
         const entry = buildMoveEntry({
@@ -1172,6 +1242,7 @@ async function undoMove() {
     if (!game.value || !moves.value.length || engineThinking.value) return;
     stopReviewPlayback();
     actionError.value = '';
+    localNotice.value = '';
 
     let guard = 0;
     let undid = false;
@@ -1458,6 +1529,54 @@ async function saveTitleEdit() {
     }
 }
 
+async function applyLocalEnd(gameEnd, result) {
+    if (!game.value) return;
+    const metadata = {
+        ...gameMetadata.value,
+        result,
+        termination: gameEnd,
+        gameEnd,
+    };
+    game.value.metadata = metadata;
+    stopReviewPlayback();
+    resetBoardOverlays();
+    localNotice.value = '';
+    await persistState();
+}
+
+async function resignGame() {
+    if (!canEndGame.value || drawOffering.value) return;
+    if (!window.confirm(t('game.resignConfirm'))) return;
+    actionError.value = '';
+    const result = userColor.value === 'white' ? '0-1' : '1-0';
+    await applyLocalEnd('resignation', result);
+}
+
+async function offerDraw() {
+    if (!canEndGame.value || drawOffering.value || engineThinking.value) return;
+    actionError.value = '';
+    localNotice.value = '';
+    stopReviewPlayback();
+    if (game.value?.mode !== 'engine') {
+        await applyLocalEnd('agreement', '1/2-1/2');
+        return;
+    }
+    drawOffering.value = true;
+    try {
+        const res = await api.analyze({ fen: latestFen.value, depth: 10, multipv: 1 });
+        const balance = Math.abs(evalWhiteToPawns(res.eval_white, res.turn));
+        if (balance <= 1) {
+            await applyLocalEnd('agreement', '1/2-1/2');
+        } else {
+            localNotice.value = t('game.drawOfferDeclined');
+        }
+    } catch (e) {
+        actionError.value = t('game.drawOfferError', { message: e.message });
+    } finally {
+        drawOffering.value = false;
+    }
+}
+
 async function deleteGame() {
     if (!game.value) return;
     if (!window.confirm(t('game.deleteConfirm', { title: game.value.title }))) return;
@@ -1693,6 +1812,32 @@ async function deleteGame() {
                     <span class="hidden sm:inline">{{ t('game.flipBoard') }}</span>
                 </button>
                 <button
+                    v-if="canEndGame"
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40 sm:px-3"
+                    :disabled="drawOffering || engineThinking"
+                    :aria-label="t('game.drawOffer')"
+                    :title="t('game.drawOffer')"
+                    @click="offerDraw"
+                >
+                    <Handshake class="h-3.5 w-3.5" aria-hidden="true" />
+                    <span class="hidden sm:inline">
+                        {{ drawOffering ? t('game.drawOfferSending') : t('game.drawOffer') }}
+                    </span>
+                </button>
+                <button
+                    v-if="canEndGame"
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/5 px-2.5 py-1.5 text-xs font-medium text-[var(--warn)] transition hover:bg-amber-500/15 disabled:cursor-not-allowed disabled:opacity-40 sm:px-3"
+                    :disabled="drawOffering"
+                    :aria-label="t('game.resign')"
+                    :title="t('game.resign')"
+                    @click="resignGame"
+                >
+                    <Flag class="h-3.5 w-3.5" aria-hidden="true" />
+                    <span class="hidden sm:inline">{{ t('game.resign') }}</span>
+                </button>
+                <button
                     v-if="!isPuzzle"
                     type="button"
                     class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40 sm:px-3"
@@ -1750,8 +1895,8 @@ async function deleteGame() {
             <span v-if="gameMetadata.variant" class="text-[var(--ink-muted)]">
                 <span class="text-[var(--muted-2)]">{{ t('game.metadataVariant') }}:</span> {{ gameMetadata.variant }}
             </span>
-            <span v-if="gameMetadata.termination" class="text-[var(--ink-muted)]">
-                <span class="text-[var(--muted-2)]">{{ t('game.metadataTermination') }}:</span> {{ gameMetadata.termination }}
+            <span v-if="metadataTermination" class="text-[var(--ink-muted)]">
+                <span class="text-[var(--muted-2)]">{{ t('game.metadataTermination') }}:</span> {{ metadataTermination }}
             </span>
             <span v-if="metadataAccuracy" class="text-[var(--ink-muted)]">
                 <span class="text-[var(--muted-2)]">{{ t('game.metadataAccuracy') }}:</span> {{ metadataAccuracy }}
@@ -1781,6 +1926,11 @@ async function deleteGame() {
         </div>
 
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]">
+        <div v-if="localNotice" class="mb-4 flex items-start justify-between gap-3 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm text-[var(--accent)]">
+            <span>{{ localNotice }}</span>
+            <button type="button" class="text-xs text-[var(--accent)] hover:text-[var(--accent)]" @click="localNotice = ''">{{ t('game.closeError') }}</button>
+        </div>
+
             <section class="min-w-0">
                 <div class="mx-auto w-full max-w-[680px] lg:mx-0">
                 <div class="mb-2">

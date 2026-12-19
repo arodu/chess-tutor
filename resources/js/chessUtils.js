@@ -97,6 +97,23 @@ export function positionStatus(fen) {
     }
 }
 
+export function repetitionKey(fen) {
+    const parts = String(fen ?? '').trim().split(/\s+/);
+    if (parts.length < 4) return '';
+    return parts.slice(0, 4).join(' ');
+}
+
+export function hasThreefoldRepetition(fens) {
+    if (!Array.isArray(fens) || fens.length < 3) return false;
+    const current = repetitionKey(fens[fens.length - 1]);
+    if (!current) return false;
+    let count = 0;
+    for (const fen of fens) {
+        if (repetitionKey(fen) === current) count += 1;
+    }
+    return count >= 3;
+}
+
 export function evalWhiteToPawns(evalWhite, turn) {
     if (!evalWhite) return 0;
     if (evalWhite.type === 'cp') {
