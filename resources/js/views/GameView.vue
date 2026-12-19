@@ -19,6 +19,7 @@ import {
     FlipVertical2,
     Handshake,
     ImageDown,
+    Info,
     LoaderCircle,
     MessageCircle,
     Pencil,
@@ -47,6 +48,7 @@ import AnalysisPanel from '../components/AnalysisPanel.vue';
 import ChessBoard from '../components/ChessBoard.vue';
 import EvalBar from '../components/EvalBar.vue';
 import GameAnalysisPanel from '../components/GameAnalysisPanel.vue';
+import GameInfoModal from '../components/GameInfoModal.vue';
 import MovesPanel from '../components/MovesPanel.vue';
 import PlayerBar from '../components/PlayerBar.vue';
 import PuzzlePanel from '../components/PuzzlePanel.vue';
@@ -108,11 +110,27 @@ const mobilePanel = ref('analysis');
 const analysisView = ref('position');
 const drawOffering = ref(false);
 const localNotice = ref('');
+const gameInfoOpen = ref(false);
 
 const analysisPanelVisible = computed(() => !isPuzzle.value || puzzleState.value.status === 'solved');
 const puzzleData = ref(null);
 const puzzleState = ref({ status: 'playing', nextIndex: 0, wrong: false, busy: false });
 const puzzleMoveCount = computed(() => Math.ceil((puzzleData.value?.line?.length || 0) / 2));
+const puzzleCompletedMoves = computed(() =>
+    Math.min(puzzleMoveCount.value, Math.ceil((puzzleState.value.nextIndex || 0) / 2)),
+);
+function puzzleStepClass(step) {
+    if (step <= puzzleCompletedMoves.value) {
+        return 'border-emerald-500/40 bg-emerald-500/15 text-[var(--ok)]';
+    }
+    if (step === puzzleCompletedMoves.value + 1 && puzzleState.value.wrong) {
+        return 'border-red-500/50 bg-red-500/15 text-[var(--danger)]';
+    }
+    if (step === puzzleCompletedMoves.value + 1) {
+        return 'border-amber-500/40 bg-amber-500/10 text-[var(--warn)]';
+    }
+    return 'border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted-2)]';
+}
 
 const isPuzzle = computed(() => Boolean(props.puzzle));
 
@@ -240,6 +258,66 @@ const metadataSourceLabel = computed(() => {
     if (platform === 'catalog') return t('game.metadataCatalog');
     return t('game.metadataSource');
 });
+const isHistoricalGame = computed(
+    () =>
+        !isPuzzle.value &&
+        Boolean(game.value) &&
+        ['lichess', 'chesscom', 'catalog', 'pgn'].includes(game.value.source),
+);
+const gameInfoRows = computed(() => {
+    if (isPuzzle.value) {
+        const puzzle = puzzleData.value;
+        if (!puzzle) return [];
+        const rows = [];
+        if (puzzle.rating) {
+            rows.push({ label: t('game.puzzleInfoRating'), value: String(puzzle.rating) });
+        }
+        rows.push({
+            label: t('game.puzzleInfoMoves'),
+            value: String(puzzleMoveCount.value),
+        });
+        if (puzzle.plays) {
+            rows.push({ label: t('game.puzzleInfoPlays'), value: String(puzzle.plays) });
+        }
+        if (puzzle.themes?.length) {
+            rows.push({
+                label: t('game.puzzleInfoThemes'),
+                value: puzzle.themes.join(', '),
+            });
+        }
+        return rows;
+    }
+    const m = gameMetadata.value;
+    const rows = [];
+    const push = (label, value) => {
+        if (value !== null && value !== undefined && value !== '') {
+            rows.push({ label, value: String(value) });
+        }
+    };
+    push(t('game.metadataPlayers'), metadataPlayers.value);
+    push(t('game.metadataResult'), m.result);
+    push(t('game.metadataDate'), metadataDate.value);
+    push(t('game.metadataEvent'), m.event);
+    push(t('game.metadataRound'), m.round);
+    push(t('game.metadataSite'), m.site);
+    push(t('game.metadataOpening'), metadataOpening.value);
+    push(t('game.metadataTimeControl'), metadataTime.value);
+    push(t('game.metadataVariant'), m.variant);
+    push(t('game.metadataTermination'), metadataTermination.value);
+    push(t('game.metadataAccuracy'), metadataAccuracy.value);
+    return rows;
+});
+const gameInfoTitle = computed(() =>
+    isPuzzle.value ? t('game.puzzleDailyTitle') : t('game.infoTitle'),
+);
+const gameInfoUrl = computed(() =>
+    isPuzzle.value ? puzzleData.value?.url || null : metadataSourceUrl.value,
+);
+const gameInfoUrlLabel = computed(() =>
+    isPuzzle.value
+        ? t('game.puzzleViewOnLichess')
+        : metadataSourceLabel.value || t('game.metadataViewSource'),
+);
 const exportFooterLines = computed(() => {
     const meta = gameMetadata.value;
     const first = [meta.event, meta.site, metadataDate.value].filter(Boolean).join(' · ');
@@ -532,6 +610,7 @@ async function load() {
     analyzing.value = false;
     analysisView.value = 'position';
     localNotice.value = '';
+    gameInfoOpen.value = false;
     const healthPromise = api.health().catch(() => null);
     const applyHealth = (healthData) => {
         if (healthData && typeof healthData.llm_available === 'boolean') {
@@ -1661,6 +1740,17 @@ async function deleteGame() {
                         <div class="flex min-w-0 items-center gap-2">
                             <h1 class="truncate text-xl font-bold tracking-tight text-[var(--ink-strong)]">{{ game.title }}</h1>
                             <button
+                                v-if="isPuzzle || isHistoricalGame"
+                                type="button"
+                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
+                                :title="t('game.infoTitle')"
+                                :aria-label="t('game.infoTitle')"
+                                :aria-expanded="gameInfoOpen"
+                                @click="gameInfoOpen = true"
+                            >
+                                <Info class="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
                                 v-if="!isPuzzle"
                                 type="button"
                                 class="inline-flex shrink-0 items-center justify-center rounded-md p-1 text-[var(--muted-2)] transition hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]"
@@ -1672,7 +1762,7 @@ async function deleteGame() {
                             </button>
                         </div>
                     </template>
-                    <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <div class="mt-1 flex w-full flex-wrap items-center gap-1.5 text-[11px]">
                         <span
                             v-if="isPuzzle"
                             class="rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-[var(--warn)] ring-1 ring-inset ring-amber-500/25"
@@ -1703,9 +1793,32 @@ async function deleteGame() {
                         >
                             {{ sourceLabel(game.source) }}
                         </span>
-                        <span class="text-[var(--muted-2)]">
-                            {{ isPuzzle ? movesCountText(puzzleMoveCount) : movesCountText(moves.length) }}
+                        <span v-if="!isPuzzle" class="text-[var(--muted-2)]">
+                            {{ movesCountText(moves.length) }}
                         </span>
+                        <div
+                            v-if="isPuzzle && puzzleData"
+                            class="ml-auto flex items-center gap-1"
+                            :title="t('game.puzzleProgress', { done: puzzleCompletedMoves, total: puzzleMoveCount })"
+                            :aria-label="t('game.puzzleProgress', { done: puzzleCompletedMoves, total: puzzleMoveCount })"
+                        >
+                            <span
+                                v-for="step in puzzleMoveCount"
+                                :key="step"
+                                class="flex h-5 w-5 items-center justify-center rounded-full border transition"
+                                :class="puzzleStepClass(step)"
+                            >
+                                <Check
+                                    v-if="step <= puzzleCompletedMoves"
+                                    class="h-3 w-3"
+                                    aria-hidden="true"
+                                />
+                                <span
+                                    v-else
+                                    class="h-1.5 w-1.5 rounded-full bg-current opacity-70"
+                                ></span>
+                            </span>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -2139,5 +2252,13 @@ async function deleteGame() {
                 />
             </aside>
         </div>
+        <GameInfoModal
+            :open="gameInfoOpen"
+            :title="gameInfoTitle"
+            :rows="gameInfoRows"
+            :url="gameInfoUrl"
+            :url-label="gameInfoUrlLabel"
+            @close="gameInfoOpen = false"
+        />
     </template>
 </template>
