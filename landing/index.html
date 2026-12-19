@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Chess Tutor — Estudia ajedrez con calma</title>
+        <meta
+            name="description"
+            content="Chess Tutor: juega, analiza, pide pistas y revisa tus partidas con Stockfish y un tutor opcional con IA. Personal, autohospedado e instalable."
+        />
+        <meta name="theme-color" content="#0c1518" />
+        <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+        <link rel="stylesheet" href="assets/landing.css" />
+        <script>
+            document.documentElement.classList.add('js');
+        </script>
+    </head>
+    <body>
+        <a class="skip-link" href="#main" data-i18n="a11y.skip">Saltar al contenido</a>
+
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+            style="position: absolute; width: 0; height: 0; overflow: hidden"
+        >
+            <defs>
+                <symbol id="i-chart" viewBox="0 0 24 24">
+                    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </symbol>
+                <symbol id="i-bulb" viewBox="0 0 24 24">
+                    <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.3 1 2.3h6c0-1 .3-1.8 1-2.3A7 7 0 0 0 12 2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </symbol>
+                <symbol id="i-star" viewBox="0 0 24 24">
+                    <path d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.4L12 17.8 6.2 20.8l1.1-6.4L2.6 9.8l6.5-.9L12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </symbol>
+                <symbol id="i-branch" viewBox="0 0 24 24">
+                    <circle cx="6" cy="5" r="2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                    <circle cx="6" cy="19" r="2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                    <circle cx="18" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                    <path d="M6 7v10M18 9c0 5-6 4-10 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </symbol>
+                <symbol id="i-import" viewBox="0 0 24 24">
+                    <path d="M12 3v12M7 10l5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </symbol>
+                <symbol id="i-puzzle" viewBox="0 0 24 24">
+                    <path d="M10 3h4v2.6a1.9 1.9 0 1 0 3.8 0V3H21v6h-2.6a1.9 1.9 0 1 0 0 3.8H21V21h-6v-2.6a1.9 1.9 0 1 0-3.8 0V21H3v-5.2h2.6a1.9 1.9 0 1 0 0-3.8H3V6h7V3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                </symbol>
+                <symbol id="i-book" viewBox="0 0 24 24">
+                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </symbol>
+                <symbol id="i-server" viewBox="0 0 24 24">
+                    <rect x="3" y="4" width="18" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                    <rect x="3" y="13" width="18" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                    <path d="M7 8h.01M7 17h.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+                </symbol>
+                <symbol id="i-code" viewBox="0 0 24 24">
+                    <path d="m8 9-3 3 3 3M16 9l3 3-3 3M13 5l-2 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </symbol>
+                <symbol id="i-braces" viewBox="0 0 24 24">
+                    <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </symbol>
+                <symbol id="i-layers" viewBox="0 0 24 24">
+                    <path d="m12 2 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 17l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </symbol>
+                <symbol id="i-spark" viewBox="0 0 24 24">
+                    <path d="m12 3 1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3ZM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                </symbol>
+                <symbol id="i-arrow" viewBox="0 0 24 24">
+                    <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                </symbol>
+                <symbol id="i-check" viewBox="0 0 24 24">
+                    <path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </symbol>
+                <symbol id="i-play" viewBox="0 0 24 24">
+                    <path d="m8 5 11 7-11 7V5Z" fill="currentColor" />
+                </symbol>
+                <symbol id="i-sun" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8" />
+                    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </symbol>
+                <symbol id="i-moon" viewBox="0 0 24 24">
+                    <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </symbol>
+                <symbol id="i-list" viewBox="0 0 24 24">
+                    <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </symbol>
+                <symbol id="i-chat" viewBox="0 0 24 24">
+                    <path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.4A8.5 8.5 0 1 1 21 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </symbol>
+                <symbol id="i-gamepad" viewBox="0 0 24 24">
+                    <path d="M7 7h10a5 5 0 0 1 0 10h-1.5l-1.5-2h-4l-1.5 2H7a5 5 0 0 1 0-10ZM7 12h4M9 10v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </symbol>
+                <symbol id="i-github" viewBox="0 0 24 24">
+                    <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" fill="currentColor" />
+                </symbol>
+                <symbol id="i-lock" viewBox="0 0 24 24">
+                    <rect x="4" y="10" width="16" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                    <path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </symbol>
+            </defs>
+        </svg>
+
+        <header class="site-header">
+            <div class="container header-inner">
+                <a class="brand" href="./" aria-label="Chess Tutor">
+                    <span class="brand-mark"><img src="assets/favicon.svg" alt="" width="30" height="30" /></span>
+                    <span class="brand-name">Chess Tutor</span>
+                </a>
+
+                <nav class="nav-links" aria-label="Principal">
+                    <a href="#features" data-i18n="nav.features">Funciones</a>
+                    <a href="#showcase" data-i18n="nav.showcase">La app</a>
+                    <a href="#how" data-i18n="nav.how">Cómo funciona</a>
+                    <a href="#docs" data-i18n="nav.docs">Documentación</a>
+                </nav>
+
+                <div class="header-actions">
+                    <a class="header-docs" href="docs/">
+                        <svg class="icon" aria-hidden="true"><use href="#i-book"></use></svg>
+                        <span data-i18n="nav.docs">Documentación</span>
+                    </a>
+                    <button
+                        class="lang-button"
+                        type="button"
+                        id="lang-toggle"
+                        data-i18n-title="a11y.switchLang"
+                        title="Cambiar idioma"
+                        aria-label="Cambiar idioma"
+                    >
+                        EN
+                    </button>
+                    <button
+                        class="icon-button"
+                        type="button"
+                        id="theme-toggle"
+                        data-i18n-title="a11y.switchTheme"
+                        title="Cambiar tema"
+                        aria-label="Cambiar tema"
+                    >
+                        <svg class="icon theme-icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+                        <svg class="icon theme-icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+                    </button>
+                    <a
+                        class="icon-button"
+                        href="https://github.com/arodu/chess-tutor"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="GitHub"
+                        title="GitHub"
+                    >
+                        <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <main id="main">
+            <section class="hero">
+                <div class="container hero-grid">
+                    <div class="hero-copy">
+                        <p class="eyebrow" data-i18n="hero.eyebrow">Estudio de ajedrez · Motor local · IA opcional</p>
+                        <h1>
+                            <span data-i18n="hero.titleA">Estudia ajedrez</span>
+                            <span class="accent" data-i18n="hero.titleB">con calma.</span>
+                            <br />
+                            <span data-i18n="hero.titleC">Entiende cada jugada.</span>
+                        </h1>
+                        <p class="hero-lead" data-i18n="hero.lead">
+                            Un tutor personal para jugar, analizar y revisar tus partidas. Stockfish trabaja en tu
+                            propia instancia, las pistas te acompañan paso a paso y la IA es una opción, no una
+                            obligación.
+                        </p>
+                        <div class="hero-actions">
+                            <a class="btn btn-primary" href="#features">
+                                <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+                                <span data-i18n="hero.ctaFeatures">Ver funciones</span>
+                            </a>
+                            <a class="btn btn-secondary" href="docs/">
+                                <svg class="icon" aria-hidden="true"><use href="#i-book"></use></svg>
+                                <span data-i18n="hero.ctaDocs">Ver documentación</span>
+                            </a>
+                        </div>
+                        <ul class="hero-points">
+                            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span data-i18n="hero.point1">Stockfish local</span></li>
+                            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span data-i18n="hero.point2">Interfaz ES / EN</span></li>
+                            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span data-i18n="hero.point3">Instalable como PWA</span></li>
+                            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span data-i18n="hero.point4">Temas claro y oscuro</span></li>
+                        </ul>
+                    </div>
+
+                    <div class="board-stage" data-reveal>
+                        <div class="board-card">
+                            <div class="player-row">
+                                <div class="player-id">
+                                    <span class="player-avatar">
+                                        <img src="assets/pieces/cburnett/bN.svg" alt="" width="22" height="22" />
+                                    </span>
+                                    <div>
+                                        <div class="player-name">Stockfish</div>
+                                        <div class="player-sub" data-i18n="hero.opponentSub">Nivel 5 · Motor local</div>
+                                    </div>
+                                </div>
+                                <span class="player-badge" data-i18n="hero.yourTurn">Tu turno</span>
+                            </div>
+                            <div class="board" role="img" aria-label="Tablero de ajedrez">
+                            <div class="sq light"><img src="assets/pieces/cburnett/bR.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bB.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bQ.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bK.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bN.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bR.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bN.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bB.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light last"><img src="assets/pieces/cburnett/wB.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wN.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wR.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wN.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wB.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wQ.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wK.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light last"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wR.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            </div>
+                            <div class="player-row">
+                                <div class="player-id">
+                                    <span class="player-avatar">
+                                        <img src="assets/pieces/cburnett/wN.svg" alt="" width="22" height="22" />
+                                    </span>
+                                    <div>
+                                        <div class="player-name" data-i18n="hero.you">Tú</div>
+                                        <div class="player-sub" data-i18n="hero.youSub">Estudio · Partida rápida</div>
+                                    </div>
+                                </div>
+                                <span class="player-badge" data-i18n="hero.analysisBadge">En análisis</span>
+                            </div>
+                        </div>
+
+                        <div class="float-chip float-chip-eval">
+                            <span class="chip-icon">
+                                <svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg>
+                            </span>
+                            <span>
+                                <strong>+0.28</strong>
+                                <small data-i18n="hero.chipEval">Evaluación actual</small>
+                            </span>
+                        </div>
+                        <div class="float-chip float-chip-hint tone-green">
+                            <span class="chip-icon">
+                                <svg class="icon" aria-hidden="true"><use href="#i-bulb"></use></svg>
+                            </span>
+                            <span>
+                                <strong data-i18n="hero.chipHint">Pista nivel 2</strong>
+                                <small data-i18n="hero.chipHintSub">Desarrolla el caballo</small>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="stats-strip" aria-label="Resumen">
+                <div class="container">
+                    <div class="stats-grid" data-reveal>
+                        <div class="stat">
+                            <div class="stat-value">Stockfish</div>
+                            <div class="stat-label" data-i18n="stats.1">Análisis del motor en tu propia instancia</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-value" data-i18n="stats.2v">3 niveles</div>
+                            <div class="stat-label" data-i18n="stats.2">Pistas de idea, pieza y jugada exacta</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-value" data-i18n="stats.3v">6 temas</div>
+                            <div class="stat-label" data-i18n="stats.3">Diseños visuales claros y oscuros</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-value">ES / EN</div>
+                            <div class="stat-label" data-i18n="stats.4">Interfaz y respuestas bilingües</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="section section-soft" id="features">
+                <div class="container">
+                    <div class="section-head" data-reveal>
+                        <p class="section-kicker" data-i18n="features.kicker">Funciones</p>
+                        <h2 data-i18n="features.title">Todo lo que necesitas para estudiar mejor</h2>
+                        <p data-i18n="features.lead">
+                            Desde una partida rápida contra Stockfish hasta la revisión completa de una partida
+                            importada. Cada herramienta aparece cuando la necesitas.
+                        </p>
+                    </div>
+
+                    <div class="features-grid">
+                        <article class="feature-card" data-reveal>
+                            <span class="feature-icon">
+                                <svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg>
+                            </span>
+                            <h3 data-i18n="features.f1.title">Análisis a demanda</h3>
+                            <p data-i18n="features.f1.desc">
+                                Evaluación, barra de ventaja, mejores líneas y flechas en el tablero sin frenar el
+                                ritmo de la partida.
+                            </p>
+                            <span class="feature-tag">Stockfish</span>
+                        </article>
+                        <article class="feature-card" data-reveal>
+                            <span class="feature-icon tone-green">
+                                <svg class="icon" aria-hidden="true"><use href="#i-bulb"></use></svg>
+                            </span>
+                            <h3 data-i18n="features.f2.title">Pistas y tutor</h3>
+                            <p data-i18n="features.f2.desc">
+                                Tres niveles de ayuda, explicaciones de jugadas y un chat que entiende la posición
+                                actual. Funciona incluso sin IA configurada.
+                            </p>
+                            <span class="feature-tag" data-i18n="features.f2.tag">IA opcional</span>
+                        </article>
+                        <article class="feature-card" data-reveal>
+                            <span class="feature-icon tone-warn">
+                                <svg class="icon" aria-hidden="true"><use href="#i-star"></use></svg>
+                            </span>
+                            <h3 data-i18n="features.f3.title">Revisión de partida</h3>
+                            <p data-i18n="features.f3.desc">
+                                Precisión, clasificación de jugadas, momentos clave y reproducción guiada con
+                                comentarios que se detienen en los errores importantes.
+                            </p>
+                            <span class="feature-tag" data-i18n="features.f3.tag">Cacheado</span>
+                        </article>
+                        <article class="feature-card" data-reveal>
+                            <span class="feature-icon tone-violet">
+                                <svg class="icon" aria-hidden="true"><use href="#i-branch"></use></svg>
+                            </span>
+                            <h3 data-i18n="features.f4.title">Variantes y estudio</h3>
+                            <p data-i18n="features.f4.desc">
+                                Prueba ideas sin perder la línea principal, mueves ambos bandos en modo estudio y
+                                guardas tus variantes con la partida.
+                            </p>
+                            <span class="feature-tag" data-i18n="features.f4.tag">Línea principal intacta</span>
+                        </article>
+                        <article class="feature-card" data-reveal>
+                            <span class="feature-icon">
+                                <svg class="icon" aria-hidden="true"><use href="#i-import"></use></svg>
+                            </span>
+                            <h3 data-i18n="features.f5.title">Importación y catálogo</h3>
+                            <p data-i18n="features.f5.desc">
+                                Empieza desde FEN, captura, PGN, Lichess, Chess.com o busca partidas clásicas en el
+                                catálogo histórico local.
+                            </p>
+                            <span class="feature-tag" data-i18n="features.f5.tag">Multi-fuente</span>
+                        </article>
+                        <article class="feature-card" data-reveal>
+                            <span class="feature-icon tone-green">
+                                <svg class="icon" aria-hidden="true"><use href="#i-puzzle"></use></svg>
+                            </span>
+                            <h3 data-i18n="features.f6.title">Puzzle diario y extras</h3>
+                            <p data-i18n="features.f6.desc">
+                                Puzzle de Lichess como partida efímera, exportación a PNG, PGN, FEN o JSON, temas
+                                visuales y multiusuario opcional.
+                            </p>
+                            <span class="feature-tag" data-i18n="features.f6.tag">PWA instalable</span>
+                        </article>
+                    </div>
+                </div>
+            </section>
+
+            <section class="section" id="showcase">
+                <div class="container">
+                    <div class="section-head" data-reveal>
+                        <p class="section-kicker" data-i18n="showcase.kicker">La aplicación</p>
+                        <h2 data-i18n="showcase.title">Pensada para estudiar, no para distraerse</h2>
+                        <p data-i18n="showcase.lead">
+                            Una interfaz tranquila, con la información justa en cada momento y una vista móvil
+                            cómoda para jugar y revisar desde el teléfono.
+                        </p>
+                    </div>
+
+                    <div class="showcase-grid">
+                        <article class="showcase-card" data-reveal>
+                            <div class="showcase-copy">
+                                <h3 data-i18n="showcase.review.title">Revisión guiada</h3>
+                                <p data-i18n="showcase.review.desc">
+                                    Comentario de la jugada, clasificación, evaluación y tira horizontal de jugadas
+                                    para recorrer la partida paso a paso.
+                                </p>
+                            </div>
+                            <div class="mock-window">
+                                <div class="mock-topbar">
+                                    <span data-i18n="showcase.review.window">Revisión de partida</span>
+                                    <span class="mock-dots"><span></span><span></span><span></span></span>
+                                </div>
+                                <div class="mock-review">
+                                    <div class="mock-comment">
+                                        <div class="mock-comment-head">
+                                            <svg class="icon" style="width: 14px; height: 14px" aria-hidden="true"><use href="#i-star"></use></svg>
+                                            <span data-i18n="showcase.review.badge">Mejor jugada</span>
+                                        </div>
+                                        <p data-i18n="showcase.review.comment">
+                                            Buena elección: mantienes la iniciativa y la evaluación sigue equilibrada.
+                                        </p>
+                                    </div>
+                                    <div class="mock-body">
+                                        <div class="mock-board" role="img" aria-label="Tablero de ajedrez">
+                            <div class="sq light"><img src="assets/pieces/cburnett/bR.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bB.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bQ.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bK.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bN.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bR.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bN.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bB.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light last"><img src="assets/pieces/cburnett/wB.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wN.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wR.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wN.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wB.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wQ.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wK.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light last"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wR.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            </div>
+                                        <div class="mock-eval" aria-hidden="true">
+                                            <span class="eval-white"></span>
+                                            <span class="eval-black"></span>
+                                        </div>
+                                    </div>
+                                    <div class="mock-moves" aria-hidden="true">
+                                        <span class="mock-move">1. <strong>e4</strong></span>
+                                        <span class="mock-move">e5</span>
+                                        <span class="mock-move">2. <strong>Nf3</strong></span>
+                                        <span class="mock-move">Nc6</span>
+                                        <span class="mock-move active">3. <strong>Bc4</strong> <span class="mark-good">✓</span></span>
+                                        <span class="mock-move">Bc5</span>
+                                        <span class="mock-move">4. <strong>c3</strong> <span class="mark-warn">?!</span></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </article>
+
+                        <article class="showcase-card" data-reveal>
+                            <div class="showcase-copy">
+                                <h3 data-i18n="showcase.mobile.title">Vista móvil compacta</h3>
+                                <p data-i18n="showcase.mobile.desc">
+                                    Tablero protagonista, jugadas en hojas desplegables y revisión con comentario
+                                    arriba y jugadas deslizables debajo.
+                                </p>
+                            </div>
+                            <div class="phone-wrap">
+                                <div class="phone" aria-hidden="true">
+                                    <div class="phone-screen">
+                                        <div class="phone-bar">
+                                            <span>Chess Tutor</span>
+                                            <span class="mini-pill">1–0</span>
+                                        </div>
+                                        <div class="player-row">
+                                            <div class="player-id">
+                                                <span class="player-avatar">
+                                                    <img src="assets/pieces/cburnett/bN.svg" alt="" width="16" height="16" />
+                                                </span>
+                                                <div>
+                                                    <div class="player-name">Stockfish</div>
+                                                    <div class="player-sub" data-i18n="showcase.mobile.opponentSub">Nivel 5</div>
+                                                </div>
+                                            </div>
+                                            <span class="player-badge" data-i18n="showcase.mobile.badge">Jaque mate</span>
+                                        </div>
+                                        <div class="board" role="img" aria-label="Tablero de ajedrez">
+                            <div class="sq light"><img src="assets/pieces/cburnett/bR.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bN.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bB.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark last"><img src="assets/pieces/cburnett/bQ.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bK.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bB.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bN.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bR.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/bP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark last"><img src="assets/pieces/cburnett/bQ.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"></div>
+                            <div class="sq light"></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wP.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wR.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wN.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wB.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wQ.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wK.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wB.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq dark"><img src="assets/pieces/cburnett/wN.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            <div class="sq light"><img src="assets/pieces/cburnett/wR.svg" alt="" width="64" height="64" loading="lazy" /></div>
+                            </div>
+                                        <div class="phone-nav">
+                                            <span class="active"><svg class="icon"><use href="#i-list"></use></svg></span>
+                                            <span><svg class="icon"><use href="#i-chart"></use></svg></span>
+                                            <span><svg class="icon"><use href="#i-chat"></use></svg></span>
+                                            <span><svg class="icon"><use href="#i-gamepad"></use></svg></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                </div>
+            </section>
+
+            <section class="section section-soft" id="how">
+                <div class="container">
+                    <div class="section-head center" data-reveal>
+                        <p class="section-kicker" data-i18n="how.kicker">Cómo funciona</p>
+                        <h2 data-i18n="how.title">Tres pasos para entender la partida</h2>
+                    </div>
+                    <div class="steps">
+                        <article class="step" data-reveal>
+                            <span class="step-number">01</span>
+                            <h3 data-i18n="how.s1.title">Elige una posición o una partida</h3>
+                            <p data-i18n="how.s1.desc">
+                                Empieza una partida rápida, carga un FEN, importa de Lichess o Chess.com, sube un PGN o
+                                busca un clásico en el catálogo.
+                            </p>
+                        </article>
+                        <article class="step" data-reveal>
+                            <span class="step-number">02</span>
+                            <h3 data-i18n="how.s2.title">Juega y consulta cuando quieras</h3>
+                            <p data-i18n="how.s2.desc">
+                                Pide pistas de a poco, analiza la posición o charla con el tutor. Nada se ejecuta solo
+                                si no lo pides.
+                            </p>
+                        </article>
+                        <article class="step" data-reveal>
+                            <span class="step-number">03</span>
+                            <h3 data-i18n="how.s3.title">Revisa y mejora</h3>
+                            <p data-i18n="how.s3.desc">
+                                Mira precisión, errores y momentos clave, reproduce la revisión y vuelve a las posiciones
+                                importantes cuando quieras.
+                            </p>
+                        </article>
+                    </div>
+                </div>
+            </section>
+
+            <section class="section docs-section" id="docs">
+                <div class="container">
+                    <div class="docs-panel" data-reveal>
+                        <div class="docs-head">
+                            <div class="section-head">
+                                <p class="section-kicker" data-i18n="docs.kicker">Documentación</p>
+                                <h2 data-i18n="docs.title">La parte técnica, en su propio espacio</h2>
+                                <p data-i18n="docs.lead">
+                                    Autohospedaje, API, arquitectura, IA y desarrollo. Separamos la guía de usuario de
+                                    la referencia técnica para que llegues rápido a lo que buscas.
+                                </p>
+                            </div>
+                            <a class="btn btn-secondary" href="docs/">
+                                <span data-i18n="docs.all">Ver toda la documentación</span>
+                                <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                            </a>
+                        </div>
+
+                        <div class="docs-grid">
+                            <a class="doc-card" href="docs/features/">
+                                <span class="doc-icon"><svg class="icon" aria-hidden="true"><use href="#i-book"></use></svg></span>
+                                <span>
+                                    <h3 data-i18n="docs.c1.title">Guía de funciones</h3>
+                                    <p data-i18n="docs.c1.desc">Qué hace la app, en detalle.</p>
+                                </span>
+                                <svg class="icon doc-arrow" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                            </a>
+                            <a class="doc-card" href="docs/self-hosting/">
+                                <span class="doc-icon"><svg class="icon" aria-hidden="true"><use href="#i-server"></use></svg></span>
+                                <span>
+                                    <h3 data-i18n="docs.c2.title">Autohospedaje</h3>
+                                    <p data-i18n="docs.c2.desc">Docker Compose, proxy inverso y autenticación.</p>
+                                </span>
+                                <svg class="icon doc-arrow" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                            </a>
+                            <a class="doc-card" href="docs/ai/">
+                                <span class="doc-icon"><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg></span>
+                                <span>
+                                    <h3 data-i18n="docs.c3.title">Stockfish e IA</h3>
+                                    <p data-i18n="docs.c3.desc">Niveles del motor y configuración opcional del LLM.</p>
+                                </span>
+                                <svg class="icon doc-arrow" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                            </a>
+                            <a class="doc-card" href="docs/api/">
+                                <span class="doc-icon"><svg class="icon" aria-hidden="true"><use href="#i-braces"></use></svg></span>
+                                <span>
+                                    <h3 data-i18n="docs.c4.title">Referencia de API</h3>
+                                    <p data-i18n="docs.c4.desc">Endpoints, autenticación y respuestas.</p>
+                                </span>
+                                <svg class="icon doc-arrow" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                            </a>
+                            <a class="doc-card" href="docs/development/">
+                                <span class="doc-icon"><svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg></span>
+                                <span>
+                                    <h3 data-i18n="docs.c5.title">Desarrollo local</h3>
+                                    <p data-i18n="docs.c5.desc">Instalación, tests, build y catálogo.</p>
+                                </span>
+                                <svg class="icon doc-arrow" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                            </a>
+                            <a class="doc-card" href="docs/structure/">
+                                <span class="doc-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+                                <span>
+                                    <h3 data-i18n="docs.c6.title">Estructura del proyecto</h3>
+                                    <p data-i18n="docs.c6.desc">Backend, frontend, temas y locales.</p>
+                                </span>
+                                <svg class="icon doc-arrow" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                            </a>
+                        </div>
+
+                        <div class="selfhost">
+                            <div>
+                                <p class="section-kicker" data-i18n="selfhost.kicker">Autohospedado</p>
+                                <h3 data-i18n="selfhost.title">Tus partidas, tus datos.</h3>
+                                <p data-i18n="selfhost.text">
+                                    Chess Tutor está pensado para correr en tu propio servidor o red privada. Puedes
+                                    usarlo sin LLM y mantener toda la partida y el análisis en tu máquina.
+                                </p>
+                                <div class="selfhost-actions">
+                                    <a class="btn btn-primary" href="docs/self-hosting/">
+                                        <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+                                        <span data-i18n="selfhost.cta1">Guía de autohospedaje</span>
+                                    </a>
+                                    <a
+                                        class="btn btn-secondary"
+                                        href="https://github.com/arodu/chess-tutor"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
+                                        <span data-i18n="selfhost.cta2">Ver código en GitHub</span>
+                                    </a>
+                                </div>
+                            </div>
+                            <div class="code-card" aria-label="Inicio rápido">
+                                <div class="code-head">
+                                    <span data-i18n="selfhost.codeTitle">Inicio rápido</span>
+                                    <span>Docker Compose</span>
+                                </div>
+                                <pre><span class="code-comment" data-i18n="selfhost.codeComment"># Clonar y levantar en tu servidor</span>
+git clone https://github.com/arodu/chess-tutor.git
+cd chess-tutor
+cp .env.example .env
+docker compose up -d --build</pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="site-footer">
+            <div class="container footer-inner">
+                <div class="footer-brand">
+                    <img src="assets/favicon.svg" alt="" width="24" height="24" />
+                    <span>Chess Tutor</span>
+                </div>
+                <span data-i18n="footer.tagline">Tutor de ajedrez personal y autohospedado.</span>
+                <nav class="footer-links" aria-label="Footer">
+                    <a href="#features" data-i18n="nav.features">Funciones</a>
+                    <a href="#showcase" data-i18n="nav.showcase">La app</a>
+                    <a href="docs/" data-i18n="nav.docs">Documentación</a>
+                    <a href="https://github.com/arodu/chess-tutor" target="_blank" rel="noopener noreferrer">GitHub</a>
+                    <a href="docs/licenses/" data-i18n="footer.licenses">Licencias</a>
+                </nav>
+            </div>
+        </footer>
+
+        <script src="assets/landing.js" defer></script>
+    </body>
+</html>
