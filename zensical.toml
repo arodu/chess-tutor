@@ -1,6 +1,6 @@
 [project]
 site_name = "Chess Tutor"
-site_url = "https://arodu.github.io/chess-tutor/"
+site_url = "https://arodu.github.io/chess-tutor/docs/"
 site_description = "Self-hosted chess tutor with Stockfish analysis, AI explanations, hints, move feedback, variations, PGN and Lichess/Chess.com import, a historical game catalog and a daily puzzle."
 site_author = "arodu"
 repo_url = "https://github.com/arodu/chess-tutor"
@@ -8,10 +8,11 @@ repo_name = "arodu/chess-tutor"
 edit_uri = "edit/main/docs/"
 copyright = "Chess Tutor · personal self-hosted chess study"
 docs_dir = "docs"
-site_dir = "site"
+site_dir = "site/docs"
 
 nav = [
   { "Home" = "index.md" },
+  { "Landing" = "https://arodu.github.io/chess-tutor/" },
   { "Guide" = [
     "features.md",
     "ai.md",

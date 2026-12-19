@@ -4,7 +4,8 @@ Personal, self-hosted chess tutor powered by **Stockfish** and an optional OpenA
 Node.js 26 + Express + SQLite backend, Vue 3 + Vite + Tailwind frontend, with English/Spanish UI,
 six visual themes, board themes, SVG piece sets, variations and a private study workflow.
 
-**Website & documentation:** https://arodu.github.io/chess-tutor/
+**Website:** https://arodu.github.io/chess-tutor/
+· **Documentation:** https://arodu.github.io/chess-tutor/docs/
 
 ## Highlights
 

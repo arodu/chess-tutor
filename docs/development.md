@@ -48,10 +48,19 @@ module, register it in `DEFAULT_AUTH_PROVIDERS`, and set `AUTH_MODE=<id>`.
 Unknown modes fail at startup instead of silently falling back to `none`.
 Current providers: `none`, `password`, `cloudflare_access`, `oidc`.
 
-## Documentation site
+## Landing and documentation site
 
-The documentation is built with [Zensical](https://zensical.org/). To preview it
-locally:
+The public site has two parts:
+
+- `landing/` — static HTML/CSS/JS landing page (hero, features, mobile
+  showcase and links to the technical docs). No framework or build step.
+- `docs/` — technical documentation written in Markdown and built with
+  [Zensical](https://zensical.org/). It is published under `/docs/`.
+
+The GitHub Pages workflow builds Zensical into `site/docs/` and then copies
+`landing/` into `site/` so the landing is served at `/` and the docs at `/docs/`.
+
+To preview the documentation locally:
 
 ``` sh
 python3 -m venv .venv
@@ -60,6 +69,14 @@ pip install zensical
 zensical serve
 ```
 
-Open <http://localhost:8000/>. Build the static site into `site/` with
-`zensical build` (use `zensical build --clean` after upgrading Zensical or when
-the output looks stale).
+To preview the complete site (landing + docs) with the same layout as
+production:
+
+``` sh
+zensical build --clean
+cp -R landing/. site/
+python3 -m http.server 8000 --directory site
+```
+
+Open <http://localhost:8000/>. Use `zensical build --clean` after upgrading
+Zensical or when the output looks stale.

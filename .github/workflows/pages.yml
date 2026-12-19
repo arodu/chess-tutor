@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
+      - 'landing/**'
       - 'zensical.toml'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -33,6 +34,7 @@ jobs:
           python-version: 3.x
       - run: pip install zensical
       - run: zensical build --clean
+      - run: cp -R landing/. site/
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

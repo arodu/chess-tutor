@@ -66,7 +66,8 @@ resources/js/
   views/GamesView.vue, NewGameView.vue, GameView.vue
 resources/css/app.css            Tailwind v4 styles and light/dark CSS variables
 public/pieces/<set>/            SVG piece sets from Lichess (see THIRD-PARTY.md)
-docs/                            Zensical Markdown documentation and favicon
+landing/                         Static HTML/CSS/JS landing page copied to site root
+docs/                            Zensical Markdown technical docs (published under /docs/)
 zensical.toml                   Zensical documentation configuration
 bin/install-stockfish.sh         Downloads Stockfish
 bin/catalog-import.js            Imports PGN collections into the historical catalog
