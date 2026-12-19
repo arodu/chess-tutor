@@ -49,7 +49,13 @@ resources/js/
   components/TutorPanel.vue      Move feedback cards, tutor chat feed and composer
   components/GameAnalysisPanel.vue On-demand full-game review, cached per game
   components/ReviewPlayer.vue    Guided review playback controls and key-moment callout
+  components/GameEndModal.vue    Mobile end-of-game summary with review shortcut and counts
+  components/MobileReviewComment.vue Mobile review comment card above the board
+  components/MobileReviewStrip.vue   Mobile horizontal move strip and review playback controls
+  components/GameMobileTabs.vue  Fixed mobile bottom navigation for game sheets
+  components/GameInfoModal.vue   Info popup for historical games and puzzles
   reviewPlayback.js              Pure helper to step and detect key review moves
+  reviewComment.js               Deterministic review comment text helper
   components/AuthScreen.vue      Login/register screen for password mode and Access notice
   components/UserMenu.vue        Current user menu and sign-out
   components/MobileNav.vue       Compact mobile navigation menu

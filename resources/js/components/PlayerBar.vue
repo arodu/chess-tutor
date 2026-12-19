@@ -23,11 +23,11 @@ const badgeClasses = {
 
 <template>
     <div
-        class="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2.5 py-2 shadow-sm sm:px-3"
+        class="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 shadow-sm lg:gap-3 lg:rounded-xl lg:px-3 lg:py-2"
     >
-        <div class="flex min-w-0 items-center gap-2.5">
+        <div class="flex min-w-0 items-center gap-2 lg:gap-2.5">
             <span
-                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border sm:h-9 sm:w-9"
+                class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border lg:h-9 lg:w-9 lg:rounded-lg"
                 :class="
                     player.color === 'black'
                         ? 'border-violet-500/30 bg-violet-500/10'
@@ -35,15 +35,15 @@ const badgeClasses = {
                 "
                 aria-hidden="true"
             >
-                <img :src="pieceSrc" alt="" draggable="false" class="h-6 w-6 select-none sm:h-7 sm:w-7" />
+                <img :src="pieceSrc" alt="" draggable="false" class="h-4 w-4 select-none lg:h-7 lg:w-7" />
             </span>
             <div class="min-w-0">
-                <div class="truncate text-sm font-semibold leading-tight text-[var(--ink-strong)]">
+                <div class="truncate text-xs font-semibold leading-tight text-[var(--ink-strong)] lg:text-sm">
                     {{ player.name }}
                 </div>
                 <div
                     v-if="player.subtitle"
-                    class="truncate text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]"
+                    class="hidden truncate text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)] lg:block"
                 >
                     {{ player.subtitle }}
                 </div>

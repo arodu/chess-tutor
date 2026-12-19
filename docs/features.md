@@ -76,6 +76,15 @@ configurable; manual navigation, moving a piece, undo or changing lines stops
 the review. The board is locked while the review is playing or paused on a key
 moment.
 
+On mobile, the game view is more compact: regular games hide the title/badges
+header (available again from the game menu) and use slimmer player bars. When a
+game ends, a summary modal shows the winner and reason, the cached classification
+counts and accuracy for the user, and a **Review game** shortcut. The mobile
+review view shows the current move comment above the board and a horizontal
+move strip below it with previous/next navigation, playback controls and the
+same key-moment pause. Desktop layouts keep the sidebar review player and
+inline game header unchanged.
+
 ## Hints and move feedback
 
 - **3-level hints:** soft (idea), medium (which piece to move, highlighted on

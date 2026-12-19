@@ -632,6 +632,10 @@ const reviewCurrentMove = computed(() => {
     if (!reviewAnalysis.value || viewIndex.value <= 0) return null;
     return reviewAnalysis.value.moves?.[viewIndex.value - 1] || null;
 });
+const hideMobileGameHeader = computed(
+    () => !isPuzzle.value && !isHistoricalGame.value && !editingTitle.value,
+);
+
 const hintButtonLabel = computed(() => {
     if (hintLoading.value) return t('game.hintThinking');
     if (hintLevel.value === 0) return t('game.hint');
@@ -1918,7 +1922,10 @@ async function deleteGame() {
     </div>
 
     <template v-else-if="game">
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2 lg:mb-4 lg:gap-3">
+        <div
+            class="mb-3 flex flex-wrap items-center justify-between gap-2 lg:mb-4 lg:gap-3"
+            :class="hideMobileGameHeader ? 'hidden lg:flex' : ''"
+        >
             <div class="flex min-w-0 flex-1 items-center gap-3">
                 <div class="min-w-0 flex-1">
                     <template v-if="editingTitle">
@@ -2270,7 +2277,13 @@ async function deleteGame() {
             <section class="min-w-0">
                 <div
                     class="game-board-shell mx-auto w-full max-w-[680px] lg:mx-0"
-                    :class="mobileReviewMode ? 'game-board-shell-review' : ''"
+                    :class="
+                        mobileReviewMode
+                            ? 'game-board-shell-review'
+                            : hideMobileGameHeader
+                              ? 'game-board-shell-compact'
+                              : ''
+                    "
                 >
                 <div v-if="mobileReviewMode" class="mb-2 lg:hidden">
                     <MobileReviewComment
@@ -2615,6 +2628,16 @@ async function deleteGame() {
                 >
                     <Undo2 class="h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden="true" />
                     {{ t('game.undo') }}
+                </button>
+                <button
+                    v-if="!isPuzzle"
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                    @click="mobileSheet = null; startTitleEdit()"
+                >
+                    <Pencil class="h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+                    {{ t('game.editTitle') }}
                 </button>
                 <button
                     v-if="canEndGame"

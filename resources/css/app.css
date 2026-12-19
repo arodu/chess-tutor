@@ -165,6 +165,11 @@ samp,
         max-width: min(100%, calc(100dvh - 22rem)) !important;
     }
 
+    .game-board-shell-compact {
+        max-width: min(100%, calc(100vh - 16rem)) !important;
+        max-width: min(100%, calc(100dvh - 16rem)) !important;
+    }
+
     .game-board-shell-review {
         max-width: min(100%, calc(100vh - 24rem)) !important;
         max-width: min(100%, calc(100dvh - 24rem)) !important;
