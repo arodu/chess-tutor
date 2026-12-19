@@ -1,6 +1,7 @@
 import { reactive, watch } from 'vue';
 import { BOARD_THEME_IDS, PIECE_SETS } from './themes/boards.js';
 import { DEFAULT_LOCALE, LOCALE_CODES } from './locales/index.js';
+import { detectBrowserLanguage } from './localeDetection.js';
 import { DEFAULT_THEME_ID, applyDesign, isValidTheme } from './themes/index.js';
 
 const STORAGE_KEY = 'chess-tutor-settings';
@@ -55,12 +56,27 @@ export function normalizeSettings(raw) {
     };
 }
 
+function detectedLanguage() {
+    return detectBrowserLanguage(
+        typeof navigator !== 'undefined' ? navigator : null,
+        LOCALE_CODES,
+        DEFAULT_LOCALE,
+    );
+}
+
 function loadSettings() {
-    if (typeof localStorage === 'undefined') return normalizeSettings(DEFAULT_SETTINGS);
+    if (typeof localStorage === 'undefined') {
+        return normalizeSettings({ ...DEFAULT_SETTINGS, language: detectedLanguage() });
+    }
     try {
-        return normalizeSettings(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'));
+        const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        const raw = stored && typeof stored === 'object' ? stored : {};
+        const input = LOCALE_CODES.includes(raw.language)
+            ? raw
+            : { ...raw, language: detectedLanguage() };
+        return normalizeSettings(input);
     } catch {
-        return normalizeSettings(DEFAULT_SETTINGS);
+        return normalizeSettings({ ...DEFAULT_SETTINGS, language: detectedLanguage() });
     }
 }
 
