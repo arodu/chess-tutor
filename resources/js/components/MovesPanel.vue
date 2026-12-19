@@ -58,29 +58,6 @@ const movePairs = computed(() => {
     return pairs;
 });
 
-const moveRows = computed(() =>
-    movePairs.value.flatMap((pair) => {
-        const rows = [];
-        if (pair.w) {
-            rows.push({
-                ...pair.w,
-                moveNumber: `${pair.n}.`,
-                colorLabel: t('common.white'),
-                side: 'white',
-            });
-        }
-        if (pair.b) {
-            rows.push({
-                ...pair.b,
-                moveNumber: `${pair.n}...`,
-                colorLabel: t('common.black'),
-                side: 'black',
-            });
-        }
-        return rows;
-    }),
-);
-
 function formatSan(san) {
     return localizedSan(san, locale.value);
 }
@@ -284,81 +261,97 @@ onMounted(scrollActiveMoveIntoView);
             ref="movesListEl"
             class="thin-scroll max-h-64 overflow-auto rounded-lg border border-[var(--line)]"
         >
-            <table class="w-full min-w-[620px] text-left font-mono text-xs text-[var(--ink-muted)]">
+            <table class="w-full table-fixed text-left font-mono text-xs text-[var(--ink-muted)]">
                 <thead
                     class="sticky top-0 z-10 bg-[var(--surface-2)] text-[10px] uppercase tracking-wide text-[var(--muted)]"
                 >
                     <tr>
-                        <th scope="col" class="px-2 py-1.5 font-semibold">{{ t('game.moveNumber') }}</th>
-                        <th scope="col" class="px-2 py-1.5 font-semibold">{{ t('game.moveSide') }}</th>
-                        <th scope="col" class="px-2 py-1.5 font-semibold">{{ t('game.moveSan') }}</th>
-                        <th scope="col" class="px-2 py-1.5 font-semibold">{{ t('game.moveClassification') }}</th>
-                        <th scope="col" class="px-2 py-1.5 font-semibold">{{ t('game.moveEval') }}</th>
-                        <th scope="col" class="px-2 py-1.5 font-semibold">{{ t('game.moveSquares') }}</th>
-                        <th scope="col" class="px-2 py-1.5 font-semibold">{{ t('game.moveDescription') }}</th>
+                        <th scope="col" class="w-9 px-1.5 py-1.5 font-semibold">{{ t('game.moveNumber') }}</th>
+                        <th scope="col" class="px-1.5 py-1.5 font-semibold">{{ t('common.white') }}</th>
+                        <th scope="col" class="px-1.5 py-1.5 font-semibold">{{ t('common.black') }}</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr
-                        v-for="row in moveRows"
-                        :key="`${row.index}-${row.side}`"
-                        :data-active-move="viewIndex - 1 === row.index ? 'true' : undefined"
-                        class="border-t border-[var(--line-soft)] transition"
-                        :class="[
-                            viewIndex - 1 === row.index ? 'bg-sky-500/15' : 'hover:bg-[var(--surface-hover)]',
-                            disabled ? 'cursor-default' : 'cursor-pointer',
-                        ]"
-                        @click="select(row.index + 1)"
+                        v-for="pair in movePairs"
+                        :key="pair.n"
+                        class="border-t border-[var(--line-soft)] align-top"
                     >
-                        <td class="whitespace-nowrap px-2 py-1.5 tabular-nums text-[var(--muted-2)]">
-                            {{ row.moveNumber }}
+                        <td class="px-1.5 py-2 align-top tabular-nums text-[var(--muted-2)]">
+                            {{ pair.n }}.
                         </td>
                         <td
-                            class="whitespace-nowrap px-2 py-1.5 text-[11px] font-semibold"
-                            :class="row.side === 'white' ? 'text-[var(--accent)]' : 'text-[var(--violet)]'"
+                            v-for="side in ['w', 'b']"
+                            :key="side"
+                            class="min-w-0 overflow-hidden px-1 py-1 align-top"
                         >
-                            {{ row.colorLabel }}
-                        </td>
-                        <td class="whitespace-nowrap px-2 py-1.5">
                             <button
+                                v-if="pair[side]"
                                 type="button"
                                 :disabled="disabled"
-                                class="rounded px-1.5 py-0.5 font-semibold transition hover:bg-[var(--surface-hover)]"
-                                :class="
-                                    viewIndex - 1 === row.index
-                                        ? 'bg-sky-500/25 text-[var(--accent)]'
-                                        : 'text-[var(--ink-soft)]'
+                                :data-active-move="
+                                    viewIndex - 1 === pair[side].index ? 'true' : undefined
                                 "
-                                :title="row.move.description || formatSan(row.move.san)"
-                                @click.stop="select(row.index + 1)"
+                                class="block w-full min-w-0 rounded-lg px-1.5 py-1.5 text-left transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed"
+                                :class="
+                                    viewIndex - 1 === pair[side].index
+                                        ? 'bg-sky-500/15 ring-1 ring-inset ring-sky-500/30'
+                                        : ''
+                                "
+                                :title="
+                                    pair[side].move.description ||
+                                    formatSan(pair[side].move.san)
+                                "
+                                @click="select(pair[side].index + 1)"
                             >
-                                {{ formatSan(row.move.san) }}
+                                <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                    <span
+                                        class="font-mono text-xs font-semibold"
+                                        :class="
+                                            viewIndex - 1 === pair[side].index
+                                                ? 'text-[var(--accent)]'
+                                                : 'text-[var(--ink-soft)]'
+                                        "
+                                    >
+                                        {{ formatSan(pair[side].move.san) }}
+                                    </span>
+                                    <span
+                                        v-if="pair[side].move.evaluation"
+                                        class="text-[10px] font-semibold"
+                                        :style="{
+                                            color: classArrowColor(
+                                                pair[side].move.evaluation.classification,
+                                            ),
+                                        }"
+                                    >
+                                        {{ classMark(pair[side].move.evaluation.classification) }}
+                                        {{
+                                            classificationLabel(
+                                                pair[side].move.evaluation.classification,
+                                            )
+                                        }}
+                                    </span>
+                                    <span
+                                        v-if="pair[side].move.evaluation"
+                                        class="ml-auto text-[10px] tabular-nums text-[var(--muted)]"
+                                    >
+                                        {{ moveEvalLabel(pair[side].move) }}
+                                    </span>
+                                </span>
                                 <span
-                                    v-if="row.move.evaluation"
-                                    class="ml-0.5 font-bold"
-                                    :style="{ color: classArrowColor(row.move.evaluation.classification) }"
-                                    :title="classificationLabel(row.move.evaluation.classification)"
-                                >{{ classMark(row.move.evaluation.classification) }}</span>
+                                    v-if="pair[side].move.description"
+                                    class="mt-0.5 block truncate font-sans text-[11px] text-[var(--muted)]"
+                                >
+                                    {{ pair[side].move.description }}
+                                </span>
+                                <span
+                                    v-if="pair[side].move.from && pair[side].move.to"
+                                    class="mt-0.5 block text-[10px] text-[var(--muted-2)]"
+                                >
+                                    {{ moveSquaresLabel(pair[side].move) }}
+                                </span>
                             </button>
-                        </td>
-                        <td class="whitespace-nowrap px-2 py-1.5">
-                            <span
-                                v-if="row.move.evaluation"
-                                class="text-[11px] font-semibold"
-                                :style="{ color: classArrowColor(row.move.evaluation.classification) }"
-                            >
-                                {{ classificationLabel(row.move.evaluation.classification) }}
-                            </span>
-                            <span v-else class="text-[var(--muted-2)]">—</span>
-                        </td>
-                        <td class="whitespace-nowrap px-2 py-1.5 tabular-nums">
-                            {{ moveEvalLabel(row.move) }}
-                        </td>
-                        <td class="whitespace-nowrap px-2 py-1.5">{{ moveSquaresLabel(row.move) }}</td>
-                        <td class="px-2 py-1.5 font-sans text-[11px] text-[var(--muted)]">
-                            <span class="block max-w-[260px] truncate" :title="row.move.description || ''">
-                                {{ row.move.description || '—' }}
-                            </span>
+                            <span v-else class="block px-2 py-1.5 text-[var(--muted-2)]">—</span>
                         </td>
                     </tr>
                 </tbody>
