@@ -82,6 +82,10 @@ const showCandidateArrows = ref(false);
 const activeFeedbackId = ref(null);
 const analysis = ref(null);
 const analysisCache = new Map();
+const quickEval = ref(null);
+const quickEvalCache = new Map();
+let quickEvalSeq = 0;
+let quickEvalInFlight = null;
 const analyzing = ref(false);
 const reviewAnalysis = ref(null);
 const reviewPlaying = ref(false);
@@ -513,6 +517,12 @@ const engineTurn = computed(() => {
 
 const evalWhite = computed(() => analysis.value?.eval_white ?? null);
 const evalTurn = computed(() => analysis.value?.turn ?? status.value.turn);
+const evalBarWhite = computed(
+    () => analysis.value?.eval_white ?? quickEval.value?.eval_white ?? null,
+);
+const evalBarTurn = computed(
+    () => analysis.value?.turn ?? quickEval.value?.turn ?? status.value.turn,
+);
 const evalLabel = computed(() => (evalWhite.value ? formatEval(evalWhite.value, evalTurn.value) : '—'));
 const evalTextClass = computed(() => {
     if (!evalWhite.value) return 'text-[var(--ink-muted)]';
@@ -606,6 +616,10 @@ async function load() {
     reviewAnalysis.value = null;
     analysis.value = null;
     analysisCache.clear();
+    quickEval.value = null;
+    quickEvalCache.clear();
+    quickEvalSeq += 1;
+    quickEvalInFlight = null;
     analyzing.value = false;
     analysisView.value = 'position';
     mobileSheet.value = null;
@@ -692,6 +706,7 @@ async function load() {
         if (game.value.mode === 'engine') {
             await maybeEngineMove();
         }
+        scheduleQuickEval();
     } catch (e) {
         loadError.value = e.message;
         loading.value = false;
@@ -752,6 +767,35 @@ async function runAnalysis(depth = 12, multipv = 3, reportError = false, force =
 function manualAnalyze() {
     actionError.value = '';
     runAnalysis(12, 3, true, true);
+}
+
+async function scheduleQuickEval() {
+    if (!game.value) return;
+    if (isPuzzle.value && puzzleState.value.status !== 'solved') return;
+    if (reviewPlaying.value) return;
+    if (game.value.mode === 'engine' && engineTurn.value && !isGameOver.value) return;
+
+    const targetFen = fen.value;
+    if (analysis.value?.fen === targetFen) return;
+    if (quickEvalCache.has(targetFen)) {
+        quickEval.value = quickEvalCache.get(targetFen);
+        return;
+    }
+    if (quickEvalInFlight === targetFen) return;
+    quickEvalInFlight = targetFen;
+    const seq = ++quickEvalSeq;
+    try {
+        const res = await api.analyze({ fen: targetFen, depth: 8, multipv: 1 });
+        const entry = { eval_white: res.eval_white, turn: res.turn };
+        quickEvalCache.set(targetFen, entry);
+        if (seq === quickEvalSeq && targetFen === fen.value) {
+            quickEval.value = entry;
+        }
+    } catch {
+        // The analysis panel handles explicit analysis errors; quick eval stays quiet.
+    } finally {
+        if (quickEvalInFlight === targetFen) quickEvalInFlight = null;
+    }
 }
 
 let saveQueue = Promise.resolve();
@@ -879,6 +923,7 @@ async function applyPuzzleLineMove(index) {
 function markPuzzleSolved() {
     puzzleState.value = { ...puzzleState.value, status: 'solved', busy: false, wrong: false };
     resetBoardOverlays();
+    scheduleQuickEval();
 }
 
 async function onPuzzleBoardMove(payload) {
@@ -1030,6 +1075,7 @@ watch(analysis, () => {
 
 watch(fen, (nextFen) => {
     analysis.value = analysisCache.get(nextFen) || null;
+    scheduleQuickEval();
 });
 
 function toggleCandidateArrows() {
@@ -2056,8 +2102,8 @@ async function deleteGame() {
                 <div class="flex items-stretch gap-2">
                     <EvalBar
                         v-if="!isPuzzle || puzzleState.status === 'solved'"
-                        :eval-white="evalWhite"
-                        :turn="evalTurn"
+                        :eval-white="evalBarWhite"
+                        :turn="evalBarTurn"
                         :orientation="boardOrientation"
                     />
                     <div class="min-w-0 flex-1">
