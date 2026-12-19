@@ -351,6 +351,19 @@
         });
     }
 
+    function initAnalytics() {
+        const meta = document.querySelector('meta[name="cf-web-analytics-token"]');
+        const token = meta?.getAttribute('content')?.trim();
+        if (!token) return;
+        const script = document.createElement('script');
+        script.defer = true;
+        script.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+        script.setAttribute('data-cf-beacon', JSON.stringify({ token }));
+        document.head.appendChild(script);
+    }
+
+    initAnalytics();
+
     const revealElements = document.querySelectorAll('[data-reveal]');
     if ('IntersectionObserver' in window && revealElements.length) {
         const observer = new IntersectionObserver(

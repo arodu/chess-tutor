@@ -80,3 +80,7 @@ python3 -m http.server 8000 --directory site
 
 Open <http://localhost:8000/>. Use `zensical build --clean` after upgrading
 Zensical or when the output looks stale.
+
+The landing includes optional privacy-first analytics through Cloudflare Web
+Analytics (cookieless). It is disabled by default: to enable it, paste the site
+token in the `cf-web-analytics-token` meta tag in `landing/index.html`.
