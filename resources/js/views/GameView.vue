@@ -22,6 +22,7 @@ import {
     Info,
     LoaderCircle,
     Pencil,
+    Play,
     RefreshCw,
     Trash2,
     Undo2,
@@ -48,6 +49,8 @@ import EvalBar from '../components/EvalBar.vue';
 import GameAnalysisPanel from '../components/GameAnalysisPanel.vue';
 import GameInfoModal from '../components/GameInfoModal.vue';
 import GameMobileTabs from '../components/GameMobileTabs.vue';
+import MobileReviewComment from '../components/MobileReviewComment.vue';
+import MobileReviewStrip from '../components/MobileReviewStrip.vue';
 import MovesPanel from '../components/MovesPanel.vue';
 import PlayerBar from '../components/PlayerBar.vue';
 import PuzzlePanel from '../components/PuzzlePanel.vue';
@@ -114,6 +117,10 @@ const analysisView = ref('position');
 const drawOffering = ref(false);
 const localNotice = ref('');
 const gameInfoOpen = ref(false);
+const endAnalysisLoading = ref(false);
+const gameAnalysisPanel = ref(null);
+const gameAnalysisAnalyzing = ref(false);
+const mobileReviewMode = ref(false);
 
 const analysisPanelVisible = computed(() => !isPuzzle.value || puzzleState.value.status === 'solved');
 const puzzleData = ref(null);
@@ -570,6 +577,10 @@ const banner = computed(() => {
     return t('game.draw');
 });
 
+const reviewCurrentMove = computed(() => {
+    if (!reviewAnalysis.value || viewIndex.value <= 0) return null;
+    return reviewAnalysis.value.moves?.[viewIndex.value - 1] || null;
+});
 const hintButtonLabel = computed(() => {
     if (hintLoading.value) return t('game.hintThinking');
     if (hintLevel.value === 0) return t('game.hint');
@@ -625,6 +636,7 @@ async function load() {
     mobileSheet.value = null;
     localNotice.value = '';
     gameInfoOpen.value = false;
+    mobileReviewMode.value = false;
     const healthPromise = api.health().catch(() => null);
     const applyHealth = (healthData) => {
         if (healthData && typeof healthData.llm_available === 'boolean') {
@@ -1654,6 +1666,32 @@ async function saveTitleEdit() {
     }
 }
 
+function startMobileReview() {
+    if (!canReviewGame.value) return;
+    mobileSheet.value = null;
+    analysisView.value = 'game';
+    mobileReviewMode.value = true;
+    if (!reviewAnalysis.value) {
+        nextTick(() => gameAnalysisPanel.value?.ensureAnalysis?.());
+    }
+}
+
+function closeMobileReview() {
+    stopReviewPlayback();
+    mobileReviewMode.value = false;
+    goLast();
+}
+
+function stepMobileReview(delta) {
+    stopReviewPlayback();
+    goToView(viewIndex.value + delta);
+}
+watch(analysisView, (value) => {
+    if (value === 'position' && mobileReviewMode.value) {
+        stopReviewPlayback();
+        mobileReviewMode.value = false;
+    }
+});
 function toggleMobileSheet(panel) {
     mobileSheet.value = mobileSheet.value === panel ? null : panel;
 }
@@ -2095,8 +2133,19 @@ async function deleteGame() {
 
         <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-6">
             <section class="min-w-0">
-                <div class="game-board-shell mx-auto w-full max-w-[680px] lg:mx-0">
-                <div class="mb-2">
+                <div
+                    class="game-board-shell mx-auto w-full max-w-[680px] lg:mx-0"
+                    :class="mobileReviewMode ? 'game-board-shell-review' : ''"
+                >
+                <div v-if="mobileReviewMode" class="mb-2 lg:hidden">
+                    <MobileReviewComment
+                        :move="reviewCurrentMove"
+                        :loading="!reviewAnalysis && (gameAnalysisAnalyzing || endAnalysisLoading)"
+                        :accuracy="reviewAnalysis?.accuracy?.[userColor] ?? null"
+                        @close="closeMobileReview"
+                    />
+                </div>
+                <div class="mb-2" :class="mobileReviewMode ? 'hidden lg:block' : ''">
                     <PlayerBar :player="topPlayer" />
                 </div>
                 <div class="flex items-stretch gap-2">
@@ -2118,8 +2167,25 @@ async function deleteGame() {
                         />
                     </div>
                 </div>
-                <div class="mt-2">
+                <div class="mt-2" :class="mobileReviewMode ? 'hidden lg:block' : ''">
                     <PlayerBar :player="bottomPlayer" />
+                </div>
+
+                <div v-if="mobileReviewMode && reviewAnalysis" class="mt-2 lg:hidden">
+                    <MobileReviewStrip
+                        :analysis="reviewAnalysis"
+                        :current-ply="viewIndex"
+                        :key-ply="reviewKeyPly"
+                        :playing="reviewPlaying"
+                        :speed="reviewSpeed"
+                        @select="selectReviewMove"
+                        @prev="stepMobileReview(-1)"
+                        @next="stepMobileReview(1)"
+                        @play="startReviewPlayback"
+                        @pause="pauseReviewPlayback"
+                        @continue="continueReviewPlayback"
+                        @change-speed="setReviewSpeed"
+                    />
                 </div>
 
                 <div
@@ -2275,6 +2341,7 @@ async function deleteGame() {
                     <template v-else>
                         <ReviewPlayer
                             v-if="reviewAnalysis"
+                            class="hidden lg:block"
                             :analysis="reviewAnalysis"
                             :current-ply="viewIndex"
                             :key-ply="reviewKeyPly"
@@ -2288,12 +2355,24 @@ async function deleteGame() {
                         />
 
                         <GameAnalysisPanel
+                            ref="gameAnalysisPanel"
                             :game-id="game.id"
                             :moves-count="mainMoves.length"
                             :llm-available="llmAvailable"
                             @select-move="selectReviewMove"
                             @analysis-change="onReviewAnalysisChange"
+                            @analyzing-change="gameAnalysisAnalyzing = $event"
                         />
+
+                        <button
+                            v-if="reviewAnalysis"
+                            type="button"
+                            class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400 lg:hidden"
+                            @click="startMobileReview"
+                        >
+                            <Play class="h-4 w-4" aria-hidden="true" />
+                            {{ t('gameAnalysis.reviewOnBoard') }}
+                        </button>
                     </template>
                 </div>
 

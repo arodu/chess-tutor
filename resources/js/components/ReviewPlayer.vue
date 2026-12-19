@@ -8,6 +8,7 @@ import {
     formatEval,
     localizedSan,
 } from '../chessUtils';
+import { reviewMoveComment } from '../reviewComment';
 
 const props = defineProps({
     analysis: { type: Object, default: null },
@@ -27,32 +28,7 @@ const keyMove = computed(() => {
     return props.analysis?.moves?.[props.keyPly - 1] || null;
 });
 
-const keySide = computed(() => {
-    if (!keyMove.value) return '';
-    return keyMove.value.color === 'w' ? t('common.whiteLower') : t('common.blackLower');
-});
-
-const keyComment = computed(() => {
-    const move = keyMove.value;
-    if (!move) return '';
-    const keyByClassification = {
-        blunder: 'gameAnalysis.commentBlunder',
-        mistake: 'gameAnalysis.commentMistake',
-        inaccuracy: 'gameAnalysis.commentInaccuracy',
-    };
-    const key = keyByClassification[move.classification] || 'gameAnalysis.commentMistake';
-    const lost = Number(move.loss_pawns || 0);
-    let text = t(key, {
-        side: keySide.value,
-        loss: lost.toFixed(2).replace(/\.?0+$/, ''),
-    });
-    if (move.best_move?.san) {
-        text += ` ${t('gameAnalysis.betterWas', {
-            move: localizedSan(move.best_move.san, locale.value),
-        })}`;
-    }
-    return text;
-});
+const keyComment = computed(() => reviewMoveComment(keyMove.value, t, locale.value));
 
 function classStyle(classification) {
     return CLASSIFICATION_STYLES[classification] || CLASSIFICATION_STYLES.good;

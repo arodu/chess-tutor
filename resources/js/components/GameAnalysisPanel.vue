@@ -11,7 +11,7 @@ const props = defineProps({
     llmAvailable: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['select-move', 'analysis-change']);
+const emit = defineEmits(['select-move', 'analysis-change', 'analyzing-change']);
 const { t, locale } = useI18n();
 const loadingCache = ref(true);
 const analyzing = ref(false);
@@ -62,12 +62,15 @@ function matchesCurrentGame(candidate) {
     );
 }
 
+let loadCachePromise = null;
+
 async function loadCached() {
     loadingCache.value = true;
     loadError.value = '';
     analyzeError.value = '';
     try {
         const res = await api.getGameAnalysis(props.gameId);
+        if (analyzing.value) return;
         const candidate = res?.analysis ?? null;
         analysis.value = matchesCurrentGame(candidate) ? candidate : null;
         emit('analysis-change', analysis.value);
@@ -78,6 +81,20 @@ async function loadCached() {
     } finally {
         loadingCache.value = false;
     }
+}
+
+function loadCachedTracked() {
+    loadCachePromise = loadCached();
+    loadCachePromise.finally(() => {
+        loadCachePromise = null;
+    });
+    return loadCachePromise;
+}
+
+async function ensureAnalysis() {
+    if (loadCachePromise) await loadCachePromise;
+    if (analysis.value && matchesCurrentGame(analysis.value)) return;
+    await runAnalysis();
 }
 
 async function runAnalysis() {
@@ -104,14 +121,17 @@ async function runAnalysis() {
     }
 }
 
-onMounted(loadCached);
+defineExpose({ runAnalysis, ensureAnalysis });
+
+onMounted(loadCachedTracked);
 onBeforeUnmount(() => emit('analysis-change', null));
+watch(analyzing, (value) => emit('analyzing-change', value));
 watch(
     () => props.gameId,
     () => {
         analysis.value = null;
         emit('analysis-change', null);
-        loadCached();
+        loadCachedTracked();
     },
 );
 watch(
