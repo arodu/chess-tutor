@@ -4,6 +4,7 @@
             'meta.title': 'Chess Tutor — Estudia ajedrez con calma',
             'meta.description':
                 'Chess Tutor: juega, analiza, pide pistas y revisa tus partidas con Stockfish y un tutor opcional con IA. Personal, autohospedado e instalable.',
+            'meta.ogImageAlt': 'Chess Tutor: tablero de ajedrez y la frase Study chess with calm.',
             'a11y.skip': 'Saltar al contenido',
             'a11y.switchLang': 'Cambiar idioma',
             'a11y.switchTheme': 'Cambiar tema',
@@ -123,6 +124,7 @@
             'meta.title': 'Chess Tutor — Study chess with calm',
             'meta.description':
                 'Chess Tutor: play, analyze, ask for hints and review your games with Stockfish and an optional AI tutor. Personal, self-hosted and installable.',
+            'meta.ogImageAlt': 'Chess Tutor: chessboard and the phrase Study chess with calm.',
             'a11y.skip': 'Skip to content',
             'a11y.switchLang': 'Switch language',
             'a11y.switchTheme': 'Switch theme',
@@ -287,11 +289,31 @@
             const value = dict[el.dataset.i18nAria];
             if (value) el.setAttribute('aria-label', value);
         });
-        if (dict['meta.title']) document.title = dict['meta.title'];
-        const description = document.querySelector('meta[name="description"]');
-        if (description && dict['meta.description']) {
-            description.setAttribute('content', dict['meta.description']);
+        const metaTitle = dict['meta.title'];
+        const metaDescription = dict['meta.description'];
+        const ogImageAlt = dict['meta.ogImageAlt'];
+        if (metaTitle) {
+            document.title = metaTitle;
+            document.querySelectorAll('meta[property="og:title"], meta[name="twitter:title"]').forEach((el) => {
+                el.setAttribute('content', metaTitle);
+            });
         }
+        if (metaDescription) {
+            document.querySelectorAll('meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]').forEach((el) => {
+                el.setAttribute('content', metaDescription);
+            });
+        }
+        if (ogImageAlt) {
+            document.querySelectorAll('meta[property="og:image:alt"], meta[name="twitter:image:alt"]').forEach((el) => {
+                el.setAttribute('content', ogImageAlt);
+            });
+        }
+        document.querySelectorAll('meta[property="og:locale"]').forEach((el) => {
+            el.setAttribute('content', language === 'es' ? 'es_ES' : 'en_US');
+        });
+        document.querySelectorAll('meta[property="og:locale:alternate"]').forEach((el) => {
+            el.setAttribute('content', language === 'es' ? 'en_US' : 'es_ES');
+        });
         if (langButton) {
             langButton.textContent = language === 'es' ? 'EN' : 'ES';
             const label = dict['a11y.switchLang'];
