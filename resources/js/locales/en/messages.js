@@ -409,6 +409,7 @@ export default {
         flipBoard: 'Flip board',
         undo: 'Undo',
         delete: 'Delete',
+        gameMenu: 'Game',
         infoTitle: 'Information',
         puzzleInfoRating: 'Rating',
         puzzleInfoMoves: 'Moves to solve',

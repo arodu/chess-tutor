@@ -17,6 +17,7 @@ import { settings } from './settings.js';
 const { t, locale } = useI18n();
 const route = useRoute();
 const settingsOpen = ref(false);
+const isGameRoute = computed(() => ['game', 'daily-puzzle'].includes(route.name));
 
 let onAuthRequired = null;
 
@@ -145,11 +146,17 @@ function toggleTheme() {
             </div>
         </div>
 
-        <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+        <main
+            class="mx-auto w-full max-w-6xl flex-1 px-4"
+            :class="isGameRoute ? 'py-3 lg:py-6' : 'py-6'"
+        >
             <RouterView :key="route.fullPath" />
         </main>
 
-        <footer class="app-footer mt-auto border-t backdrop-blur">
+        <footer
+            class="app-footer mt-auto border-t backdrop-blur"
+            :class="isGameRoute ? 'hidden lg:block' : ''"
+        >
             <div
                 class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-[var(--muted)] sm:flex-row"
             >

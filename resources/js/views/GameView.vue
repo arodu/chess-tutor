@@ -21,9 +21,7 @@ import {
     ImageDown,
     Info,
     LoaderCircle,
-    MessageCircle,
     Pencil,
-    ChartNoAxesColumn,
     RefreshCw,
     Trash2,
     Undo2,
@@ -49,6 +47,7 @@ import ChessBoard from '../components/ChessBoard.vue';
 import EvalBar from '../components/EvalBar.vue';
 import GameAnalysisPanel from '../components/GameAnalysisPanel.vue';
 import GameInfoModal from '../components/GameInfoModal.vue';
+import GameMobileTabs from '../components/GameMobileTabs.vue';
 import MovesPanel from '../components/MovesPanel.vue';
 import PlayerBar from '../components/PlayerBar.vue';
 import PuzzlePanel from '../components/PuzzlePanel.vue';
@@ -106,7 +105,7 @@ const editingTitle = ref(false);
 const titleInput = ref('');
 const titleInputEl = ref(null);
 const savingTitle = ref(false);
-const mobilePanel = ref('analysis');
+const mobileSheet = ref(null);
 const analysisView = ref('position');
 const drawOffering = ref(false);
 const localNotice = ref('');
@@ -609,6 +608,7 @@ async function load() {
     analysisCache.clear();
     analyzing.value = false;
     analysisView.value = 'position';
+    mobileSheet.value = null;
     localNotice.value = '';
     gameInfoOpen.value = false;
     const healthPromise = api.health().catch(() => null);
@@ -1608,6 +1608,10 @@ async function saveTitleEdit() {
     }
 }
 
+function toggleMobileSheet(panel) {
+    mobileSheet.value = mobileSheet.value === panel ? null : panel;
+}
+
 async function applyLocalEnd(gameEnd, result) {
     if (!game.value) return;
     const metadata = {
@@ -1695,7 +1699,7 @@ async function deleteGame() {
     </div>
 
     <template v-else-if="game">
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2 lg:mb-4 lg:gap-3">
             <div class="flex min-w-0 flex-1 items-center gap-3">
                 <div class="min-w-0 flex-1">
                     <template v-if="editingTitle">
@@ -1738,7 +1742,6 @@ async function deleteGame() {
                     </template>
                     <template v-else>
                         <div class="flex min-w-0 items-center gap-2">
-                            <h1 class="truncate text-xl font-bold tracking-tight text-[var(--ink-strong)]">{{ game.title }}</h1>
                             <button
                                 v-if="isPuzzle || isHistoricalGame"
                                 type="button"
@@ -1750,6 +1753,7 @@ async function deleteGame() {
                             >
                                 <Info class="h-4 w-4" aria-hidden="true" />
                             </button>
+                            <h1 class="truncate text-lg font-bold tracking-tight text-[var(--ink-strong)] sm:text-xl">{{ game.title }}</h1>
                             <button
                                 v-if="!isPuzzle"
                                 type="button"
@@ -1823,7 +1827,7 @@ async function deleteGame() {
                 </div>
             </div>
 
-            <div class="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
+            <div class="hidden lg:flex lg:w-auto lg:flex-wrap lg:items-center lg:gap-1.5">
                 <div ref="downloadMenuEl" class="relative">
                     <button
                         type="button"
@@ -1978,7 +1982,7 @@ async function deleteGame() {
 
         <div
             v-if="!isPuzzle && hasMetadata"
-            class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-xs"
+            class="mb-4 hidden flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-xs lg:flex"
         >
             <span v-if="metadataPlayers" class="font-semibold text-[var(--ink-strong)]">{{ metadataPlayers }}</span>
             <span
@@ -2038,14 +2042,14 @@ async function deleteGame() {
             <button type="button" class="text-xs text-[var(--danger)] hover:text-[var(--danger)]" @click="actionError = ''">{{ t('game.closeError') }}</button>
         </div>
 
-        <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]">
         <div v-if="localNotice" class="mb-4 flex items-start justify-between gap-3 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm text-[var(--accent)]">
             <span>{{ localNotice }}</span>
             <button type="button" class="text-xs text-[var(--accent)] hover:text-[var(--accent)]" @click="localNotice = ''">{{ t('game.closeError') }}</button>
         </div>
 
+        <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-6">
             <section class="min-w-0">
-                <div class="mx-auto w-full max-w-[680px] lg:mx-0">
+                <div class="game-board-shell mx-auto w-full max-w-[680px] lg:mx-0">
                 <div class="mb-2">
                     <PlayerBar :player="topPlayer" />
                 </div>
@@ -2072,87 +2076,99 @@ async function deleteGame() {
                     <PlayerBar :player="bottomPlayer" />
                 </div>
 
-                <MovesPanel
-                    v-if="moves.length"
-                    :moves="moves"
-                    :start-number="startMoveNumber"
-                    :view-index="viewIndex"
-                    :disabled="isPuzzle && puzzleState.status !== 'solved'"
-                    @select="goToView"
-                />
-
                 <div
-                    v-if="isViewingHistory && !isPuzzle"
-                    class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--warn)]"
+                    :class="[
+                        'mt-3 space-y-3 lg:block',
+                        mobileSheet === 'moves'
+                            ? 'fixed inset-x-0 bottom-[calc(3.9rem+env(safe-area-inset-bottom))] z-40 max-h-[55dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:static lg:z-auto lg:bottom-auto lg:max-h-none lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none'
+                            : 'hidden',
+                    ]"
                 >
-                    <span>
-                        {{ t('game.historyBanner', { index: viewIndex, total: moves.length }) }}
-                    </span>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <button
-                            v-if="activeLineId !== 'main'"
-                            type="button"
-                            class="rounded-lg bg-amber-500/20 px-2.5 py-1 font-semibold text-[var(--warn)] ring-1 ring-inset ring-amber-400/40 transition hover:bg-amber-500/30"
-                            @click="switchLine('main')"
-                        >
-                            {{ t('game.backToMainLine') }}
-                        </button>
+                    <div class="mb-2 flex items-center justify-between gap-2 lg:hidden">
+                        <span class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                            {{ t('game.moves') }}
+                        </span>
                         <button
                             type="button"
-                            class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1 font-medium text-[var(--ink-soft)] transition hover:bg-[var(--surface-hover)]"
-                            @click="goLast"
+                            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
+                            :aria-label="t('common.close')"
+                            :title="t('common.close')"
+                            @click="mobileSheet = null"
                         >
-                            {{ t('game.backToEnd') }}
+                            <X class="h-4 w-4" aria-hidden="true" />
                         </button>
                     </div>
-                </div>
 
-                <VariationsPanel
-                    :variations="variations"
-                    :active-line-id="activeLineId"
-                    @switch-line="switchLine"
-                />
+                    <MovesPanel
+                        v-if="moves.length"
+                        :moves="moves"
+                        :start-number="startMoveNumber"
+                        :view-index="viewIndex"
+                        :disabled="isPuzzle && puzzleState.status !== 'solved'"
+                        @select="goToView"
+                    />
+
+                    <div
+                        v-if="isViewingHistory && !isPuzzle"
+                        class="hidden flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--warn)] lg:flex"
+                    >
+                        <span>
+                            {{ t('game.historyBanner', { index: viewIndex, total: moves.length }) }}
+                        </span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button
+                                v-if="activeLineId !== 'main'"
+                                type="button"
+                                class="rounded-lg bg-amber-500/20 px-2.5 py-1 font-semibold text-[var(--warn)] ring-1 ring-inset ring-amber-400/40 transition hover:bg-amber-500/30"
+                                @click="switchLine('main')"
+                            >
+                                {{ t('game.backToMainLine') }}
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1 font-medium text-[var(--ink-soft)] transition hover:bg-[var(--surface-hover)]"
+                                @click="goLast"
+                            >
+                                {{ t('game.backToEnd') }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <VariationsPanel
+                        :variations="variations"
+                        :active-line-id="activeLineId"
+                        @switch-line="switchLine"
+                    />
+                </div>
                 </div>
             </section>
 
-            <aside class="flex min-w-0 flex-col gap-4">
-                <div
-                    v-if="analysisPanelVisible"
-                    class="grid grid-cols-2 gap-1 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] p-1 lg:hidden"
-                >
+            <aside
+                :class="[
+                    'min-w-0 flex-col gap-4',
+                    mobileSheet === 'analysis' || mobileSheet === 'tutor'
+                        ? 'fixed inset-x-0 bottom-[calc(3.9rem+env(safe-area-inset-bottom))] z-40 flex max-h-[55dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:static lg:z-auto lg:bottom-auto lg:max-h-none lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:flex'
+                        : 'hidden lg:flex',
+                ]"
+            >
+                <div class="mb-2 flex items-center justify-between gap-2 lg:hidden">
+                    <span class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                        {{ mobileSheet === 'analysis' ? t('game.analysisTitle') : t('game.tutorTitle') }}
+                    </span>
                     <button
                         type="button"
-                        class="inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition"
-                        :class="
-                            mobilePanel === 'analysis'
-                                ? 'bg-[var(--surface)] text-[var(--ink-strong)] ring-1 ring-inset ring-[var(--line)]'
-                                : 'text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
-                        "
-                        :aria-pressed="mobilePanel === 'analysis'"
-                        @click="mobilePanel = 'analysis'"
+                        class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
+                        :aria-label="t('common.close')"
+                        :title="t('common.close')"
+                        @click="mobileSheet = null"
                     >
-                        <ChartNoAxesColumn class="h-3.5 w-3.5" aria-hidden="true" />
-                        {{ t('game.analysisTitle') }}
-                    </button>
-                    <button
-                        type="button"
-                        class="inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition"
-                        :class="
-                            mobilePanel === 'tutor'
-                                ? 'bg-[var(--surface)] text-[var(--ink-strong)] ring-1 ring-inset ring-[var(--line)]'
-                                : 'text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
-                        "
-                        :aria-pressed="mobilePanel === 'tutor'"
-                        @click="mobilePanel = 'tutor'"
-                    >
-                        <MessageCircle class="h-3.5 w-3.5" aria-hidden="true" />
-                        {{ t('game.tutorTitle') }}
+                        <X class="h-4 w-4" aria-hidden="true" />
                     </button>
                 </div>
 
                 <div
                     v-if="analysisPanelVisible"
-                    :class="mobilePanel === 'analysis' ? 'block space-y-3' : 'hidden lg:block space-y-3'"
+                    :class="mobileSheet === 'analysis' ? 'block space-y-3' : 'hidden lg:block space-y-3'"
                 >
                     <div
                         v-if="canReviewGame"
@@ -2237,7 +2253,7 @@ async function deleteGame() {
 
                 <TutorPanel
                     ref="tutorPanel"
-                    :class="mobilePanel === 'tutor' || !analysisPanelVisible ? 'flex' : 'hidden lg:flex'"
+                    :class="mobileSheet === 'tutor' ? 'flex' : 'hidden lg:flex'"
                     :llm-available="llmAvailable"
                     :feedback-enabled="feedbackEnabled"
                     :feed="feed"
@@ -2252,6 +2268,139 @@ async function deleteGame() {
                 />
             </aside>
         </div>
+
+        <div
+            v-if="mobileSheet !== null"
+            class="fixed inset-0 z-30 lg:hidden"
+            aria-hidden="true"
+            @click="mobileSheet = null"
+        ></div>
+
+        <div
+            v-if="mobileSheet === 'game'"
+            class="fixed inset-x-0 bottom-[calc(3.9rem+env(safe-area-inset-bottom))] z-40 max-h-[55dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:hidden"
+            role="menu"
+            :aria-label="t('game.gameMenu')"
+        >
+            <div class="mb-2 flex items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                    {{ t('game.gameMenu') }}
+                </span>
+                <button
+                    type="button"
+                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
+                    :aria-label="t('common.close')"
+                    :title="t('common.close')"
+                    @click="mobileSheet = null"
+                >
+                    <X class="h-4 w-4" aria-hidden="true" />
+                </button>
+            </div>
+            <div class="space-y-1">
+                <button
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                    @click="mobileSheet = null; downloadBoardImage()"
+                >
+                    <ImageDown class="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                    {{ t('game.downloadImage') }}
+                </button>
+                <button
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                    @click="mobileSheet = null; downloadPgn()"
+                >
+                    <FileText class="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                    {{ t('game.downloadPgn') }}
+                </button>
+                <button
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                    @click="mobileSheet = null; downloadFen()"
+                >
+                    <FileCode class="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                    {{ t('game.downloadFen') }}
+                </button>
+                <button
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                    @click="mobileSheet = null; downloadJson()"
+                >
+                    <FileJson class="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                    {{ t('game.downloadJson') }}
+                </button>
+
+                <div class="my-2 border-t border-[var(--line)]"></div>
+
+                <button
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                    @click="mobileSheet = null; flipBoard()"
+                >
+                    <FlipVertical2 class="h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+                    {{ t('game.flipBoard') }}
+                </button>
+                <button
+                    v-if="!isPuzzle"
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-40"
+                    :disabled="!moves.length || engineThinking"
+                    @click="mobileSheet = null; undoMove()"
+                >
+                    <Undo2 class="h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+                    {{ t('game.undo') }}
+                </button>
+                <button
+                    v-if="canEndGame"
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-40"
+                    :disabled="drawOffering || engineThinking"
+                    @click="mobileSheet = null; offerDraw()"
+                >
+                    <Handshake class="h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+                    {{ drawOffering ? t('game.drawOfferSending') : t('game.drawOffer') }}
+                </button>
+                <button
+                    v-if="canEndGame"
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--warn)] transition hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+                    :disabled="drawOffering"
+                    @click="mobileSheet = null; resignGame()"
+                >
+                    <Flag class="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {{ t('game.resign') }}
+                </button>
+                <button
+                    v-if="!isPuzzle"
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--danger)] transition hover:bg-red-500/10"
+                    @click="mobileSheet = null; deleteGame()"
+                >
+                    <Trash2 class="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {{ t('game.delete') }}
+                </button>
+            </div>
+        </div>
+
+        <div
+            class="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--line)] bg-[var(--surface)]/95 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 shadow-2xl backdrop-blur lg:hidden"
+        >
+            <GameMobileTabs
+                :active="mobileSheet"
+                :can-analyze="analysisPanelVisible"
+                @select="toggleMobileSheet"
+            />
+        </div>
+
         <GameInfoModal
             :open="gameInfoOpen"
             :title="gameInfoTitle"

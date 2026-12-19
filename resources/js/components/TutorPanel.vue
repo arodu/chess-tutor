@@ -92,7 +92,7 @@ defineExpose({ scrollToBottom });
         class="min-h-0 flex-1 flex-col rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xl lg:min-h-[24rem]"
     >
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+            <h2 class="hidden text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)] lg:block">
                 {{ t('game.tutorTitle') }}
             </h2>
             <label

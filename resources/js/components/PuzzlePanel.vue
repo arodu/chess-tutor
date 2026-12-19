@@ -21,7 +21,7 @@ const { t } = useI18n();
                   : 'border-amber-500/30 bg-amber-500/10'
         "
     >
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="hidden flex-wrap items-center justify-between gap-2 lg:flex">
             <div class="flex flex-wrap items-center gap-2">
                 <span class="font-semibold text-[var(--ink-strong)]">{{ t('game.puzzleDailyTitle') }}</span>
                 <span

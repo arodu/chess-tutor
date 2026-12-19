@@ -63,10 +63,10 @@ function toggleLine(index) {
 <template>
     <div class="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xl">
         <div class="flex items-center justify-between gap-2">
-            <h2 class="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+            <h2 class="hidden text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)] lg:block">
                 {{ t('game.analysisTitle') }}
             </h2>
-            <span class="text-[11px] text-[var(--muted)]">
+            <span class="ml-auto text-[11px] text-[var(--muted)]">
                 {{
                     analyzing
                         ? t('game.analyzing')

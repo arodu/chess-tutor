@@ -18,7 +18,7 @@ function formatSan(san) {
 <template>
     <div
         v-if="variations.length || activeLineId !== 'main'"
-        class="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3"
+        class="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3"
     >
         <div class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
             {{ t('game.variations') }}

@@ -409,6 +409,7 @@ export default {
         flipBoard: 'Girar tablero',
         undo: 'Deshacer',
         delete: 'Eliminar',
+        gameMenu: 'Juego',
         infoTitle: 'Información',
         puzzleInfoRating: 'Rating',
         puzzleInfoMoves: 'Movimientos para resolver',

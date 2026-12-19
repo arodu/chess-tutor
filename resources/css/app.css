@@ -159,6 +159,13 @@ samp,
     border-bottom-color: var(--line);
 }
 
+@media (max-width: 1023px) {
+    .game-board-shell {
+        max-width: min(100%, calc(100vh - 22rem)) !important;
+        max-width: min(100%, calc(100dvh - 22rem)) !important;
+    }
+}
+
 .app-footer {
     background: var(--header);
     border-top-color: var(--line);
