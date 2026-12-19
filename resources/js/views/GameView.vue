@@ -47,6 +47,7 @@ import AnalysisPanel from '../components/AnalysisPanel.vue';
 import ChessBoard from '../components/ChessBoard.vue';
 import EvalBar from '../components/EvalBar.vue';
 import GameAnalysisPanel from '../components/GameAnalysisPanel.vue';
+import GameEndModal from '../components/GameEndModal.vue';
 import GameInfoModal from '../components/GameInfoModal.vue';
 import GameMobileTabs from '../components/GameMobileTabs.vue';
 import MobileReviewComment from '../components/MobileReviewComment.vue';
@@ -117,7 +118,13 @@ const analysisView = ref('position');
 const drawOffering = ref(false);
 const localNotice = ref('');
 const gameInfoOpen = ref(false);
+const gameEndModalOpen = ref(false);
+const endAnalysis = ref(null);
 const endAnalysisLoading = ref(false);
+let endAnalysisSeq = 0;
+const endModalReady = ref(false);
+const isMobileViewport = ref(false);
+let mobileMediaQuery = null;
 const gameAnalysisPanel = ref(null);
 const gameAnalysisAnalyzing = ref(false);
 const mobileReviewMode = ref(false);
@@ -577,6 +584,50 @@ const banner = computed(() => {
     return t('game.draw');
 });
 
+const endWinnerColor = computed(() => {
+    if (!status.value.gameOver) return null;
+    if (status.value.checkmate) return status.value.turn === 'w' ? 'black' : 'white';
+    if (status.value.localEnd === 'resignation') return localWinner.value;
+    return null;
+});
+const isEndDraw = computed(() => !endWinnerColor.value);
+const gameEndResult = computed(() => {
+    if (endWinnerColor.value === 'white') return '1-0';
+    if (endWinnerColor.value === 'black') return '0-1';
+    return '1/2-1/2';
+});
+const endWinnerName = computed(() =>
+    endWinnerColor.value ? buildBoardPlayer(endWinnerColor.value).name : '',
+);
+const gameEndTitle = computed(() => {
+    if (isEndDraw.value) return t('game.endTitleDraw');
+    if (endWinnerColor.value === userColor.value) return t('game.endTitleYouWon');
+    return t('game.endTitleWinner', { name: endWinnerName.value });
+});
+const gameEndReason = computed(() => {
+    if (status.value.checkmate) return t('game.endByCheckmate');
+    if (status.value.localEnd === 'resignation') return t('game.endByResignation');
+    if (status.value.stalemate) return t('game.endByStalemate');
+    if (status.value.threefold || status.value.localEnd === 'threefold') {
+        return t('game.endByThreefold');
+    }
+    if (status.value.localEnd === 'agreement') return t('game.endByAgreement');
+    return t('game.endByDraw');
+});
+const validEndAnalysis = computed(() => {
+    const candidate = endAnalysis.value;
+    if (!candidate) return null;
+    if (
+        mainMoves.value.length &&
+        Number(candidate.move_count) !== Number(mainMoves.value.length)
+    ) {
+        return null;
+    }
+    return candidate;
+});
+const gameEndCounts = computed(() => validEndAnalysis.value?.counts?.[userColor.value] || null);
+const gameEndAccuracy = computed(() => validEndAnalysis.value?.accuracy?.[userColor.value] ?? null);
+
 const reviewCurrentMove = computed(() => {
     if (!reviewAnalysis.value || viewIndex.value <= 0) return null;
     return reviewAnalysis.value.moves?.[viewIndex.value - 1] || null;
@@ -589,7 +640,23 @@ const hintButtonLabel = computed(() => {
     return t('game.hintNew');
 });
 
+function handleViewportChange(event) {
+    isMobileViewport.value = event.matches;
+    if (!event.matches) {
+        gameEndModalOpen.value = false;
+        if (mobileReviewMode.value) {
+            stopReviewPlayback();
+            mobileReviewMode.value = false;
+        }
+    }
+}
+
 onMounted(() => {
+    if (typeof window !== 'undefined' && window.matchMedia) {
+        mobileMediaQuery = window.matchMedia('(max-width: 1023px)');
+        isMobileViewport.value = mobileMediaQuery.matches;
+        mobileMediaQuery.addEventListener('change', handleViewportChange);
+    }
     document.addEventListener('click', onDownloadOutsideClick);
     document.addEventListener('keydown', onDownloadKeydown);
     load();
@@ -597,6 +664,11 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     clearReviewTimer();
+    endAnalysisSeq += 1;
+    if (mobileMediaQuery) {
+        mobileMediaQuery.removeEventListener('change', handleViewportChange);
+        mobileMediaQuery = null;
+    }
     document.removeEventListener('click', onDownloadOutsideClick);
     document.removeEventListener('keydown', onDownloadKeydown);
 });
@@ -636,7 +708,12 @@ async function load() {
     mobileSheet.value = null;
     localNotice.value = '';
     gameInfoOpen.value = false;
+    endModalReady.value = false;
+    gameEndModalOpen.value = false;
     mobileReviewMode.value = false;
+    endAnalysis.value = null;
+    endAnalysisLoading.value = false;
+    endAnalysisSeq += 1;
     const healthPromise = api.health().catch(() => null);
     const applyHealth = (healthData) => {
         if (healthData && typeof healthData.llm_available === 'boolean') {
@@ -715,6 +792,8 @@ async function load() {
 
         loading.value = false;
         scrollFeed();
+        await nextTick();
+        endModalReady.value = true;
         if (game.value.mode === 'engine') {
             await maybeEngineMove();
         }
@@ -1666,6 +1745,46 @@ async function saveTitleEdit() {
     }
 }
 
+async function openGameEndModal() {
+    if (!game.value?.id || isPuzzle.value) return;
+    gameEndModalOpen.value = true;
+    endAnalysis.value = null;
+    endAnalysisLoading.value = true;
+    const seq = ++endAnalysisSeq;
+    const gameId = game.value.id;
+    const moveCount = mainMoves.value.length;
+    try {
+        const res = await api.getGameAnalysis(gameId);
+        const candidate = res?.analysis ?? null;
+        if (
+            seq === endAnalysisSeq &&
+            game.value?.id === gameId &&
+            candidate &&
+            (!moveCount || Number(candidate.move_count) === Number(moveCount))
+        ) {
+            endAnalysis.value = candidate;
+        }
+    } catch {
+        // The review panel handles analysis errors; the end summary stays optional.
+    } finally {
+        if (seq === endAnalysisSeq) endAnalysisLoading.value = false;
+    }
+}
+
+function closeGameEndModal() {
+    gameEndModalOpen.value = false;
+}
+
+function reviewFromEndModal() {
+    gameEndModalOpen.value = false;
+    analysisView.value = 'game';
+    mobileSheet.value = null;
+    mobileReviewMode.value = true;
+    if (!reviewAnalysis.value) {
+        nextTick(() => gameAnalysisPanel.value?.ensureAnalysis?.());
+    }
+}
+
 function startMobileReview() {
     if (!canReviewGame.value) return;
     mobileSheet.value = null;
@@ -1686,12 +1805,28 @@ function stepMobileReview(delta) {
     stopReviewPlayback();
     goToView(viewIndex.value + delta);
 }
+
+watch(isMainGameOver, (over, wasOver) => {
+    if (!over) {
+        gameEndModalOpen.value = false;
+        if (mobileReviewMode.value) {
+            stopReviewPlayback();
+            mobileReviewMode.value = false;
+        }
+        return;
+    }
+    if (wasOver || !endModalReady.value || !isMobileViewport.value) return;
+    if (isPuzzle.value || !canReviewGame.value) return;
+    openGameEndModal();
+});
+
 watch(analysisView, (value) => {
     if (value === 'position' && mobileReviewMode.value) {
         stopReviewPlayback();
         mobileReviewMode.value = false;
     }
 });
+
 function toggleMobileSheet(panel) {
     mobileSheet.value = mobileSheet.value === panel ? null : panel;
 }
@@ -2533,6 +2668,20 @@ async function deleteGame() {
             :url="gameInfoUrl"
             :url-label="gameInfoUrlLabel"
             @close="gameInfoOpen = false"
+        />
+
+        <GameEndModal
+            v-if="isMobileViewport"
+            :open="gameEndModalOpen"
+            :title="gameEndTitle"
+            :reason="gameEndReason"
+            :result="gameEndResult"
+            :counts="gameEndCounts"
+            :accuracy="gameEndAccuracy"
+            :loading="endAnalysisLoading"
+            :review-available="canReviewGame"
+            @close="closeGameEndModal"
+            @review="reviewFromEndModal"
         />
     </template>
 </template>
