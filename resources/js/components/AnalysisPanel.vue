@@ -117,7 +117,12 @@ function candidateColor(index) {
                         v-if="line.described.length > 1"
                         class="mt-1 font-mono text-[10px] leading-relaxed text-[var(--muted-2)]"
                     >
-                        {{ line.described.slice(1).map((move) => formatSan(move.san)).join(' ') }}
+                        {{
+                            line.described
+                                .slice(1, 5)
+                                .map((move) => formatSan(move.san))
+                                .join(' ')
+                        }}<span v-if="line.described.length > 5"> …</span>
                     </div>
                 </div>
                 <span

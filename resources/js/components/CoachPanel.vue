@@ -59,6 +59,7 @@ const { t, locale } = useI18n();
 const feedEl = ref(null);
 const gameAnalysisPanelRef = ref(null);
 const pendingQuick = ref('');
+const expandedMessageIds = ref([]);
 
 function setGameAnalysisRef(el) {
     gameAnalysisPanelRef.value = el || null;
@@ -117,20 +118,39 @@ function toggleFeedbackArrows(item) {
     emit('toggle-feedback-arrows', item);
 }
 
-function chatMoveIndex(item) {
+function itemMoveIndex(item) {
     if (!item?.fen || typeof props.moveIndexForFen !== 'function') return null;
     const index = props.moveIndexForFen(item.fen);
     return index === null || index === undefined ? null : index;
 }
 
-function chatMoveNumber(index) {
+function itemMoveNumber(index) {
     return index === 0 ? 0 : Math.ceil(index / 2);
 }
 
-function chatJumpLabel(index) {
+function itemJumpLabel(index) {
     return index === 0
         ? t('game.goToChatStart')
         : t('game.goToChatMove', { move: Math.ceil(index / 2) });
+}
+
+function isLongMessage(item) {
+    return typeof item?.content === 'string' && item.content.length > 520;
+}
+
+function messageExpanded(item) {
+    return expandedMessageIds.value.includes(item.id);
+}
+
+function messageText(item) {
+    if (!isLongMessage(item) || messageExpanded(item)) return item.content;
+    return `${item.content.slice(0, 520).trimEnd()}…`;
+}
+
+function toggleMessage(item) {
+    expandedMessageIds.value = messageExpanded(item)
+        ? expandedMessageIds.value.filter((id) => id !== item.id)
+        : [...expandedMessageIds.value, item.id];
 }
 
 function scrollToBottom() {
@@ -262,9 +282,22 @@ defineExpose({ scrollToBottom, ensureAnalysis });
                         v-if="item.kind === 'hint'"
                         class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3"
                     >
-                        <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--ok)]">
-                            <Lightbulb class="h-3.5 w-3.5" aria-hidden="true" />
-                            {{ t('game.hintLevel', { level: item.level }) }}
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--ok)]">
+                                <Lightbulb class="h-3.5 w-3.5" aria-hidden="true" />
+                                {{ t('game.hintLevel', { level: item.level }) }}
+                            </div>
+                            <button
+                                v-if="itemMoveIndex(item) !== null"
+                                type="button"
+                                class="inline-flex items-center gap-0.5 rounded-md px-1 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--ok)] transition hover:bg-emerald-500/15"
+                                :title="itemJumpLabel(itemMoveIndex(item))"
+                                :aria-label="itemJumpLabel(itemMoveIndex(item))"
+                                @click="emit('jump-to-fen', item.fen)"
+                            >
+                                <ArrowUpRight class="h-3 w-3" aria-hidden="true" />
+                                {{ itemMoveNumber(itemMoveIndex(item)) }}
+                            </button>
                         </div>
                         <p class="mt-1 text-sm leading-relaxed text-[var(--ok)]">{{ item.text }}</p>
                         <div v-if="item.move" class="mt-1.5 text-xs text-[var(--ok)]">
@@ -278,21 +311,34 @@ defineExpose({ scrollToBottom, ensureAnalysis });
                         </div>
                     </div>
 
-                    <AnalysisPanel
-                        v-else-if="item.kind === 'analysis'"
-                        :analysis="item.analysis"
-                        :analyzing="item.loading"
-                        :eval-white="item.evalWhite"
-                        :eval-turn="item.evalTurn"
-                        :eval-label="item.evalLabel"
-                        :eval-text-class="item.evalTextClass"
-                        :candidate-lines="item.candidateLines"
-                        :has-candidate-arrows="item.hasCandidateArrows"
-                        :show-candidate-arrows="item.showArrows"
-                        :banner="item.banner"
-                        :turn-label="item.turnLabel"
-                        @toggle-arrows="emit('toggle-card-arrows', item.id)"
-                    />
+                    <div v-else-if="item.kind === 'analysis'" class="space-y-1">
+                        <AnalysisPanel
+                            :analysis="item.analysis"
+                            :analyzing="item.loading"
+                            :eval-white="item.evalWhite"
+                            :eval-turn="item.evalTurn"
+                            :eval-label="item.evalLabel"
+                            :eval-text-class="item.evalTextClass"
+                            :candidate-lines="item.candidateLines"
+                            :has-candidate-arrows="item.hasCandidateArrows"
+                            :show-candidate-arrows="item.showArrows"
+                            :banner="item.banner"
+                            :turn-label="item.turnLabel"
+                            @toggle-arrows="emit('toggle-card-arrows', item.id)"
+                        />
+                        <div v-if="itemMoveIndex(item) !== null" class="flex justify-end">
+                            <button
+                                type="button"
+                                class="inline-flex items-center gap-0.5 rounded-md px-1 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--accent)] transition hover:bg-[var(--accent-soft)]"
+                                :title="itemJumpLabel(itemMoveIndex(item))"
+                                :aria-label="itemJumpLabel(itemMoveIndex(item))"
+                                @click="emit('jump-to-fen', item.fen)"
+                            >
+                                <ArrowUpRight class="h-3 w-3" aria-hidden="true" />
+                                {{ itemMoveNumber(itemMoveIndex(item)) }}
+                            </button>
+                        </div>
+                    </div>
 
                     <div v-else-if="item.kind === 'review'" class="space-y-2">
                         <GameAnalysisPanel
@@ -326,7 +372,15 @@ defineExpose({ scrollToBottom, ensureAnalysis });
                                     : 'rounded-bl-sm bg-[var(--surface-2)] text-[var(--ink-soft)] ring-1 ring-[var(--line-soft)]'
                             "
                         >
-                            {{ item.content }}
+                            {{ messageText(item) }}
+                            <button
+                                v-if="isLongMessage(item)"
+                                type="button"
+                                class="mt-1 block text-[10px] font-semibold text-[var(--accent)] hover:underline"
+                                @click="toggleMessage(item)"
+                            >
+                                {{ messageExpanded(item) ? t('game.showLess') : t('game.showMore') }}
+                            </button>
                             <span
                                 v-if="item.role === 'assistant' && item.source === 'engine'"
                                 class="mt-1 block text-[10px] text-[var(--muted-2)]"
@@ -335,15 +389,15 @@ defineExpose({ scrollToBottom, ensureAnalysis });
                             </span>
                         </div>
                         <button
-                            v-if="chatMoveIndex(item) !== null"
+                            v-if="itemMoveIndex(item) !== null"
                             type="button"
                             class="mt-1 inline-flex items-center gap-0.5 rounded-md px-1 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--accent)] transition hover:bg-[var(--accent-soft)]"
-                            :title="chatJumpLabel(chatMoveIndex(item))"
-                            :aria-label="chatJumpLabel(chatMoveIndex(item))"
+                            :title="itemJumpLabel(itemMoveIndex(item))"
+                            :aria-label="itemJumpLabel(itemMoveIndex(item))"
                             @click="emit('jump-to-fen', item.fen)"
                         >
                             <ArrowUpRight class="h-3 w-3" aria-hidden="true" />
-                            {{ chatMoveNumber(chatMoveIndex(item)) }}
+                            {{ itemMoveNumber(itemMoveIndex(item)) }}
                         </button>
                     </div>
 
