@@ -53,7 +53,7 @@ resources/js/
   components/ReviewStrip.vue          Shared review move strip and playback controls
   components/MobileMovesStrip.vue Compact mobile horizontal moves strip under the board
   components/GameActionBar.vue   Mobile game action bar (Abort/Review / Hint / Undo / Options)
-  components/ReviewActionBar.vue Shared review action bar (Coach / Best / Start-Pause-Continue)
+  components/ReviewActionBar.vue Shared review action bar (Coach / Best / Start-Pause-Continue + speed menu)
   components/GameInfoModal.vue   Info popup for historical games and puzzles
   reviewPlayback.js              Pure helper to step and detect key review moves
   reviewComment.js               Deterministic review comment text helper

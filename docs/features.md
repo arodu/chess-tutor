@@ -85,9 +85,11 @@ cached in SQLite per game and invalidated if the main line changes.
 
 Review playback has a single focused review mode shared by mobile and desktop:
 the current move comment card sits above the board with an **X** to leave review
-mode, the review action bar offers **Coach**, **Best** and **Start/Pause/Continue**,
-and the review strip below the board keeps previous/next navigation, the move
-list with classifications, progress and speed controls. **Coach** opens the
+mode, the review action bar offers **Coach**, **Best** and **Start/Pause/Continue**
+plus a split-button speed menu with two options (**Normal** 800 ms and
+**Fast** 350 ms) and a **Restart** option that appears only when the review is
+not at the starting position, and the review strip below the board keeps
+previous/next navigation, the move list with classifications and progress. **Coach** opens the
 tutor chat without sending a question automatically and adds an **Explain this
 move** quick chip; the tutor still focuses the chat input. Playback pauses on inaccuracies, mistakes and
 blunders for either side, shows a short deterministic engine comment with
