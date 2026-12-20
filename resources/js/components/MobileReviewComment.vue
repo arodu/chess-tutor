@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { LoaderCircle, X } from '@lucide/vue';
+import { LoaderCircle } from '@lucide/vue';
 import {
     CLASSIFICATION_MARKS,
     CLASSIFICATION_STYLES,
@@ -16,7 +16,6 @@ const props = defineProps({
     accuracy: { type: [Number, String], default: null },
 });
 
-const emit = defineEmits(['close']);
 const { t, locale } = useI18n();
 
 const comment = computed(() => reviewMoveComment(props.move, t, locale.value));
@@ -62,15 +61,6 @@ function classMark(classification) {
                         {{ t('gameAnalysis.reviewIntroBody') }}
                     </p>
                 </div>
-                <button
-                    type="button"
-                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
-                    :aria-label="t('gameAnalysis.reviewClose')"
-                    :title="t('gameAnalysis.reviewClose')"
-                    @click="emit('close')"
-                >
-                    <X class="h-4 w-4" aria-hidden="true" />
-                </button>
             </div>
             <p
                 v-if="hasAccuracy"
@@ -96,15 +86,6 @@ function classMark(classification) {
                         {{ evalText }}
                     </span>
                 </div>
-                <button
-                    type="button"
-                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
-                    :aria-label="t('gameAnalysis.reviewClose')"
-                    :title="t('gameAnalysis.reviewClose')"
-                    @click="emit('close')"
-                >
-                    <X class="h-4 w-4" aria-hidden="true" />
-                </button>
             </div>
             <p class="mt-1.5 text-xs leading-relaxed text-[var(--ink-soft)]">{{ comment }}</p>
         </template>

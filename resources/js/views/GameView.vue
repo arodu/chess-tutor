@@ -19,7 +19,6 @@ import {
     ImageDown,
     Info,
     Lightbulb,
-    List,
     LoaderCircle,
     Menu,
     MessageCircle,
@@ -1375,6 +1374,7 @@ async function requestHint() {
         feed.value.push({
             kind: 'hint',
             id: `hint-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            fen: targetFen,
             level: res.level,
             text: res.text,
             move: res.move || null,
@@ -1540,13 +1540,6 @@ function explainReviewMove() {
     stopReviewPlayback();
     mobileSheet.value = 'coach';
     quickAsk(t('game.reviewExplainQuestion'));
-}
-
-function askReviewTechniques() {
-    if (!llmAvailable.value) return;
-    stopReviewPlayback();
-    mobileSheet.value = 'coach';
-    quickAsk(t('game.reviewTechniquesQuestion'));
 }
 
 function reviewNextAction() {
@@ -2206,23 +2199,14 @@ async function deleteGame() {
                             </button>
                             <button
                                 type="button"
-                                class="ml-auto inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)] lg:hidden"
-                                :title="t('game.moves')"
-                                :aria-label="t('game.moves')"
-                                :aria-pressed="mobileSheet === 'moves'"
-                                @click="toggleMobileSheet('moves')"
-                            >
-                                <List class="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                            <button
-                                type="button"
-                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)] lg:hidden"
+                                class="ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2 text-[11px] font-semibold text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)] lg:hidden"
                                 :title="t('game.coachTitle')"
                                 :aria-label="t('game.coachTitle')"
                                 :aria-pressed="mobileSheet === 'coach'"
                                 @click="toggleMobileSheet('coach')"
                             >
                                 <MessageCircle class="h-3.5 w-3.5" aria-hidden="true" />
+                                {{ t('game.coachTitle') }}
                             </button>
                         </div>
                     </template>
@@ -2505,7 +2489,6 @@ async function deleteGame() {
                         :move="reviewCurrentMove"
                         :loading="!reviewAnalysis && (gameAnalysisAnalyzing || endAnalysisLoading)"
                         :accuracy="reviewAnalysis?.accuracy?.[userColor] ?? null"
-                        @close="closeMobileReview"
                     />
                 </div>
                 <div class="mb-2" :class="mobileReviewMode ? 'hidden lg:block' : ''">
@@ -2545,6 +2528,14 @@ async function deleteGame() {
                     />
                 </div>
 
+                <VariationsPanel
+                    v-if="variations.length || activeLineId !== 'main'"
+                    class="mt-2 lg:hidden"
+                    :variations="variations"
+                    :active-line-id="activeLineId"
+                    @switch-line="switchLine"
+                />
+
                 <div v-if="mobileReviewMode && reviewAnalysis" class="mt-2 lg:hidden">
                     <MobileReviewStrip
                         :analysis="reviewAnalysis"
@@ -2558,29 +2549,7 @@ async function deleteGame() {
                     />
                 </div>
 
-                <div
-                    :class="[
-                        'mt-3 space-y-3 lg:block',
-                        mobileSheet === 'moves'
-                            ? 'fixed inset-x-0 bottom-[calc(4.15rem+env(safe-area-inset-bottom))] z-40 max-h-[55dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:static lg:z-auto lg:bottom-auto lg:max-h-none lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none'
-                            : 'hidden',
-                    ]"
-                >
-                    <div class="mb-2 flex items-center justify-between gap-2 lg:hidden">
-                        <span class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-                            {{ t('game.moves') }}
-                        </span>
-                        <button
-                            type="button"
-                            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
-                            :aria-label="t('common.close')"
-                            :title="t('common.close')"
-                            @click="mobileSheet = null"
-                        >
-                            <X class="h-4 w-4" aria-hidden="true" />
-                        </button>
-                    </div>
-
+                <div class="mt-3 hidden space-y-3 lg:block">
                     <MovesPanel
                         v-if="moves.length"
                         :moves="moves"
@@ -2611,7 +2580,7 @@ async function deleteGame() {
                 :class="[
                     'min-w-0 flex-col gap-4',
                     mobileSheet === 'coach'
-                        ? 'fixed inset-x-0 bottom-[calc(4.15rem+env(safe-area-inset-bottom))] z-40 flex max-h-[55dvh] flex-col overflow-hidden rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:static lg:z-auto lg:bottom-auto lg:max-h-none lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:flex'
+                        ? 'fixed inset-x-0 bottom-[calc(3.6rem+env(safe-area-inset-bottom))] z-40 flex max-h-[55dvh] flex-col overflow-hidden rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:static lg:z-auto lg:bottom-auto lg:max-h-none lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:flex'
                         : 'hidden lg:flex',
                     !mobileSheet ? 'lg:sticky lg:top-20 lg:self-start' : '',
                 ]"
@@ -2686,7 +2655,7 @@ async function deleteGame() {
 
         <div
             v-if="mobileSheet === 'game'"
-            class="fixed inset-x-0 bottom-[calc(4.15rem+env(safe-area-inset-bottom))] z-40 max-h-[55dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:hidden"
+            class="fixed inset-x-0 bottom-[calc(3.6rem+env(safe-area-inset-bottom))] z-40 max-h-[55dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:hidden"
             role="menu"
             :aria-label="t('game.options')"
         >
@@ -2778,7 +2747,7 @@ async function deleteGame() {
 
         <div
             v-if="mobileSheet === 'abort'"
-            class="fixed inset-x-0 bottom-[calc(4.15rem+env(safe-area-inset-bottom))] z-40 max-h-[55dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:hidden"
+            class="fixed inset-x-0 bottom-[calc(3.6rem+env(safe-area-inset-bottom))] z-40 max-h-[55dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:hidden"
             role="menu"
             :aria-label="t('game.abort')"
         >
@@ -2824,7 +2793,7 @@ async function deleteGame() {
         </div>
 
         <div
-            class="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--line)] bg-[var(--surface)]/95 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 shadow-2xl backdrop-blur lg:hidden"
+            class="fixed inset-x-3 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-full border border-[var(--line)] bg-[var(--surface)]/95 p-1.5 shadow-[var(--shadow-float)] backdrop-blur lg:hidden"
         >
             <ReviewActionBar
                 v-if="mobileReviewMode && reviewAnalysis"
@@ -2834,12 +2803,13 @@ async function deleteGame() {
                 :key-ply="reviewKeyPly"
                 @explain="explainReviewMove"
                 @best="toggleReviewBestMove"
-                @techniques="askReviewTechniques"
+                @back="closeMobileReview"
                 @next="reviewNextAction"
             />
             <GameActionBar
                 v-else
                 :options-active="mobileSheet === 'game'"
+                :show-review="canReviewGame"
                 :abort-active="mobileSheet === 'abort'"
                 :abort-disabled="!canEndGame"
                 :hint-active="Boolean(hint)"
@@ -2848,6 +2818,7 @@ async function deleteGame() {
                 :undo-disabled="isPuzzle || !moves.length || engineThinking"
                 @options="toggleMobileSheet('game')"
                 @abort="toggleMobileSheet('abort')"
+                @review="startMobileReview"
                 @hint="handleMobileHint"
                 @undo="undoMove"
             />

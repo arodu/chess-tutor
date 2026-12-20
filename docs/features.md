@@ -90,16 +90,17 @@ the review. The board is locked while the review is playing or paused on a key
 moment.
 
 On mobile, the game view is more compact: regular games show a compact title
-row with quick access to Moves and Coach, slimmer player bars, a compact
-horizontal moves strip under the board (tap to jump, active move highlighted and
-classification marks inline) and a fixed bottom action bar adapted from Chess.com. During a game it offers **Options**, **Abort**
-(draw offer / resign), **Hint** and **Undo**. In review mode the bar switches to
-**Explain**, **Best** (best-move arrow), **Techniques** and **Next/Pause**;
-the current move comment stays above the board and the horizontal move strip
-below it keeps previous/next navigation and speed control. When a game ends, a
-summary modal shows the winner and reason, the cached classification counts and
-accuracy for the user, and a **Review game** shortcut. Desktop layouts keep
-the sidebar review player and inline game header unchanged.
+row with a **Coach** shortcut, slimmer player bars, a single compact horizontal
+moves strip under the board (tap to jump, active move highlighted and
+classification marks inline; the separate Moves sheet was removed) and a fixed
+bottom action bar adapted from Chess.com. During a game it offers **Options**,
+**Abort** (draw offer / resign), **Hint** and **Undo**; once the game is over the Abort slot becomes **Review**, entering the review mode directly. In review mode the floating bar switches to **Ask**, **Best** (best-move arrow),
+**Back** (returns to the game) and **Next/Pause**; Ask opens the Coach chat with a
+contextual question. The current move comment stays
+above the board and the horizontal move strip below it keeps previous/next and
+speed controls. When a game ends, a summary modal shows the winner and reason,
+the cached classification counts and accuracy for the user, and a **Review
+game** shortcut. Desktop layouts keep the sidebar Coach and desktop action menu.
 
 ## Hints and move feedback
 
@@ -121,8 +122,12 @@ Ask anything about the current position; the tutor receives the engine analysis
 and history. Replies are stored per game.
 
 Each chat question and answer stores the position (FEN) where it was asked and
-shows a **Go to move** shortcut that jumps the board to that move (closing the
-mobile Coach sheet).
+shows a compact move shortcut (`↗ N`, or `↗ 0` for the initial position) that
+jumps the board to that move (closing the mobile Coach sheet). Hints and
+position analysis cards in the Coach feed have the same shortcut. Tutor
+responses, hints and game summaries are kept concise server-side (short token
+budgets and explicit brevity instructions); very long chat messages collapse
+with a **Show more** toggle.
 
 ## History and variations
 
