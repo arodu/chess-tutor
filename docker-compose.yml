@@ -5,7 +5,7 @@ services:
     build:
       context: .
       args:
-        VITE_BASE_PATH: /chess/
+        VITE_BASE_PATH: ${VITE_BASE_PATH:-/chess/}
     image: chess-tutor:local
     container_name: chess-tutor
     restart: unless-stopped
