@@ -22,7 +22,8 @@ Games against Stockfish (and local study games) include **Offer draw** and
 **Resign** actions in the game header. Stockfish accepts a draw offer when the
 position is roughly balanced and declines otherwise; study games declare a draw
 immediately. Local endings are stored in game metadata (`result`,
-`termination`) and appear in the game review panel. A draw is also declared
+`termination`), show a result banner above the board, and appear in the game
+review panel. A draw is also declared
 automatically when the same position occurs three times on the played line
 (threefold repetition), in addition to checkmate, stalemate, insufficient
 material and the fifty-move rule.
@@ -70,7 +71,9 @@ mobile menu switches to the Coach sheet so the hint is immediately visible).
 Moves clear the current hint.
 
 Position analysis, game review, hints and tutor chat all appear together in
-the same Coach feed (no separate Position/Game tabs). When a saved game ends
+the same Coach feed (no separate Position/Game tabs). Without an LLM, the Coach
+still shows Stockfish analysis, hints and game review cards; only the chat
+composer and AI questions are hidden. When a saved game ends
 (or when imported metadata records a result), the **Game analysis** card offers
 an on-demand review of the complete main line: accuracy and move classification
 counts for both sides and an optional AI-written summary. Each position is
@@ -80,27 +83,39 @@ marks and the best alternative are shown inline in the moves list (single row,
 wrapped or table view), so clicking a move jumps straight to it. Reviews are
 cached in SQLite per game and invalidated if the main line changes.
 
-Review playback controls live in the moves section (play/pause/continue, speed
-selector, progress and key-moment comment) and on the mobile review strip. Playback pauses on
-inaccuracies, mistakes and blunders for either side, shows a short
-deterministic engine comment with evaluation change and the better move, draws
-an arrow to the best move, and waits for **Continue**. Playback speed is
-configurable; manual navigation, moving a piece, undo or changing lines stops
-the review. The board is locked while the review is playing or paused on a key
-moment.
+Review playback has a single focused review mode shared by mobile and desktop:
+the current move comment card sits above the board with an **X** to leave review
+mode, the review action bar offers **Coach**, **Best** and **Start/Pause/Continue**,
+and the review strip below the board keeps previous/next navigation, the move
+list with classifications, progress and speed controls. **Coach** opens the
+tutor chat without sending a question automatically and adds an **Explain this
+move** quick chip; the tutor still focuses the chat input. Playback pauses on inaccuracies, mistakes and
+blunders for either side, shows a short deterministic engine comment with
+evaluation change and the better move, draws the played move with a
+classification-colored arrow (yellow for inaccuracies, red for mistakes and
+blunders) and the best move as a green arrow (only the green arrow when both
+are the same), and waits for **Continue**. Playback speed is configurable; manual navigation,
+moving a piece, undo or changing lines stops the review. The board is locked
+while the review is playing or paused on a key moment.
 
 On mobile, the game view is more compact: regular games show a compact title
 row with a **Coach** shortcut, slimmer player bars, a single compact horizontal
 moves strip under the board (tap to jump, active move highlighted and
-classification marks inline; the separate Moves sheet was removed) and a fixed
-bottom action bar adapted from Chess.com. During a game it offers **Options**,
-**Abort** (draw offer / resign), **Hint** and **Undo**; once the game is over the Abort slot becomes **Review**, entering the review mode directly. In review mode the floating bar switches to **Ask**, **Best** (best-move arrow),
-**Back** (returns to the game) and **Next/Pause**; Ask opens the Coach chat with a
-contextual question. The current move comment stays
-above the board and the horizontal move strip below it keeps previous/next and
-speed controls. When a game ends, a summary modal shows the winner and reason,
-the cached classification counts and accuracy for the user, and a **Review
-game** shortcut. Desktop layouts keep the sidebar Coach and desktop action menu.
+classification marks inline; the separate Moves sheet was removed) and a
+floating pill action dock. During a game the dock offers **Abort** (draw offer /
+resign), **Hint**, **Undo** and **Options**; once the game is over the Abort
+slot becomes **Review**, entering review mode directly. On desktop, the same
+**Review** action appears in the header next to the game menu when the game is
+over. Review mode is shared across breakpoints: the current move comment card
+(with an **X** to exit review) and review actions sit above the board, the board
+is sized to fit the viewport, and the review strip sits directly below it. The
+mobile header Coach shortcut is hidden during review and the floating dock
+switches to **Coach**, **Best** (best-move arrow) and **Start/Pause/Continue**;
+Coach opens the tutor chat without auto-sending a question and shows an
+**Explain this move** chip. When a game ends on mobile, a summary modal shows
+the winner and reason, the cached classification counts and accuracy for the
+user, and a **Review game** shortcut. Desktop keeps the sidebar Coach and the
+desktop action menu.
 
 ## Hints and move feedback
 

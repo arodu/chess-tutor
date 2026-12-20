@@ -49,14 +49,15 @@ resources/js/
   components/CoachPanel.vue      Unified Coach panel: hint cards, analysis, tutor feed, quick actions and review
   components/GameAnalysisPanel.vue On-demand full-game review, cached per game
   components/GameEndModal.vue    Mobile end-of-game summary with review shortcut and counts
-  components/MobileReviewComment.vue Mobile review comment card above the board
-  components/MobileReviewStrip.vue   Mobile horizontal move strip and review playback controls
+  components/ReviewComment.vue        Shared review comment card above the board
+  components/ReviewStrip.vue          Shared review move strip and playback controls
   components/MobileMovesStrip.vue Compact mobile horizontal moves strip under the board
-  components/GameActionBar.vue   Mobile game action bar (Options / Abort / Hint / Undo)
-  components/ReviewActionBar.vue Mobile review action bar (Explain / Best / Techniques / Next)
+  components/GameActionBar.vue   Mobile game action bar (Abort/Review / Hint / Undo / Options)
+  components/ReviewActionBar.vue Shared review action bar (Coach / Best / Start-Pause-Continue)
   components/GameInfoModal.vue   Info popup for historical games and puzzles
   reviewPlayback.js              Pure helper to step and detect key review moves
   reviewComment.js               Deterministic review comment text helper
+  reviewArrows.js                Review board arrows helper (classification played / green best)
   components/AuthScreen.vue      Login/register screen for password mode and Access notice
   components/UserMenu.vue        Current user menu and sign-out
   components/MobileNav.vue       Compact mobile navigation menu
