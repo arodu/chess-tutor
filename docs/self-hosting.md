@@ -14,6 +14,7 @@ Chess Tutor is designed for self-hosting. Authentication is optional:
 | --- | --- |
 | `Dockerfile` | Multi-stage: assets and runtime with `node:26-slim` + Stockfish (Debian apt package) |
 | `docker-compose.yml` | Stack `chess-tutor`, persistent SQLite volume, healthcheck on port 3000 |
+| `docker-compose.local.yml` | Optional standalone overlay: publishes `127.0.0.1:3000` and builds the frontend for `/` |
 | `docker-compose.edge.yml` | Optional overlay to join an external `edge` Docker network (for reverse proxies) |
 | `.github/workflows/ci.yml` | Tests, frontend build, and optional deploy webhook |
 | `.github/workflows/pages.yml` | Builds the Zensical documentation and deploys it to GitHub Pages |
@@ -94,52 +95,86 @@ Generic OpenID Connect provider for Google, Authentik, Keycloak, etc.:
 
 ## Docker Compose quick start
 
-1. Clone the repository and create `.env` from `.env.example`.
-2. Optional: configure a server-side LLM (leave the API key empty to use
-   Stockfish and deterministic engine fallbacks only):
+1. Clone the repository and create `.env` from `.env.example` (Compose reads
+   this file for app settings):
+
+    ``` sh
+    git clone https://github.com/arodu/chess-tutor.git
+    cd chess-tutor
+    cp .env.example .env
+    ```
+
+2. Optional: configure a server-side LLM. Leave `LLM_API_KEY` empty to use
+   Stockfish and deterministic engine fallbacks only:
 
     ``` env
-    LLM_BASE_URL=http://llm-gateway:4010/v1
+    LLM_BASE_URL=https://your-provider.example/v1
     LLM_API_KEY=<your token>
     LLM_MODEL=fast
     LLM_VISION_MODEL=vision
     ```
 
-3. Start the stack:
+3. Start the standalone stack (root path, published on localhost only):
 
     ``` sh
-    docker compose up -d --build
+    docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
     ```
 
-4. Put a reverse proxy in front of `http://127.0.0.1:3000` or join an external
-   `edge` network with
-   `docker compose -f docker-compose.yml -f docker-compose.edge.yml up -d --build`.
-   For a path prefix such as `/chess`, build with `VITE_BASE_PATH=/chess/` (the
-   Compose file already passes that build arg) and strip the prefix in the proxy.
-   Example Caddy snippet:
+    Open <http://127.0.0.1:3000/>. Verify the container and services:
 
-    ``` caddyfile
-    handle_path /chess/* {
-        reverse_proxy chess-tutor:3000
-    }
+    ``` sh
+    docker compose -f docker-compose.yml -f docker-compose.local.yml ps
+    curl http://127.0.0.1:3000/up
+    curl http://127.0.0.1:3000/api/health
+    docker compose -f docker-compose.yml -f docker-compose.local.yml logs -f app
     ```
 
-    Alternatively, serve it at the root of its own hostname with the default `/`
-    base by building with `VITE_BASE_PATH=/` and proxying `/` to
-    `chess-tutor:3000`.
+    On first start the app creates `/var/lib/chess-tutor/database.sqlite`
+    (inside the `chess-tutor-data` volume) and seeds the historical catalog
+    automatically.
 
-5. Choose authentication in `.env` (see [Authentication](#authentication)):
+4. Deploy behind a reverse proxy:
+   - **Host reverse proxy at root** (`https://chess.example.com`): use the
+     standalone overlay above (`VITE_BASE_PATH=/`) and proxy `/` to
+     `http://127.0.0.1:3000`.
+   - **Docker reverse proxy at `/chess/`** (homelab layout): use the base
+     compose (default `VITE_BASE_PATH=/chess/`) plus the external `edge`
+     network overlay:
+
+        ``` sh
+        docker compose -f docker-compose.yml -f docker-compose.edge.yml up -d --build
+        ```
+
+        Example Caddy snippet:
+
+        ``` caddyfile
+        handle_path /chess/* {
+            reverse_proxy chess-tutor:3000
+        }
+        ```
+
+   You can override the frontend base path explicitly with
+   `VITE_BASE_PATH=/chess/` or `VITE_BASE_PATH=/` when building. Keep the
+   matching proxy path and strip the prefix when using `/chess/`.
+
+5. Choose authentication in `.env` before exposing the app (see
+   [Authentication](#authentication)):
    - `AUTH_MODE=none` (default): protect it with Cloudflare Access, Authelia,
      Tailscale, or another edge/network layer. Do not expose the container
      directly to the Internet.
-   - `AUTH_MODE=password`: local email/password accounts.
+   - `AUTH_MODE=password`: local email/password accounts. The first account
+     becomes owner and claims existing games.
    - `AUTH_MODE=cloudflare_access`: Cloudflare Access email identity, with
      optional JWT verification via `CLOUDFLARE_ACCESS_TEAM_DOMAIN` and
      `CLOUDFLARE_ACCESS_AUD`.
+   - `AUTH_MODE=oidc`: OpenID Connect provider (Google, Authentik, Keycloak,
+     etc.); set `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and,
+     for subpath deployments, `OIDC_REDIRECT_URI`.
 
 The `chess-tutor-data` volume keeps the SQLite database between rebuilds.
-Consistent database backups are written by `bin/backup-db.sh` to
-`data/backups/` (run it with the stack up).
+Consistent database backups are written by `./bin/backup-db.sh` to
+`data/backups/` (run it with the `chess-tutor` container up; it works with
+either the standalone or the edge stack).
 
 ## CI and deployment
 

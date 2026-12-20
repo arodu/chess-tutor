@@ -32,8 +32,12 @@ six visual themes, board themes, SVG piece sets, variations and a private study 
 git clone https://github.com/arodu/chess-tutor.git
 cd chess-tutor
 cp .env.example .env   # optional: configure LLM_BASE_URL / LLM_API_KEY
-docker compose up -d --build
+docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
 ```
+
+Open <http://127.0.0.1:3000/>. The `docker-compose.local.yml` overlay builds
+the app for the root path and publishes it only on localhost. For a reverse
+proxy under `/chess/`, see the **Self-hosting** documentation.
 
 **Local development** (Node.js 26+ and Stockfish required):
 

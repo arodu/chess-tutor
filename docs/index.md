@@ -44,10 +44,13 @@ SVG piece sets, variations and a private study workflow.
     git clone https://github.com/arodu/chess-tutor.git
     cd chess-tutor
     cp .env.example .env   # optional: configure LLM_BASE_URL / LLM_API_KEY
-    docker compose up -d --build
+    docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
     ```
 
-    See [Self-hosting](self-hosting.md) for reverse proxy and CI details.
+    Open <http://127.0.0.1:3000/>. The local overlay publishes the app only on
+    localhost and builds for the root path. See
+    [Self-hosting](self-hosting.md) for reverse proxy, `/chess/` path and CI
+    details.
 
 === "Local development"
 
