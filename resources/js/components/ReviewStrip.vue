@@ -12,10 +12,9 @@ const props = defineProps({
     analysis: { type: Object, default: null },
     currentPly: { type: Number, default: 0 },
     keyPly: { type: Number, default: null },
-    speed: { type: Number, default: 1500 },
 });
 
-const emit = defineEmits(['select', 'prev', 'next', 'change-speed']);
+const emit = defineEmits(['select', 'prev', 'next']);
 const { t, locale } = useI18n();
 const listEl = ref(null);
 
@@ -118,19 +117,8 @@ onMounted(scrollActiveIntoView);
             </button>
         </div>
 
-        <div class="mt-1.5 flex items-center justify-end gap-2 px-0.5 text-[10px] text-[var(--muted)]">
+        <div class="mt-1.5 flex items-center justify-end px-0.5 text-[10px] text-[var(--muted)]">
             <span class="tabular-nums">{{ progressPly }}/{{ total }}</span>
-            <label class="sr-only" for="review-speed">{{ t('gameAnalysis.speed') }}</label>
-            <select
-                id="review-speed"
-                :value="speed"
-                class="rounded-md border border-[var(--line)] bg-[var(--surface-inset)] px-1 py-0.5 text-[10px] text-[var(--ink-soft)] focus:border-sky-500/60 focus:outline-none"
-                @change="emit('change-speed', Number($event.target.value))"
-            >
-                <option :value="2200">{{ t('gameAnalysis.speedSlow') }}</option>
-                <option :value="1500">{{ t('gameAnalysis.speedNormal') }}</option>
-                <option :value="800">{{ t('gameAnalysis.speedFast') }}</option>
-            </select>
         </div>
     </div>
 </template>

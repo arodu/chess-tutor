@@ -621,7 +621,6 @@ export default {
         restart: 'Restart',
         stop: 'Stop',
         speed: 'Speed',
-        speedSlow: 'Slow',
         speedNormal: 'Normal',
         speedFast: 'Fast',
         playbackProgress: 'Move {current} of {total}',

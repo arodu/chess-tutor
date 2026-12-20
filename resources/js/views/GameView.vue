@@ -62,7 +62,7 @@ import ReviewStrip from '../components/ReviewStrip.vue';
 import VariationsPanel from '../components/VariationsPanel.vue';
 import { formatMetadataDate } from '../metadata';
 import { reviewMoveArrows } from '../reviewArrows';
-import { isReviewKeyMove, reviewPlaybackStep } from '../reviewPlayback';
+import { REVIEW_PLAYBACK_SPEEDS, isReviewKeyMove, reviewPlaybackStep } from '../reviewPlayback';
 import { settings } from '../settings';
 import { playSound, soundForMove, unlockAudio } from '../sounds';
 import { getBoardTheme } from '../themes/boards';
@@ -97,7 +97,7 @@ const analyzing = ref(false);
 const reviewAnalysis = ref(null);
 const reviewPlaying = ref(false);
 const reviewKeyPly = ref(null);
-const reviewSpeed = ref(1500);
+const reviewSpeed = ref(REVIEW_PLAYBACK_SPEEDS.normal);
 const reviewBestArrow = ref(false);
 let reviewTimer = null;
 const hint = ref(null);
@@ -1457,11 +1457,11 @@ function advanceReviewPlayback() {
     scheduleReviewStep();
 }
 
-function startReviewPlayback() {
+function startReviewPlayback({ restart = false } = {}) {
     if (!reviewAnalysis.value) return;
     clearReviewTimer();
     reviewKeyPly.value = null;
-    if (activeLineId.value !== 'main') {
+    if (restart || activeLineId.value !== 'main') {
         activeLineId.value = 'main';
         resetBoardOverlays();
         viewIndex.value = 0;
@@ -1474,6 +1474,10 @@ function startReviewPlayback() {
     reviewBestArrow.value = false;
     reviewPlaying.value = true;
     scheduleReviewStep();
+}
+
+function restartReviewPlayback() {
+    startReviewPlayback({ restart: true });
 }
 
 function pauseReviewPlayback() {
@@ -1497,7 +1501,7 @@ function continueReviewPlayback() {
 
 function setReviewSpeed(speed) {
     const value = Number(speed);
-    if (!Number.isFinite(value) || value <= 0) return;
+    if (!Object.values(REVIEW_PLAYBACK_SPEEDS).includes(value)) return;
     reviewSpeed.value = value;
     if (reviewPlaying.value) scheduleReviewStep();
 }
@@ -2515,9 +2519,13 @@ async function deleteGame() {
                         :playing="reviewPlaying"
                         :key-ply="reviewKeyPly"
                         :has-progress="reviewHasProgress"
+                        :can-restart="viewIndex > 0"
+                        :speed="reviewSpeed"
                         @coach="openReviewCoach"
                         @best="toggleReviewBestMove"
                         @next="reviewNextAction"
+                        @restart="restartReviewPlayback"
+                        @change-speed="setReviewSpeed"
                     />
                 </div>
                 <div v-if="!reviewMode" class="mb-2">
@@ -2570,11 +2578,9 @@ async function deleteGame() {
                         :analysis="reviewAnalysis"
                         :current-ply="viewIndex"
                         :key-ply="reviewKeyPly"
-                        :speed="reviewSpeed"
                         @select="selectReviewMove"
                         @prev="stepReview(-1)"
                         @next="stepReview(1)"
-                        @change-speed="setReviewSpeed"
                     />
                 </div>
 
@@ -2822,9 +2828,13 @@ async function deleteGame() {
                 :playing="reviewPlaying"
                 :key-ply="reviewKeyPly"
                 :has-progress="reviewHasProgress"
+                :can-restart="viewIndex > 0"
+                :speed="reviewSpeed"
                 @coach="openReviewCoach"
                 @best="toggleReviewBestMove"
                 @next="reviewNextAction"
+                @restart="restartReviewPlayback"
+                @change-speed="setReviewSpeed"
             />
             <GameActionBar
                 v-else-if="!reviewMode"

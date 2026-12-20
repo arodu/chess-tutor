@@ -621,7 +621,6 @@ export default {
         restart: 'Reiniciar',
         stop: 'Detener',
         speed: 'Velocidad',
-        speedSlow: 'Lenta',
         speedNormal: 'Normal',
         speedFast: 'Rápida',
         playbackProgress: 'Jugada {current} de {total}',
