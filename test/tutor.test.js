@@ -151,7 +151,7 @@ test('TutorService hint covers engine fallback, empty analysis and LLM paths', a
     const withLlm = await llmTutor.tutor.hint(START_FEN, 1, {}, 'en');
     assert.equal(withLlm.source, 'llm');
     assert.equal(withLlm.text, 'Idea: central control');
-    assert.equal(llmCalls[0][2], 600);
+    assert.equal(llmCalls[0][2], 220);
     assert.equal(llmCalls[0][3], 0.4);
 
     const failingLlm = makeTutor({
@@ -238,7 +238,7 @@ test('TutorService explainMove classifies moves and uses LLM or fallback explana
     const explained = await llmTutor.tutor.explainMove(START_FEN, 'e2e4', {}, 'en');
     assert.equal(explained.source, 'llm');
     assert.equal(explained.explanation, 'Good e4');
-    assert.equal(llmCalls[0][2], 700);
+    assert.equal(llmCalls[0][2], 300);
     assert.equal(llmCalls[0][3], 0.4);
 
     const failingLlm = makeTutor({
@@ -291,7 +291,7 @@ test('TutorService chat keeps filtered history and falls back when LLM is unavai
     const llmReply = await llmTutor.tutor.chat(START_FEN, 'Question?', history, {}, 'es');
     assert.equal(llmReply.source, 'llm');
     assert.equal(llmReply.content, 'Answer');
-    assert.equal(calls[0].maxTokens, 900);
+    assert.equal(calls[0].maxTokens, 450);
     assert.equal(calls[0].temperature, 0.4);
     assert.equal(calls[0].lang, 'es');
     assert.equal(calls[0].messages[0].role, 'system');
@@ -541,7 +541,7 @@ test('TutorService analyzeGame computes accuracy, classifications, key moments a
     assert.match(calls[0][0][1].content, /Alice vs Bob/);
     assert.match(calls[0][0][1].content, /Open Game \(C20\)/);
     assert.match(calls[0][0][1].content, /1\.\.\. e5/);
-    assert.equal(calls[0][2], 900);
+    assert.equal(calls[0][2], 450);
     assert.equal(calls[0][4], 'en');
 });
 

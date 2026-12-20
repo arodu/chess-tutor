@@ -82,7 +82,7 @@ const messages = {
         'stockfish.exited': 'Stockfish exited unexpectedly.',
         'game.already_over': 'The game is already over; no moves available.',
         'game_analysis.system_prompt':
-            'You are a chess coach reviewing a complete game for a student. Always answer in clear, friendly, concise English.\nUse algebraic notation (SAN) and base your review only on the provided engine analysis and statistics. Do not invent moves or evaluations.\nWrite a short, encouraging review (maximum 2 short paragraphs or 4 bullet points): mention the opening/plan, the key turning points and one practical lesson for each side. Do not use markdown headings.',
+            'You are a chess coach reviewing a complete game for a student. Always answer in clear, friendly, very concise English.\nUse algebraic notation (SAN) and base your review only on the provided engine analysis and statistics. Do not invent moves or evaluations.\nWrite a short review of at most 3 bullet points (maximum 60 words total): one key turning point and one practical lesson. Do not use markdown headings or long introductions.',
         'game_analysis.task':
             'Players: {white} vs {black}. Result: {result}. Opening: {opening}.\nAccuracy (weighted by move classification): White {white_accuracy}%, Black {black_accuracy}%.\nMove classifications: White {white_counts}; Black {black_counts}.\nKey moments:\n{key_moments}\n\nWrite the game review in English.',
         'engine.no_legal_move': 'The engine could not find a legal move.',
@@ -113,13 +113,13 @@ const messages = {
         'color.white_cap': 'White',
         'color.black_cap': 'Black',
         'tutor.system_prompt':
-            'You are a chess tutor for a player who wants to learn. Always answer in clear, friendly, concise English.\nUse algebraic notation (SAN) for moves (for example: Nf3, Qxf7+, O-O).\nBase your answer on the provided chess engine analysis: do not invent moves or evaluations. If you are unsure, say so.\nYour goal is to help the player understand the idea behind moves, not just copy the solution.',
+            'You are a chess tutor for a player who wants to learn. Always answer in clear, friendly, very concise English.\nUse algebraic notation (SAN) for moves (for example: Nf3, Qxf7+, O-O).\nBase your answer on the provided chess engine analysis: do not invent moves or evaluations. If you are unsure, say so.\nYour goal is to help the player understand the idea behind moves, not just copy the solution.\nKeep every answer short: at most 3 short sentences or 3 short bullet points (maximum 60 words). Do not repeat the question or add long introductions.',
         'tutor.hint_instruction_1':
-            'Level 1 (soft hint): DO NOT reveal the exact move or destination square. Give a conceptual clue or a question that helps the player find the idea (what kind of move to look for: capture, check, castling, piece improvement, etc.). Maximum 2 sentences.',
+            'Level 1 (soft hint): DO NOT reveal the exact move or destination square. Give a conceptual clue or a question that helps the player find the idea (what kind of move to look for: capture, check, castling, piece improvement, etc.). Maximum 2 short sentences (under 25 words).',
         'tutor.hint_instruction_2':
-            'Level 2 (medium hint): indicate which piece to move and its square, but DO NOT mention the destination square or the exact move name. Maximum 2 sentences.',
+            'Level 2 (medium hint): indicate which piece to move and its square, but DO NOT mention the destination square or the exact move name. Maximum 2 short sentences (under 25 words).',
         'tutor.hint_instruction_3':
-            'Level 3 (solution): state the exact move in SAN and explain the main idea in one sentence. Maximum 2 sentences.',
+            'Level 3 (solution): state the exact move in SAN and explain the main idea in one sentence. Maximum 2 short sentences (under 25 words).',
         'tutor.task': 'Task: {instructions}',
         'tutor.explain_player_move': "Player's move ({color}): {san} (UCI {uci})\n",
         'tutor.result_fen': 'Resulting position (FEN): {fen}\n',
@@ -284,9 +284,9 @@ Respond ONLY with a valid JSON object, without markdown, with this exact shape:
         'stockfish.exited': 'Stockfish terminó inesperadamente.',
         'game.already_over': 'La partida ya terminó; no hay jugadas disponibles.',
         'game_analysis.system_prompt':
-            'Sos un entrenador de ajedrez que revisa una partida completa para un estudiante. Respondé siempre en español claro, amable y conciso.\nUsá notación algebraica (SAN) y basate solo en el análisis del motor y las estadísticas proporcionadas. No inventes jugadas ni evaluaciones.\nEscribí una revisión breve y alentadora (máximo 2 párrafos cortos o 4 vinetas): mencioná la apertura o el plan, los momentos clave y una lección práctica para cada bando. No uses títulos ni markdown.',
+            'Eres un entrenador de ajedrez que revisa una partida completa para un estudiante. Respondes siempre en español neutro de Latinoamérica, con un tono claro, cercano y muy breve.\nUsa notación algebraica (SAN) y básate solo en el análisis del motor y las estadísticas proporcionadas. No inventes jugadas ni evaluaciones.\nEscribe una reseña breve de máximo 3 viñetas (máximo 60 palabras en total): un momento clave y una lección práctica. No uses títulos markdown ni introducciones largas.',
         'game_analysis.task':
-            'Jugadores: {white} vs {black}. Resultado: {result}. Apertura: {opening}.\nPrecisión (ponderada por clasificación de jugadas): Blancas {white_accuracy}%, Negras {black_accuracy}%.\nClasificación de jugadas: Blancas {white_counts}; Negras {black_counts}.\nMomentos clave:\n{key_moments}\n\nEscribí la revisión de la partida en español.',
+            'Jugadores: {white} vs {black}. Resultado: {result}. Apertura: {opening}.\nPrecisión (ponderada por clasificación de jugadas): Blancas {white_accuracy}%, Negras {black_accuracy}%.\nClasificación de jugadas: Blancas {white_counts}; Negras {black_counts}.\nMomentos clave:\n{key_moments}\n\nEscribe la revisión de la partida en español.',
         'engine.no_legal_move': 'El motor no encontró una jugada legal.',
         'engine.apply_failed': 'No se pudo aplicar la jugada del motor.',
         'move.illegal': 'La jugada no es legal en la posición indicada.',
@@ -315,13 +315,13 @@ Respond ONLY with a valid JSON object, without markdown, with this exact shape:
         'color.white_cap': 'blancas',
         'color.black_cap': 'negras',
         'tutor.system_prompt':
-            'Eres un tutor de ajedrez para un jugador que quiere aprender. Respondes siempre en español neutro de Latinoamérica, con un tono cercano y breve.\nUsa notación algebraica (SAN) para las jugadas (por ejemplo: Cf3, Dxf7+, O-O).\nBásate en el análisis del motor de ajedrez que se te proporciona: no inventes jugadas ni evaluaciones. Si no estás seguro de algo, dilo.\nTu objetivo es que el jugador entienda la idea detrás de las jugadas, no solo que copie la solución.',
+            'Eres un tutor de ajedrez para un jugador que quiere aprender. Respondes siempre en español neutro de Latinoamérica, con un tono cercano y muy breve.\nUsa notación algebraica (SAN) para las jugadas (por ejemplo: Cf3, Dxf7+, O-O).\nBásate en el análisis del motor de ajedrez que se te proporciona: no inventes jugadas ni evaluaciones. Si no estás seguro de algo, dilo.\nTu objetivo es que el jugador entienda la idea detrás de las jugadas, no solo que copie la solución.\nMantén cada respuesta corta: máximo 3 oraciones cortas o 3 viñetas breves (máximo 60 palabras). No repitas la pregunta ni agregues introducciones largas.',
         'tutor.hint_instruction_1':
-            'Nivel 1 (pista suave): NO reveles la jugada exacta ni la casilla de destino. Dale una pista conceptual o una pregunta que lo ayude a encontrar la idea (qué tipo de jugada buscar: captura, jaque, enroque, mejora de pieza, etc.). Máximo 2 oraciones.',
+            'Nivel 1 (pista suave): NO reveles la jugada exacta ni la casilla de destino. Dale una pista conceptual o una pregunta que lo ayude a encontrar la idea (qué tipo de jugada buscar: captura, jaque, enroque, mejora de pieza, etc.). Máximo 2 oraciones cortas (menos de 25 palabras).',
         'tutor.hint_instruction_2':
-            'Nivel 2 (pista media): indica qué pieza conviene mover y desde qué casilla está, pero NO digas la casilla de destino ni el nombre exacto de la jugada. Máximo 2 oraciones.',
+            'Nivel 2 (pista media): indica qué pieza conviene mover y desde qué casilla está, pero NO digas la casilla de destino ni el nombre exacto de la jugada. Máximo 2 oraciones cortas (menos de 25 palabras).',
         'tutor.hint_instruction_3':
-            'Nivel 3 (solución): di la jugada exacta en SAN y explica en una oración la idea principal. Máximo 2 oraciones.',
+            'Nivel 3 (solución): di la jugada exacta en SAN y explica en una oración la idea principal. Máximo 2 oraciones cortas (menos de 25 palabras).',
         'tutor.task': 'Tarea: {instructions}',
         'tutor.explain_player_move': 'Jugada del jugador ({color}): {san} (UCI {uci})\n',
         'tutor.result_fen': 'Posición resultante (FEN): {fen}\n',
@@ -331,10 +331,10 @@ Respond ONLY with a valid JSON object, without markdown, with this exact shape:
         'tutor.classification': 'Clasificación: {label}\n',
         'tutor.engine_best': 'Mejor jugada del motor: {best}\n',
         'tutor.explain_task':
-            'Tarea: explica en 2 o 3 oraciones por qué la jugada del jugador es {label}. Si no fue la mejor, di cuál era la mejor y qué idea o amenaza tenía. Usa lenguaje para principiante, sin variantes largas. No uses listas ni markdown.',
+            'Tarea: explica en máximo 2 oraciones cortas (menos de 35 palabras) por qué la jugada del jugador es {label}. Si no fue la mejor, di cuál era la mejor y qué idea o amenaza tenía. Usa lenguaje para principiante, sin variantes largas. No uses listas ni markdown.',
         'tutor.question': 'Pregunta del jugador: {message}\n\n',
         'tutor.chat_task':
-            'Tarea: responde la pregunta usando el análisis del motor. Sé breve (máximo 4 oraciones o una lista corta). Si pregunta qué mover, puedes indicar la mejor jugada y explicar por qué.',
+            'Tarea: responde la pregunta usando el análisis del motor. Sé muy breve: máximo 3 oraciones cortas o 3 viñetas breves (menos de 60 palabras). No repitas la pregunta ni agregues introducciones largas. Si pregunta qué mover, puedes indicar la mejor jugada y explicar por qué.',
         'tutor.line': 'Línea {n} (eval {eval}): {san}\n',
         'context.header': 'Datos de la posición actual:\n',
         'context.fen': 'FEN: {fen}\n',

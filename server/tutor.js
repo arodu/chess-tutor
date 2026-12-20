@@ -149,7 +149,7 @@ export class TutorService {
                             { role: 'system', content: t(lang, 'tutor.system_prompt') },
                             { role: 'user', content: userContent },
                         ],
-                        600,
+                        220,
                         0.4,
                         lang,
                     ),
@@ -247,7 +247,7 @@ export class TutorService {
                             { role: 'system', content: t(lang, 'tutor.system_prompt') },
                             { role: 'user', content: userContent },
                         ],
-                        700,
+                        300,
                         0.4,
                         lang,
                     ),
@@ -314,7 +314,7 @@ export class TutorService {
                         t(lang, 'tutor.question', { message }) +
                         t(lang, 'tutor.chat_task'),
                 });
-                reply = this.cleanLlmText(await this.callLlm(messages, 900, 0.4, lang));
+                reply = this.cleanLlmText(await this.callLlm(messages, 450, 0.4, lang));
                 source = 'llm';
             } catch (error) {
                 console.warn('LLM chat failed:', error.message);
@@ -464,7 +464,7 @@ export class TutorService {
                         { role: 'system', content: t(lang, 'game_analysis.system_prompt') },
                         { role: 'user', content: prompt },
                     ],
-                    900,
+                    450,
                     0.4,
                     lang,
                 );
