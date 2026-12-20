@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { LoaderCircle } from '@lucide/vue';
+import { LoaderCircle, X } from '@lucide/vue';
 import {
     CLASSIFICATION_MARKS,
     CLASSIFICATION_STYLES,
@@ -15,6 +15,8 @@ const props = defineProps({
     loading: { type: Boolean, default: false },
     accuracy: { type: [Number, String], default: null },
 });
+
+const emit = defineEmits(['close']);
 
 const { t, locale } = useI18n();
 
@@ -46,13 +48,22 @@ function classMark(classification) {
 </script>
 
 <template>
-    <div class="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 shadow-sm">
-        <div v-if="loading" class="flex items-center gap-2 text-xs text-[var(--muted)]">
+    <div class="relative rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 shadow-sm">
+        <button
+            type="button"
+            class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
+            :aria-label="t('gameAnalysis.reviewClose')"
+            :title="t('gameAnalysis.reviewClose')"
+            @click="emit('close')"
+        >
+            <X class="h-4 w-4" aria-hidden="true" />
+        </button>
+        <div v-if="loading" class="flex items-center gap-2 pr-9 text-xs text-[var(--muted)]">
             <LoaderCircle class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
             {{ t('gameAnalysis.reviewAnalyzing') }}
         </div>
         <template v-else-if="!move">
-            <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start justify-between gap-2 pr-9">
                 <div class="min-w-0">
                     <h2 class="text-sm font-semibold text-[var(--ink-strong)]">
                         {{ t('gameAnalysis.reviewIntroTitle') }}
@@ -70,7 +81,7 @@ function classMark(classification) {
             </p>
         </template>
         <template v-else>
-            <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start justify-between gap-2 pr-9">
                 <div class="flex min-w-0 flex-wrap items-center gap-2">
                     <span
                         class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset"

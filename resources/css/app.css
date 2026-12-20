@@ -176,6 +176,13 @@ samp,
     }
 }
 
+@media (min-width: 1024px) {
+    .game-board-shell-review {
+        max-width: min(100%, max(20rem, calc(100vh - 24rem))) !important;
+        max-width: min(100%, max(20rem, calc(100dvh - 24rem))) !important;
+    }
+}
+
 .app-footer {
     background: var(--header);
     border-top-color: var(--line);

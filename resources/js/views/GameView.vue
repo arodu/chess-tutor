@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import {
     ArrowLeft,
+    BookOpen,
     Check,
     ChevronLeft,
     ChevronRight,
@@ -25,6 +26,7 @@ import {
     Pencil,
     RefreshCw,
     Trash2,
+    Trophy,
     Undo2,
     X,
 } from '@lucide/vue';
@@ -51,14 +53,15 @@ import GameActionBar from '../components/GameActionBar.vue';
 import GameEndModal from '../components/GameEndModal.vue';
 import GameInfoModal from '../components/GameInfoModal.vue';
 import MobileMovesStrip from '../components/MobileMovesStrip.vue';
-import MobileReviewComment from '../components/MobileReviewComment.vue';
-import MobileReviewStrip from '../components/MobileReviewStrip.vue';
 import MovesPanel from '../components/MovesPanel.vue';
 import PlayerBar from '../components/PlayerBar.vue';
 import PuzzlePanel from '../components/PuzzlePanel.vue';
+import ReviewComment from '../components/ReviewComment.vue';
 import ReviewActionBar from '../components/ReviewActionBar.vue';
+import ReviewStrip from '../components/ReviewStrip.vue';
 import VariationsPanel from '../components/VariationsPanel.vue';
 import { formatMetadataDate } from '../metadata';
+import { reviewMoveArrows } from '../reviewArrows';
 import { isReviewKeyMove, reviewPlaybackStep } from '../reviewPlayback';
 import { settings } from '../settings';
 import { playSound, soundForMove, unlockAudio } from '../sounds';
@@ -126,7 +129,7 @@ const endModalReady = ref(false);
 const isMobileViewport = ref(false);
 let mobileMediaQuery = null;
 const gameAnalysisAnalyzing = ref(false);
-const mobileReviewMode = ref(false);
+const reviewMode = ref(false);
 
 const analysisPanelVisible = computed(() => !isPuzzle.value || puzzleState.value.status === 'solved');
 const puzzleData = ref(null);
@@ -676,6 +679,10 @@ const reviewAnalysisForMoves = computed(() => {
     if (Number(analysis.move_count) !== mainMoves.value.length) return null;
     return analysis;
 });
+const reviewHasProgress = computed(() => {
+    const total = reviewAnalysis.value?.moves?.length || moves.value.length;
+    return viewIndex.value > 0 && viewIndex.value < total;
+});
 const compactMobileGameHeader = computed(
     () => !isPuzzle.value && !isHistoricalGame.value && !editingTitle.value,
 );
@@ -691,11 +698,8 @@ const hintButtonLabel = computed(() => {
 function handleViewportChange(event) {
     isMobileViewport.value = event.matches;
     if (!event.matches) {
+        mobileSheet.value = null;
         gameEndModalOpen.value = false;
-        if (mobileReviewMode.value) {
-            stopReviewPlayback();
-            mobileReviewMode.value = false;
-        }
     }
 }
 
@@ -757,7 +761,7 @@ async function load() {
     gameInfoOpen.value = false;
     endModalReady.value = false;
     gameEndModalOpen.value = false;
-    mobileReviewMode.value = false;
+    reviewMode.value = false;
     endAnalysis.value = null;
     endAnalysisLoading.value = false;
     endAnalysisSeq += 1;
@@ -1418,19 +1422,8 @@ function stopReviewPlayback({ clearOverlays = true } = {}) {
 }
 
 function showReviewKeyOverlays(move) {
-    const best = move?.best_move;
-    if (best?.uci && best.uci.length >= 4) {
-        arrows.value = [
-            {
-                from: best.uci.slice(0, 2),
-                to: best.uci.slice(2, 4),
-                color: '#22c55e',
-                label: '1',
-            },
-        ];
-    } else {
-        arrows.value = [];
-    }
+    arrows.value = reviewMoveArrows(move);
+    reviewBestArrow.value = arrows.value.length > 0;
     highlights.value = [];
 }
 
@@ -1478,6 +1471,7 @@ function startReviewPlayback() {
     }
     arrows.value = [];
     highlights.value = [];
+    reviewBestArrow.value = false;
     reviewPlaying.value = true;
     scheduleReviewStep();
 }
@@ -1492,6 +1486,7 @@ function continueReviewPlayback() {
     reviewKeyPly.value = null;
     arrows.value = [];
     highlights.value = [];
+    reviewBestArrow.value = false;
     if (viewIndex.value >= moves.value.length) {
         stopReviewPlayback();
         return;
@@ -1507,15 +1502,16 @@ function setReviewSpeed(speed) {
     if (reviewPlaying.value) scheduleReviewStep();
 }
 
-function currentReviewBestMove() {
+function currentReviewEntry() {
     const list = reviewAnalysis.value?.moves || [];
     if (!list.length) return null;
     const index = viewIndex.value > 0 ? viewIndex.value - 1 : 0;
-    return list[index]?.best_move || null;
+    return list[index] || null;
 }
 
 function toggleReviewBestMove() {
-    const best = currentReviewBestMove();
+    const entry = currentReviewEntry();
+    const best = entry?.best_move;
     if (!best?.uci || best.uci.length < 4) return;
     if (reviewBestArrow.value) {
         reviewBestArrow.value = false;
@@ -1525,21 +1521,13 @@ function toggleReviewBestMove() {
     if (reviewPlaying.value) pauseReviewPlayback();
     reviewBestArrow.value = true;
     highlights.value = [];
-    arrows.value = [
-        {
-            from: best.uci.slice(0, 2),
-            to: best.uci.slice(2, 4),
-            color: '#22c55e',
-            label: '1',
-        },
-    ];
+    arrows.value = reviewMoveArrows(entry);
 }
 
-function explainReviewMove() {
-    if (!llmAvailable.value) return;
+function openReviewCoach() {
     stopReviewPlayback();
-    mobileSheet.value = 'coach';
-    quickAsk(t('game.reviewExplainQuestion'));
+    if (isMobileViewport.value) mobileSheet.value = 'coach';
+    nextTick(() => coachPanel.value?.focusChat?.());
 }
 
 function reviewNextAction() {
@@ -1768,9 +1756,16 @@ function onGameMenuOutsideClick(event) {
 }
 
 function onGameMenuKeydown(event) {
-    if (event.key === 'Escape' && gameMenuOpen.value) {
+    if (event.key !== 'Escape') return;
+    if (gameMenuOpen.value) {
         gameMenuOpen.value = false;
+        return;
     }
+    if (mobileSheet.value !== null) {
+        mobileSheet.value = null;
+        return;
+    }
+    if (reviewMode.value) closeReview();
 }
 
 function toggleGameMenu() {
@@ -1993,28 +1988,28 @@ function closeGameEndModal() {
 function reviewFromEndModal() {
     gameEndModalOpen.value = false;
     mobileSheet.value = null;
-    mobileReviewMode.value = true;
+    reviewMode.value = true;
     if (!reviewAnalysis.value) {
         nextTick(() => coachPanel.value?.ensureAnalysis?.());
     }
 }
 
-function startMobileReview() {
+function startReview() {
     if (!canReviewGame.value) return;
     mobileSheet.value = null;
-    mobileReviewMode.value = true;
+    reviewMode.value = true;
     if (!reviewAnalysis.value) {
         nextTick(() => coachPanel.value?.ensureAnalysis?.());
     }
 }
 
-function closeMobileReview() {
+function closeReview() {
     stopReviewPlayback();
-    mobileReviewMode.value = false;
+    reviewMode.value = false;
     goLast();
 }
 
-function stepMobileReview(delta) {
+function stepReview(delta) {
     stopReviewPlayback();
     goToView(viewIndex.value + delta);
 }
@@ -2022,9 +2017,9 @@ function stepMobileReview(delta) {
 watch(isMainGameOver, (over, wasOver) => {
     if (!over) {
         gameEndModalOpen.value = false;
-        if (mobileReviewMode.value) {
+        if (reviewMode.value) {
             stopReviewPlayback();
-            mobileReviewMode.value = false;
+            reviewMode.value = false;
         }
         return;
     }
@@ -2198,6 +2193,7 @@ async function deleteGame() {
                                 <Pencil class="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                             <button
+                                v-if="!reviewMode"
                                 type="button"
                                 class="ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2 text-[11px] font-semibold text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)] lg:hidden"
                                 :title="t('game.coachTitle')"
@@ -2274,7 +2270,16 @@ async function deleteGame() {
                 </div>
             </div>
 
-            <div ref="gameMenuEl" class="relative hidden lg:block">
+            <div ref="gameMenuEl" class="relative hidden items-center gap-2 lg:flex">
+                <button
+                    v-if="canReviewGame"
+                    type="button"
+                    class="inline-flex h-9 items-center gap-1.5 rounded-full border border-sky-500/25 bg-sky-500/10 px-3 text-xs font-semibold text-[var(--accent)] transition hover:bg-sky-500/20"
+                    @click="closeGameMenu(); startReview()"
+                >
+                    <BookOpen class="h-4 w-4" aria-hidden="true" />
+                    {{ t('game.reviewShort') }}
+                </button>
                 <button
                     type="button"
                     class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
@@ -2406,7 +2411,7 @@ async function deleteGame() {
         </div>
 
         <div
-            v-if="!isPuzzle && hasMetadata"
+            v-if="!isPuzzle && hasMetadata && !reviewMode"
             class="mb-4 hidden flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-xs lg:flex"
         >
             <span v-if="metadataPlayers" class="font-semibold text-[var(--ink-strong)]">{{ metadataPlayers }}</span>
@@ -2472,26 +2477,50 @@ async function deleteGame() {
             <button type="button" class="text-xs text-[var(--accent)] hover:text-[var(--accent)]" @click="localNotice = ''">{{ t('game.closeError') }}</button>
         </div>
 
+        <div
+            v-if="banner && !reviewMode"
+            class="mb-3 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-[var(--warn)]"
+            role="status"
+        >
+            <Trophy class="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{{ banner }}</span>
+        </div>
+
         <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-6">
             <section class="min-w-0">
                 <div
                     class="game-board-shell mx-auto w-full max-w-[680px] lg:mx-0"
                     :class="
-                        mobileReviewMode
+                        reviewMode
                             ? 'game-board-shell-review'
                             : compactMobileGameHeader
                               ? 'game-board-shell-compact'
                               : ''
                     "
                 >
-                <div v-if="mobileReviewMode" class="mb-2 lg:hidden">
-                    <MobileReviewComment
+                <div v-if="reviewMode" class="mb-2">
+                    <ReviewComment
                         :move="reviewCurrentMove"
                         :loading="!reviewAnalysis && (gameAnalysisAnalyzing || endAnalysisLoading)"
                         :accuracy="reviewAnalysis?.accuracy?.[userColor] ?? null"
+                        @close="closeReview"
                     />
                 </div>
-                <div class="mb-2" :class="mobileReviewMode ? 'hidden lg:block' : ''">
+                <div
+                    v-if="reviewMode && reviewAnalysis"
+                    class="mb-2 hidden rounded-full border border-[var(--line)] bg-[var(--surface)]/95 p-1.5 shadow-lg backdrop-blur lg:block"
+                >
+                    <ReviewActionBar
+                        :best-active="reviewBestArrow"
+                        :playing="reviewPlaying"
+                        :key-ply="reviewKeyPly"
+                        :has-progress="reviewHasProgress"
+                        @coach="openReviewCoach"
+                        @best="toggleReviewBestMove"
+                        @next="reviewNextAction"
+                    />
+                </div>
+                <div v-if="!reviewMode" class="mb-2">
                     <PlayerBar :player="topPlayer" />
                 </div>
                 <div class="flex items-stretch gap-2">
@@ -2513,11 +2542,11 @@ async function deleteGame() {
                         />
                     </div>
                 </div>
-                <div class="mt-2" :class="mobileReviewMode ? 'hidden lg:block' : ''">
+                <div v-if="!reviewMode" class="mt-2">
                     <PlayerBar :player="bottomPlayer" />
                 </div>
 
-                <div v-if="!mobileReviewMode && moves.length" class="mt-2 lg:hidden">
+                <div v-if="!reviewMode && moves.length" class="mt-2 lg:hidden">
                     <MobileMovesStrip
                         :moves="moves"
                         :review-analysis="reviewAnalysisForMoves"
@@ -2529,42 +2558,35 @@ async function deleteGame() {
                 </div>
 
                 <VariationsPanel
-                    v-if="variations.length || activeLineId !== 'main'"
+                    v-if="!reviewMode && (variations.length || activeLineId !== 'main')"
                     class="mt-2 lg:hidden"
                     :variations="variations"
                     :active-line-id="activeLineId"
                     @switch-line="switchLine"
                 />
 
-                <div v-if="mobileReviewMode && reviewAnalysis" class="mt-2 lg:hidden">
-                    <MobileReviewStrip
+                <div v-if="reviewMode && reviewAnalysis" class="mt-2">
+                    <ReviewStrip
                         :analysis="reviewAnalysis"
                         :current-ply="viewIndex"
                         :key-ply="reviewKeyPly"
                         :speed="reviewSpeed"
                         @select="selectReviewMove"
-                        @prev="stepMobileReview(-1)"
-                        @next="stepMobileReview(1)"
+                        @prev="stepReview(-1)"
+                        @next="stepReview(1)"
                         @change-speed="setReviewSpeed"
                     />
                 </div>
 
-                <div class="mt-3 hidden space-y-3 lg:block">
+                <div v-if="!reviewMode" class="mt-3 hidden space-y-3 lg:block">
                     <MovesPanel
                         v-if="moves.length"
                         :moves="moves"
                         :review-analysis="reviewAnalysisForMoves"
-                        :review-playing="reviewPlaying"
-                        :review-key-ply="reviewKeyPly"
-                        :review-speed="reviewSpeed"
                         :start-number="startMoveNumber"
                         :view-index="viewIndex"
                         :disabled="isPuzzle && puzzleState.status !== 'solved'"
                         @select="goToView"
-                        @review-play="startReviewPlayback"
-                        @review-pause="pauseReviewPlayback"
-                        @review-continue="continueReviewPlayback"
-                        @change-speed="setReviewSpeed"
                     />
 
                     <VariationsPanel
@@ -2618,12 +2640,11 @@ async function deleteGame() {
                     :has-candidate-arrows="candidateArrows.length > 0"
                     :show-candidate-arrows="showCandidateArrows"
                     :is-game-over="isGameOver"
-                    :banner="banner"
                     :turn-label="turnLabel"
                     :can-review-game="canReviewGame"
+                    :review-mode="reviewMode"
                     :game-id="game.id"
                     :moves-count="mainMoves.length"
-                    :review-analysis="reviewAnalysis"
                     :llm-available="llmAvailable"
                     :feedback-enabled="feedbackEnabled"
                     :feed="feed"
@@ -2635,7 +2656,6 @@ async function deleteGame() {
                     @request-hint="requestHint"
                     @analysis-change="onReviewAnalysisChange"
                     @analyzing-change="gameAnalysisAnalyzing = $event"
-                    @review-mobile="startMobileReview"
                     @jump-to-fen="jumpToChatMove"
                     @toggle-feedback="toggleFeedback"
                     @quick-ask="quickAsk"
@@ -2793,21 +2813,21 @@ async function deleteGame() {
         </div>
 
         <div
+            v-if="!reviewMode || reviewAnalysis"
             class="fixed inset-x-3 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-full border border-[var(--line)] bg-[var(--surface)]/95 p-1.5 shadow-[var(--shadow-float)] backdrop-blur lg:hidden"
         >
             <ReviewActionBar
-                v-if="mobileReviewMode && reviewAnalysis"
-                :llm-available="llmAvailable"
+                v-if="reviewMode && reviewAnalysis"
                 :best-active="reviewBestArrow"
                 :playing="reviewPlaying"
                 :key-ply="reviewKeyPly"
-                @explain="explainReviewMove"
+                :has-progress="reviewHasProgress"
+                @coach="openReviewCoach"
                 @best="toggleReviewBestMove"
-                @back="closeMobileReview"
                 @next="reviewNextAction"
             />
             <GameActionBar
-                v-else
+                v-else-if="!reviewMode"
                 :options-active="mobileSheet === 'game'"
                 :show-review="canReviewGame"
                 :abort-active="mobileSheet === 'abort'"
@@ -2818,7 +2838,7 @@ async function deleteGame() {
                 :undo-disabled="isPuzzle || !moves.length || engineThinking"
                 @options="toggleMobileSheet('game')"
                 @abort="toggleMobileSheet('abort')"
-                @review="startMobileReview"
+                @review="startReview"
                 @hint="handleMobileHint"
                 @undo="undoMove"
             />

@@ -7,10 +7,7 @@ import {
     ChevronsLeft,
     ChevronsRight,
     GalleryHorizontal,
-    Pause,
-    Play,
     Rows3,
-    SkipForward,
     Table2,
 } from '@lucide/vue';
 import {
@@ -19,20 +16,16 @@ import {
     formatEval,
     localizedSan,
 } from '../chessUtils';
-import { reviewMoveComment } from '../reviewComment';
 
 const props = defineProps({
     moves: { type: Array, default: () => [] },
     reviewAnalysis: { type: Object, default: null },
-    reviewPlaying: { type: Boolean, default: false },
-    reviewKeyPly: { type: Number, default: null },
-    reviewSpeed: { type: Number, default: 1500 },
     startNumber: { type: Number, default: 1 },
     viewIndex: { type: Number, default: 0 },
     disabled: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['select', 'review-play', 'review-pause', 'review-continue', 'change-speed']);
+const emit = defineEmits(['select']);
 
 const { t, locale } = useI18n();
 const movesView = ref('single');
@@ -134,31 +127,6 @@ function moveTitle(move, index) {
     return parts.join(' · ');
 }
 
-const hasReviewPlayback = computed(
-    () => Boolean(props.reviewAnalysis?.moves?.length) && !props.disabled,
-);
-const reviewPlayingTotal = computed(() => props.reviewAnalysis?.moves?.length || props.moves.length);
-const reviewAtEnd = computed(
-    () => reviewPlayingTotal.value > 0 && props.viewIndex >= reviewPlayingTotal.value,
-);
-const reviewButtonLabel = computed(() => {
-    if (props.reviewKeyPly !== null) return t('gameAnalysis.continue');
-    if (props.reviewPlaying) return t('gameAnalysis.pause');
-    return reviewAtEnd.value ? t('gameAnalysis.restart') : t('gameAnalysis.play');
-});
-
-function toggleReviewPlayback() {
-    if (props.reviewKeyPly !== null) emit('review-continue');
-    else if (props.reviewPlaying) emit('review-pause');
-    else emit('review-play');
-}
-
-const keyMove = computed(() => {
-    if (props.reviewKeyPly === null || props.reviewKeyPly === undefined) return null;
-    return props.reviewAnalysis?.moves?.[props.reviewKeyPly - 1] || null;
-});
-const keyMoveComment = computed(() => reviewMoveComment(keyMove.value, t, locale.value));
-
 function moveEvalLabel(move, index) {
     const value = evalValueFor(move, index);
     return value ? formatEval(value, 'w') : '—';
@@ -237,34 +205,6 @@ onMounted(scrollActiveMoveIntoView);
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-1">
-                <label
-                    v-if="hasReviewPlayback"
-                    class="mr-0.5 flex items-center gap-1 text-[10px] text-[var(--muted)]"
-                >
-                    <span class="hidden sm:inline">{{ t('gameAnalysis.speed') }}</span>
-                    <select
-                        :value="reviewSpeed"
-                        :aria-label="t('gameAnalysis.speed')"
-                        class="rounded-md border border-[var(--line)] bg-[var(--surface-inset)] px-1.5 py-0.5 text-[10px] text-[var(--ink-soft)] focus:border-sky-500/60 focus:outline-none"
-                        @change="emit('change-speed', Number($event.target.value))"
-                    >
-                        <option :value="2200">{{ t('gameAnalysis.speedSlow') }}</option>
-                        <option :value="1500">{{ t('gameAnalysis.speedNormal') }}</option>
-                        <option :value="800">{{ t('gameAnalysis.speedFast') }}</option>
-                    </select>
-                </label>
-                <button
-                    v-if="hasReviewPlayback"
-                    type="button"
-                    :title="reviewButtonLabel"
-                    :aria-label="reviewButtonLabel"
-                    class="mr-0.5 flex h-6 w-6 items-center justify-center rounded-md border border-sky-500/35 bg-sky-500/15 text-[var(--accent)] transition hover:bg-sky-500/25"
-                    @click="toggleReviewPlayback"
-                >
-                    <SkipForward v-if="reviewKeyPly !== null" class="h-3.5 w-3.5" aria-hidden="true" />
-                    <Pause v-else-if="reviewPlaying" class="h-3.5 w-3.5" aria-hidden="true" />
-                    <Play v-else class="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
                 <button
                     type="button"
                     :title="t('game.goStart')"
@@ -309,16 +249,6 @@ onMounted(scrollActiveMoveIntoView);
                     <ChevronsRight class="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
             </div>
-        </div>
-
-        <div
-            v-if="keyMove"
-            class="mb-2 rounded-lg border border-[var(--line-soft)] bg-[var(--surface-inset)] px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--ink-soft)]"
-        >
-            <span class="font-mono font-semibold text-[var(--ink-strong)]">
-                {{ formatSan(keyMove.san) }}
-            </span>
-            · {{ keyMoveComment }}
         </div>
 
         <div

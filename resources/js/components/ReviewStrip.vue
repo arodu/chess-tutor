@@ -120,9 +120,9 @@ onMounted(scrollActiveIntoView);
 
         <div class="mt-1.5 flex items-center justify-end gap-2 px-0.5 text-[10px] text-[var(--muted)]">
             <span class="tabular-nums">{{ progressPly }}/{{ total }}</span>
-            <label class="sr-only" for="mobile-review-speed">{{ t('gameAnalysis.speed') }}</label>
+            <label class="sr-only" for="review-speed">{{ t('gameAnalysis.speed') }}</label>
             <select
-                id="mobile-review-speed"
+                id="review-speed"
                 :value="speed"
                 class="rounded-md border border-[var(--line)] bg-[var(--surface-inset)] px-1 py-0.5 text-[10px] text-[var(--ink-soft)] focus:border-sky-500/60 focus:outline-none"
                 @change="emit('change-speed', Number($event.target.value))"

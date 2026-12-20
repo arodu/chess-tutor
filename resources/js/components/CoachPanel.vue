@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ArrowRight, ArrowUpRight, Lightbulb, LoaderCircle, Send, Sparkles } from '@lucide/vue';
 import AnalysisPanel from './AnalysisPanel.vue';
@@ -27,12 +27,11 @@ const props = defineProps({
     hasCandidateArrows: { type: Boolean, default: false },
     showCandidateArrows: { type: Boolean, default: false },
     isGameOver: { type: Boolean, default: false },
-    banner: { type: String, default: null },
     turnLabel: { type: String, default: '' },
     canReviewGame: { type: Boolean, default: false },
+    reviewMode: { type: Boolean, default: false },
     gameId: { type: [Number, String], default: null },
     movesCount: { type: Number, default: 0 },
-    reviewAnalysis: { type: Object, default: null },
     llmAvailable: { type: Boolean, default: true },
     feedbackEnabled: { type: Boolean, default: false },
     feed: { type: Array, default: () => [] },
@@ -47,7 +46,6 @@ const emit = defineEmits([
     'request-hint',
     'analysis-change',
     'analyzing-change',
-    'review-mobile',
     'jump-to-fen',
     'toggle-feedback',
     'quick-ask',
@@ -57,6 +55,7 @@ const emit = defineEmits([
 ]);
 const { t, locale } = useI18n();
 const feedEl = ref(null);
+const chatInputEl = ref(null);
 const gameAnalysisPanelRef = ref(null);
 const pendingQuick = ref('');
 const expandedMessageIds = ref([]);
@@ -165,7 +164,13 @@ async function ensureAnalysis() {
     }
 }
 
-defineExpose({ scrollToBottom, ensureAnalysis });
+function focusChat() {
+    nextTick(() => {
+        chatInputEl.value?.focus();
+    });
+}
+
+defineExpose({ scrollToBottom, ensureAnalysis, focusChat });
 </script>
 
 <template>
@@ -222,6 +227,21 @@ defineExpose({ scrollToBottom, ensureAnalysis });
                 {{ hintButtonLabel || t('game.hint') }}
             </button>
             <button
+                v-if="llmAvailable && reviewMode"
+                type="button"
+                :disabled="chatLoading"
+                class="rounded-full border px-2.5 py-1 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-60"
+                :class="
+                    pendingQuick === t('game.reviewExplainQuestion')
+                        ? 'border-sky-500/50 bg-sky-500/15 text-[var(--accent)]'
+                        : 'border-sky-500/30 bg-sky-500/10 text-[var(--accent)] hover:border-sky-500/50 hover:bg-sky-500/15'
+                "
+                :aria-pressed="pendingQuick === t('game.reviewExplainQuestion')"
+                @click="askQuick(t('game.reviewExplainQuestion'))"
+            >
+                {{ t('game.reviewExplainChip') }}
+            </button>
+            <button
                 v-if="llmAvailable"
                 type="button"
                 :disabled="chatLoading"
@@ -272,12 +292,14 @@ defineExpose({ scrollToBottom, ensureAnalysis });
                 <p class="mt-1 text-xs leading-relaxed">{{ t('game.tutorNotConfiguredBody') }}</p>
             </div>
 
-            <template v-else>
-                <div v-if="feed.length === 0" class="text-xs leading-relaxed text-[var(--muted)]">
-                    {{ t('game.emptyChat') }}
-                </div>
+            <div
+                v-if="feed.length === 0 && llmAvailable"
+                class="text-xs leading-relaxed text-[var(--muted)]"
+            >
+                {{ t('game.emptyChat') }}
+            </div>
 
-                <template v-for="item in feed" :key="item.id">
+            <template v-for="item in feed" :key="item.id">
                     <div
                         v-if="item.kind === 'hint'"
                         class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3"
@@ -349,14 +371,6 @@ defineExpose({ scrollToBottom, ensureAnalysis });
                             @analysis-change="emit('analysis-change', $event)"
                             @analyzing-change="emit('analyzing-change', $event)"
                         />
-                        <button
-                            v-if="reviewAnalysis"
-                            type="button"
-                            class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400 lg:hidden"
-                            @click="emit('review-mobile')"
-                        >
-                            {{ t('gameAnalysis.reviewOnBoard') }}
-                        </button>
                     </div>
 
                     <div
@@ -520,11 +534,11 @@ defineExpose({ scrollToBottom, ensureAnalysis });
                         </span>
                     </div>
                 </div>
-            </template>
         </div>
 
         <form v-if="llmAvailable" class="mt-3 flex shrink-0 items-end gap-2" @submit.prevent="send">
             <textarea
+                ref="chatInputEl"
                 :value="chatInput"
                 rows="2"
                 :placeholder="t('game.chatPlaceholder')"
