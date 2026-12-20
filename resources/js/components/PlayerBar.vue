@@ -38,8 +38,16 @@ const badgeClasses = {
                 <img :src="pieceSrc" alt="" draggable="false" class="h-4 w-4 select-none lg:h-7 lg:w-7" />
             </span>
             <div class="min-w-0">
-                <div class="truncate text-xs font-semibold leading-tight text-[var(--ink-strong)] lg:text-sm">
-                    {{ player.name }}
+                <div class="flex min-w-0 items-baseline gap-1.5">
+                    <div class="truncate text-xs font-semibold leading-tight text-[var(--ink-strong)] lg:text-sm">
+                        {{ player.name }}
+                    </div>
+                    <div
+                        v-if="player.subtitle"
+                        class="truncate text-[9px] font-semibold uppercase tracking-wide text-[var(--muted)] lg:hidden"
+                    >
+                        {{ player.subtitle }}
+                    </div>
                 </div>
                 <div
                     v-if="player.subtitle"
