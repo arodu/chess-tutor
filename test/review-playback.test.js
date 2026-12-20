@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isReviewKeyMove, reviewPlaybackStep } from '../resources/js/reviewPlayback.js';
+import {
+    REVIEW_PLAYBACK_SPEEDS,
+    isReviewKeyMove,
+    reviewPlaybackStep,
+} from '../resources/js/reviewPlayback.js';
 
 test('isReviewKeyMove identifies inaccuracies, mistakes and blunders', () => {
     assert.equal(isReviewKeyMove(null), false);
@@ -57,4 +61,8 @@ test('reviewPlaybackStep advances through moves, flags key stops and finishes at
         finished: true,
         key: false,
     });
+});
+
+test('review playback exposes two speed presets', () => {
+    assert.deepEqual(REVIEW_PLAYBACK_SPEEDS, { normal: 800, fast: 350 });
 });

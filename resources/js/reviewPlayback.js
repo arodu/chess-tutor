@@ -1,5 +1,10 @@
 export const REVIEW_KEY_CLASSIFICATIONS = ['inaccuracy', 'mistake', 'blunder'];
 
+export const REVIEW_PLAYBACK_SPEEDS = {
+    normal: 800,
+    fast: 350,
+};
+
 export function isReviewKeyMove(move) {
     return Boolean(move && REVIEW_KEY_CLASSIFICATIONS.includes(move.classification));
 }
