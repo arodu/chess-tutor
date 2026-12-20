@@ -1,14 +1,24 @@
 <script setup>
 import { onMounted, ref } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { RouterLink } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { ArrowRight, ChessPawn, Cpu, Plus, Puzzle, ScanEye, Sparkles, Trash2 } from '@lucide/vue';
+import {
+    ArrowRight,
+    ChessPawn,
+    Cpu,
+    LoaderCircle,
+    Plus,
+    Puzzle,
+    RefreshCw,
+    ScanEye,
+    Sparkles,
+    Trash2,
+} from '@lucide/vue';
 import NewGameMenu from '../components/NewGameMenu.vue';
 import { api } from '../api';
 import { engineLevelInfo, relativeTime } from '../chessUtils';
 import { formatMetadataDate } from '../metadata';
 
-const router = useRouter();
 const { t, locale } = useI18n();
 const games = ref([]);
 const loading = ref(true);
@@ -81,10 +91,6 @@ async function removeGame(game) {
     }
 }
 
-function openGame(game) {
-    router.push({ name: 'game', params: { id: game.id } });
-}
-
 onMounted(load);
 </script>
 
@@ -143,8 +149,21 @@ onMounted(load);
             </span>
         </div>
 
-        <div v-if="error" class="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-[var(--danger)]">
-            {{ error }}
+        <div
+            v-if="error"
+            class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-[var(--danger)]"
+            role="alert"
+        >
+            <span>{{ error }}</span>
+            <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs font-semibold text-[var(--danger)] transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                :disabled="loading"
+                @click="load"
+            >
+                <RefreshCw class="h-3.5 w-3.5" aria-hidden="true" />
+                {{ t('common.retry') }}
+            </button>
         </div>
 
         <div v-if="loading" class="py-16 text-center text-sm text-[var(--muted)]">{{ t('games.loading') }}</div>
@@ -170,23 +189,35 @@ onMounted(load);
             <article
                 v-for="game in games"
                 :key="game.id"
-                class="group cursor-pointer rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-lg transition hover:border-sky-500/40 hover:bg-[var(--surface)]"
-                @click="openGame(game)"
+                class="group relative rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-lg transition hover:border-sky-500/40 hover:bg-[var(--surface)] focus-within:ring-2 focus-within:ring-sky-500/60 focus-within:ring-offset-2 focus-within:ring-offset-[var(--surface)]"
             >
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <h2 class="line-clamp-2 font-semibold text-[var(--ink-strong)] group-hover:text-[var(--accent)]">{{ game.title }}</h2>
+                        <h2 class="line-clamp-2 font-semibold text-[var(--ink-strong)] group-hover:text-[var(--accent)]">
+                            <RouterLink
+                                :to="{ name: 'game', params: { id: game.id } }"
+                                class="after:absolute after:inset-0 focus:outline-none"
+                            >
+                                {{ game.title }}
+                            </RouterLink>
+                        </h2>
                         <p v-if="metadataLine(game)" class="mt-1 truncate text-[11px] text-[var(--muted)]">
                             {{ metadataLine(game) }}
                         </p>
                     </div>
                     <button
                         type="button"
-                        class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-[var(--muted-2)] transition hover:bg-red-500/10 hover:text-[var(--danger)]"
+                        class="relative z-10 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-[var(--muted-2)] transition hover:bg-red-500/10 hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-50"
                         :disabled="deletingId === game.id"
+                        :aria-label="t('games.deleteAria', { title: game.title })"
                         @click.stop="removeGame(game)"
                     >
-                        <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
+                        <LoaderCircle
+                            v-if="deletingId === game.id"
+                            class="h-3.5 w-3.5 animate-spin"
+                            aria-hidden="true"
+                        />
+                        <Trash2 v-else class="h-3.5 w-3.5" aria-hidden="true" />
                         {{ t('common.delete') }}
                     </button>
                 </div>

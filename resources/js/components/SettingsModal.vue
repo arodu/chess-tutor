@@ -1,7 +1,18 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Gauge, KeyRound, LayoutGrid, Moon, Palette, Sun, Trash2, Users, X } from '@lucide/vue';
+import {
+    Gauge,
+    KeyRound,
+    LayoutGrid,
+    LoaderCircle,
+    Moon,
+    Palette,
+    Sun,
+    Trash2,
+    Users,
+    X,
+} from '@lucide/vue';
 import { api } from '../api';
 import { auth } from '../auth.js';
 import { settings } from '../settings.js';
@@ -24,6 +35,9 @@ const users = ref([]);
 const usersLoading = ref(false);
 const usersError = ref('');
 const creatingUser = ref(false);
+const resettingUserId = ref(null);
+const resetPassword = ref('');
+const resettingPassword = ref(false);
 const newUser = reactive({ name: '', email: '', password: '' });
 
 const llmAvailable = computed(() => !health.value || health.value.llm_available !== false);
@@ -69,15 +83,29 @@ async function createUser() {
     }
 }
 
-async function resetUserPassword(user) {
-    const label = user.display_name || user.email;
-    const password = window.prompt(t('settings.resetPasswordPrompt', { name: label }));
-    if (password === null) return;
+function startResetPassword(user) {
+    resettingUserId.value = user.id;
+    resetPassword.value = '';
     usersError.value = '';
+}
+
+function cancelResetPassword() {
+    resettingUserId.value = null;
+    resetPassword.value = '';
+    resettingPassword.value = false;
+}
+
+async function saveResetPassword(user) {
+    if (resettingPassword.value || resetPassword.value.length < 8) return;
+    usersError.value = '';
+    resettingPassword.value = true;
     try {
-        await api.resetUserPassword(user.id, password);
+        await api.resetUserPassword(user.id, resetPassword.value);
+        cancelResetPassword();
     } catch (e) {
         usersError.value = e.message;
+    } finally {
+        resettingPassword.value = false;
     }
 }
 
@@ -96,7 +124,10 @@ async function removeUser(user) {
 watch(
     () => props.open,
     (isOpen) => {
-        if (!isOpen) return;
+        if (!isOpen) {
+            cancelResetPassword();
+            return;
+        }
         refreshHealth();
         if (auth.canManageUsers) loadUsers();
         else if (activeTab.value === 'users') activeTab.value = 'appearance';
@@ -190,6 +221,13 @@ function selectPieceSet(event) {
 function selectTheme(theme) {
     settings.theme = theme;
 }
+
+function onKeydown(event) {
+    if (event.key === 'Escape' && props.open) emit('close');
+}
+
+onMounted(() => document.addEventListener('keydown', onKeydown));
+onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 </script>
 
 <template>
@@ -653,38 +691,78 @@ function selectTheme(theme) {
                         <div
                             v-for="user in users"
                             :key="user.id"
-                            class="flex items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-soft-2)] px-3 py-2"
+                            class="rounded-xl border border-[var(--line)] bg-[var(--surface-soft-2)] px-3 py-2"
                         >
-                            <div class="min-w-0">
-                                <div class="truncate text-xs font-semibold text-[var(--ink-strong)]">
-                                    {{ user.display_name || user.email }}
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="truncate text-xs font-semibold text-[var(--ink-strong)]">
+                                        {{ user.display_name || user.email }}
+                                    </div>
+                                    <div class="truncate text-[11px] text-[var(--muted)]">
+                                        {{ user.email }} · {{ t(`settings.role_${user.role}`) }}
+                                    </div>
                                 </div>
-                                <div class="truncate text-[11px] text-[var(--muted)]">
-                                    {{ user.email }} · {{ t(`settings.role_${user.role}`) }}
+                                <div class="flex shrink-0 items-center gap-1">
+                                    <button
+                                        v-if="user.role !== 'owner'"
+                                        type="button"
+                                        class="inline-flex items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] p-1.5 text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                                        :title="t('settings.resetPassword')"
+                                        :aria-label="t('settings.resetPassword')"
+                                        :aria-expanded="resettingUserId === user.id"
+                                        @click="startResetPassword(user)"
+                                    >
+                                        <KeyRound class="h-3.5 w-3.5" aria-hidden="true" />
+                                    </button>
+                                    <button
+                                        v-if="user.id !== auth.user?.id && user.role !== 'owner'"
+                                        type="button"
+                                        class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-500/20 bg-red-500/5 p-1.5 text-[11px] font-medium text-[var(--danger)] transition hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-40"
+                                        :title="t('common.delete')"
+                                        :aria-label="t('common.delete')"
+                                        @click="removeUser(user)"
+                                    >
+                                        <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
+                                    </button>
                                 </div>
                             </div>
-                            <div class="flex shrink-0 items-center gap-1">
+                            <form
+                                v-if="resettingUserId === user.id"
+                                class="mt-2 flex flex-wrap items-center gap-1.5"
+                                @submit.prevent="saveResetPassword(user)"
+                            >
+                                <label class="min-w-0 flex-1">
+                                    <span class="sr-only">{{ t('settings.resetPassword') }}</span>
+                                    <input
+                                        v-model="resetPassword"
+                                        type="password"
+                                        minlength="8"
+                                        required
+                                        autocomplete="new-password"
+                                        :placeholder="t('auth.password')"
+                                        class="w-full rounded-lg border border-[var(--line)] bg-[var(--surface-inset)] px-2.5 py-1.5 text-xs text-[var(--ink-soft)] placeholder:text-[var(--muted-2)] focus:border-sky-500/60 focus:outline-none"
+                                    />
+                                </label>
                                 <button
-                                    v-if="user.role !== 'owner'"
-                                    type="button"
-                                    class="inline-flex items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] p-1.5 text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
-                                    :title="t('settings.resetPassword')"
-                                    :aria-label="t('settings.resetPassword')"
-                                    @click="resetUserPassword(user)"
+                                    type="submit"
+                                    :disabled="resettingPassword || resetPassword.length < 8"
+                                    class="inline-flex items-center gap-1 rounded-lg bg-sky-500 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
-                                    <KeyRound class="h-3.5 w-3.5" aria-hidden="true" />
+                                    <LoaderCircle
+                                        v-if="resettingPassword"
+                                        class="h-3.5 w-3.5 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                    {{ t('common.save') }}
                                 </button>
                                 <button
-                                    v-if="user.id !== auth.user?.id && user.role !== 'owner'"
                                     type="button"
-                                    class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-500/20 bg-red-500/5 p-1.5 text-[11px] font-medium text-[var(--danger)] transition hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-40"
-                                    :title="t('common.delete')"
-                                    :aria-label="t('common.delete')"
-                                    @click="removeUser(user)"
+                                    class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)]"
+                                    @click="cancelResetPassword"
                                 >
-                                    <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
+                                    {{ t('common.cancel') }}
                                 </button>
-                            </div>
+                            </form>
                         </div>
                     </div>
 

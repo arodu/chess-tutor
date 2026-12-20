@@ -18,7 +18,7 @@ const { t } = useI18n();
 </script>
 
 <template>
-    <div class="flex items-center gap-1" role="menu" :aria-label="t('game.options')">
+    <div class="flex items-center gap-1" role="group" :aria-label="t('game.options')">
         <button
             v-if="showReview"
             type="button"

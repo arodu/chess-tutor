@@ -337,6 +337,8 @@ const hintText = computed(() => {
                     :style="{ backgroundColor: boardTheme.light }"
                     :class="isToolActive(p) ? 'ring-2 ring-sky-400' : ''"
                     :title="t('board.addWhiteTitle', { piece: p.type.toUpperCase() })"
+                    :aria-label="t('board.addWhiteTitle', { piece: p.type.toUpperCase() })"
+                    :aria-pressed="isToolActive(p)"
                     @click="toggleTool(p)"
                 >
                     <img
@@ -357,6 +359,8 @@ const hintText = computed(() => {
                     :style="{ backgroundColor: boardTheme.light }"
                     :class="isToolActive(p) ? 'ring-2 ring-sky-400' : ''"
                     :title="t('board.addBlackTitle', { piece: p.type.toUpperCase() })"
+                    :aria-label="t('board.addBlackTitle', { piece: p.type.toUpperCase() })"
+                    :aria-pressed="isToolActive(p)"
                     @click="toggleTool(p)"
                 >
                     <img
@@ -392,7 +396,7 @@ const hintText = computed(() => {
                     v-for="sq in squares"
                     :key="sq.square"
                     type="button"
-                    class="relative flex items-center justify-center outline-none"
+                    class="relative flex items-center justify-center outline-none focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400"
                     :style="{ backgroundColor: sq.isLight ? boardTheme.light : boardTheme.dark }"
                     :aria-label="sq.square"
                     :draggable="!!sq.piece && !tool"

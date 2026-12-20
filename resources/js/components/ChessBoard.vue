@@ -371,7 +371,7 @@ const arrowShapes = computed(() =>
                 v-for="sq in squares"
                 :key="sq.square"
                 type="button"
-                class="relative flex items-center justify-center outline-none"
+                class="relative flex items-center justify-center outline-none focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400"
                 :style="{ backgroundColor: sq.isLight ? boardTheme.light : boardTheme.dark }"
                 :aria-label="sq.square"
                 @click="onSquareClick(sq.square)"

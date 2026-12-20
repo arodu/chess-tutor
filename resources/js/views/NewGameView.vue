@@ -600,7 +600,7 @@ async function createGame() {
                     </div>
 
                     <label
-                        class="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 py-6 text-center transition"
+                        class="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 py-6 text-center transition focus-within:ring-2 focus-within:ring-sky-500/60"
                         :class="
                             dragOver
                                 ? 'border-sky-400 bg-sky-500/10'
@@ -610,9 +610,13 @@ async function createGame() {
                         @dragleave.prevent="dragOver = false"
                         @drop.prevent="onDrop"
                     >
-                        <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="onFileChange" />
+                        <input type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" @change="onFileChange" />
                         <template v-if="previewUrl">
-                            <img :src="previewUrl" alt="Selected screenshot" class="max-h-56 w-auto rounded-lg shadow-lg" />
+                            <img
+                                :src="previewUrl"
+                                :alt="t('newGame.screenshotPreviewAlt', { name: file?.name || '' })"
+                                class="max-h-56 w-auto rounded-lg shadow-lg"
+                            />
                             <span class="mt-3 text-xs text-[var(--muted)]">
                                 {{ t('newGame.changeImage', { name: file?.name || '' }) }}
                             </span>
@@ -653,7 +657,11 @@ async function createGame() {
                         {{ recognizing ? t('newGame.recognizing') : t('newGame.recognize') }}
                     </button>
 
-                    <div v-if="result" class="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2.5 text-xs">
+                    <div
+                        v-if="result"
+                        class="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2.5 text-xs"
+                        role="status"
+                    >
                         <div class="flex flex-wrap items-center gap-2">
                             <span
                                 class="rounded-full px-2 py-0.5 font-semibold ring-1 ring-inset"
@@ -696,9 +704,9 @@ async function createGame() {
                     </label>
                     <div class="mt-3 flex flex-wrap items-center gap-2">
                         <label
-                            class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                            class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-hover)] focus-within:ring-2 focus-within:ring-sky-500/60"
                         >
-                            <input type="file" accept=".pgn,text/plain" class="hidden" @change="onPgnFileChange" />
+                            <input type="file" accept=".pgn,text/plain" class="sr-only" @change="onPgnFileChange" />
                             <Upload class="h-4 w-4" aria-hidden="true" />
                             {{ t('newGame.uploadPgn') }}
                         </label>
@@ -710,7 +718,11 @@ async function createGame() {
                             {{ t('newGame.loadPgn') }}
                         </button>
                     </div>
-                    <div v-if="parsedPgn" class="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2.5 text-xs">
+                    <div
+                        v-if="parsedPgn"
+                        class="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2.5 text-xs"
+                        role="status"
+                    >
                         <span class="rounded-full bg-emerald-500/10 px-2 py-0.5 font-semibold text-[var(--ok)] ring-1 ring-inset ring-emerald-500/25">
                             {{ t('newGame.pgnLoaded', { count: parsedPgn.moves.length }) }}
                         </span>
@@ -870,6 +882,7 @@ async function createGame() {
                         <p class="mt-1 text-xs text-[var(--muted)]">{{ t('newGame.catalogHelp') }}</p>
                         <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
                             <label class="block min-w-0 flex-1">
+                                <span class="sr-only">{{ t('newGame.catalogSearch') }}</span>
                                 <input
                                     v-model="catalogQuery"
                                     type="text"

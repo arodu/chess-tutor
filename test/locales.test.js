@@ -36,3 +36,11 @@ test('English and Spanish locale files expose the same non-empty keys and placeh
         );
     }
 });
+
+test('Spanish locale uses neutral Latin American Spanish instead of voseo', () => {
+    const spanish = flattenMessages(es);
+    const voseo =
+        /\b(sos|vos|tenés|podés|querés|sabés|hacé|andá|vení|decí|mirá|probá|intentá|reproducí|elegí|escribí|tocá|presioná|seleccioná|arrastrá|esperá|activá|desactivá|guardá|cambiá|creá|cerrá|volvé|jugá|empezá|comenzá|seguí|pedí|dejá|sacá|agregá|quitá|buscá|usá|revisá|poné|ponés)\b/iu;
+    const found = Object.entries(spanish).filter(([, value]) => voseo.test(value));
+    assert.deepEqual(found, []);
+});
