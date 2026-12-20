@@ -42,17 +42,18 @@ resources/js/
   components/SetupBoard.vue      Free editable board for building positions by hand
   components/EvalBar.vue         Win-probability evaluation bar
   components/PlayerBar.vue       Player/opponent bar with color, turn, check/result badges
-  components/MovesPanel.vue      Move navigation, view modes (single row/wrap/table) and notation
+  components/MovesPanel.vue      Move navigation, view modes, notation and review playback/speed/key comment
   components/VariationsPanel.vue Variation and main-line switcher
   components/PuzzlePanel.vue     Daily puzzle info, rating, themes and status
-  components/AnalysisPanel.vue   Evaluation, best lines, hint controls, result banner
-  components/TutorPanel.vue      Move feedback cards, tutor chat feed and composer
+  components/AnalysisPanel.vue   Compact engine analysis card (eval, top move, details)
+  components/CoachPanel.vue      Unified Coach panel: hint cards, analysis, tutor feed, quick actions and review
   components/GameAnalysisPanel.vue On-demand full-game review, cached per game
-  components/ReviewPlayer.vue    Guided review playback controls and key-moment callout
   components/GameEndModal.vue    Mobile end-of-game summary with review shortcut and counts
   components/MobileReviewComment.vue Mobile review comment card above the board
   components/MobileReviewStrip.vue   Mobile horizontal move strip and review playback controls
-  components/GameMobileTabs.vue  Fixed mobile bottom navigation for game sheets
+  components/MobileMovesStrip.vue Compact mobile horizontal moves strip under the board
+  components/GameActionBar.vue   Mobile game action bar (Options / Abort / Hint / Undo)
+  components/ReviewActionBar.vue Mobile review action bar (Explain / Best / Techniques / Next)
   components/GameInfoModal.vue   Info popup for historical games and puzzles
   reviewPlayback.js              Pure helper to step and detect key review moves
   reviewComment.js               Deterministic review comment text helper

@@ -54,36 +54,52 @@ The historical catalog and daily puzzle remain shared.
 
 Analysis is **on demand**: positions are not analyzed automatically after every
 move, so Stockfish does not compete with its own engine moves and the game flow
-stays fast. The analysis panel starts with no evaluation; use **Analyze
-position** to compute the evaluation from White's perspective, the evaluation
-bar, the top 3 moves in SAN with evaluation and depth, and board arrows for the
-best moves (1 green, 2 blue, 3 amber). Results are cached per position during
-the session. Requesting a hint or asking the tutor uses the same Stockfish
-analysis and fills the panel with it.
+stays fast. Position analysis, move feedback, contextual questions and tutor
+chat live together in the unified **Coach** panel (side panel on desktop, a
+single **Coach** tab on mobile), without separate Position/Game tabs. Use the **Analyze** quick action to compute the
+evaluation from White's perspective and the evaluation bar. The engine card
+shows all available information directly: evaluation, verdict, best moves with
+notation and continuations, and the arrows toggle (1 green, 2 blue, 3 amber).
+Results are cached per position during the session. Requesting a hint or asking
+the tutor uses the same Stockfish analysis and fills the card.
 
-When a saved game ends (or when imported metadata records a result), the
-**Game analysis** panel offers an on-demand review of the complete main line:
-accuracy and move classification counts for both sides, key moments that jump
-to the move on the board, and an AI-written summary when the LLM is configured
-(engine metrics are still shown without it). Reviews are cached in SQLite per
-game and invalidated if the main line changes.
+**Hints** are requested from the mobile **Game** menu or the desktop action
+row. Each request advances progressively through the three levels (idea, piece,
+exact move) and the full hint card appears at the top of the Coach panel (the
+mobile menu switches to the Coach sheet so the hint is immediately visible).
+Moves clear the current hint.
 
-The **Review player** steps through the analyzed main line automatically. It
-pauses on inaccuracies, mistakes and blunders for either side, shows a short
+Position analysis, game review, hints and tutor chat all appear together in
+the same Coach feed (no separate Position/Game tabs). When a saved game ends
+(or when imported metadata records a result), the **Game analysis** card offers
+an on-demand review of the complete main line: accuracy and move classification
+counts for both sides and an optional AI-written summary. Each position is
+analyzed with Stockfish and the played move is compared against the engine's
+best move to classify it. Per-move classifications, evaluations, key-moment
+marks and the best alternative are shown inline in the moves list (single row,
+wrapped or table view), so clicking a move jumps straight to it. Reviews are
+cached in SQLite per game and invalidated if the main line changes.
+
+Review playback controls live in the moves section (play/pause/continue, speed
+selector, progress and key-moment comment) and on the mobile review strip. Playback pauses on
+inaccuracies, mistakes and blunders for either side, shows a short
 deterministic engine comment with evaluation change and the better move, draws
 an arrow to the best move, and waits for **Continue**. Playback speed is
 configurable; manual navigation, moving a piece, undo or changing lines stops
 the review. The board is locked while the review is playing or paused on a key
 moment.
 
-On mobile, the game view is more compact: regular games hide the title/badges
-header (available again from the game menu) and use slimmer player bars. When a
-game ends, a summary modal shows the winner and reason, the cached classification
-counts and accuracy for the user, and a **Review game** shortcut. The mobile
-review view shows the current move comment above the board and a horizontal
-move strip below it with previous/next navigation, playback controls and the
-same key-moment pause. Desktop layouts keep the sidebar review player and
-inline game header unchanged.
+On mobile, the game view is more compact: regular games show a compact title
+row with quick access to Moves and Coach, slimmer player bars, a compact
+horizontal moves strip under the board (tap to jump, active move highlighted and
+classification marks inline) and a fixed bottom action bar adapted from Chess.com. During a game it offers **Options**, **Abort**
+(draw offer / resign), **Hint** and **Undo**. In review mode the bar switches to
+**Explain**, **Best** (best-move arrow), **Techniques** and **Next/Pause**;
+the current move comment stays above the board and the horizontal move strip
+below it keeps previous/next navigation and speed control. When a game ends, a
+summary modal shows the winner and reason, the cached classification counts and
+accuracy for the user, and a **Review game** shortcut. Desktop layouts keep
+the sidebar review player and inline game header unchanged.
 
 ## Hints and move feedback
 
@@ -103,6 +119,10 @@ inline game header unchanged.
 
 Ask anything about the current position; the tutor receives the engine analysis
 and history. Replies are stored per game.
+
+Each chat question and answer stores the position (FEN) where it was asked and
+shows a **Go to move** shortcut that jumps the board to that move (closing the
+mobile Coach sheet).
 
 ## History and variations
 
@@ -149,7 +169,9 @@ The board status box changes color and icon based on the position validity
 
 ## Export and downloads
 
-Every game has a **Download** dropdown in the game header:
+On desktop, the game header actions (downloads, flip, hint, draw, resign, undo and delete) live in a compact **hamburger menu**. On mobile they are split between the bottom action bar and the Options/Abort sheets:
+
+Every game has a **Download** option:
 
 - **Board image (PNG)** — current position with top/bottom player bars (name,
   Elo/level, side and turn/result badge), title, game metadata footer, board

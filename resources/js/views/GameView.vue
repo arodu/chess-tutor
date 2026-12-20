@@ -5,12 +5,10 @@ import { useI18n } from 'vue-i18n';
 import {
     ArrowLeft,
     Check,
-    ChevronDown,
     ChevronLeft,
     ChevronRight,
     ChevronsLeft,
     ChevronsRight,
-    Download,
     ExternalLink,
     FileCode,
     FileJson,
@@ -20,9 +18,12 @@ import {
     Handshake,
     ImageDown,
     Info,
+    Lightbulb,
+    List,
     LoaderCircle,
+    Menu,
+    MessageCircle,
     Pencil,
-    Play,
     RefreshCw,
     Trash2,
     Undo2,
@@ -42,21 +43,21 @@ import {
     formatEval,
     hasThreefoldRepetition,
     positionStatus,
+    repetitionKey,
 } from '../chessUtils';
-import AnalysisPanel from '../components/AnalysisPanel.vue';
 import ChessBoard from '../components/ChessBoard.vue';
+import CoachPanel from '../components/CoachPanel.vue';
 import EvalBar from '../components/EvalBar.vue';
-import GameAnalysisPanel from '../components/GameAnalysisPanel.vue';
+import GameActionBar from '../components/GameActionBar.vue';
 import GameEndModal from '../components/GameEndModal.vue';
 import GameInfoModal from '../components/GameInfoModal.vue';
-import GameMobileTabs from '../components/GameMobileTabs.vue';
+import MobileMovesStrip from '../components/MobileMovesStrip.vue';
 import MobileReviewComment from '../components/MobileReviewComment.vue';
 import MobileReviewStrip from '../components/MobileReviewStrip.vue';
 import MovesPanel from '../components/MovesPanel.vue';
 import PlayerBar from '../components/PlayerBar.vue';
 import PuzzlePanel from '../components/PuzzlePanel.vue';
-import ReviewPlayer from '../components/ReviewPlayer.vue';
-import TutorPanel from '../components/TutorPanel.vue';
+import ReviewActionBar from '../components/ReviewActionBar.vue';
 import VariationsPanel from '../components/VariationsPanel.vue';
 import { formatMetadataDate } from '../metadata';
 import { isReviewKeyMove, reviewPlaybackStep } from '../reviewPlayback';
@@ -95,26 +96,26 @@ const reviewAnalysis = ref(null);
 const reviewPlaying = ref(false);
 const reviewKeyPly = ref(null);
 const reviewSpeed = ref(1500);
+const reviewBestArrow = ref(false);
 let reviewTimer = null;
 const hint = ref(null);
 const hintLevel = ref(0);
 const hintLoading = ref(false);
 const feed = ref([]);
-const tutorPanel = ref(null);
+const coachPanel = ref(null);
 const chatInput = ref('');
 const chatLoading = ref(false);
 const engineThinking = ref(false);
 const actionError = ref('');
 const llmAvailable = ref(true);
 const feedbackEnabled = ref(settings.explainMoves === true);
-const downloadOpen = ref(false);
-const downloadMenuEl = ref(null);
+const gameMenuOpen = ref(false);
+const gameMenuEl = ref(null);
 const editingTitle = ref(false);
 const titleInput = ref('');
 const titleInputEl = ref(null);
 const savingTitle = ref(false);
 const mobileSheet = ref(null);
-const analysisView = ref('position');
 const drawOffering = ref(false);
 const localNotice = ref('');
 const gameInfoOpen = ref(false);
@@ -125,7 +126,6 @@ let endAnalysisSeq = 0;
 const endModalReady = ref(false);
 const isMobileViewport = ref(false);
 let mobileMediaQuery = null;
-const gameAnalysisPanel = ref(null);
 const gameAnalysisAnalyzing = ref(false);
 const mobileReviewMode = ref(false);
 
@@ -538,13 +538,14 @@ const evalBarTurn = computed(
     () => analysis.value?.turn ?? quickEval.value?.turn ?? status.value.turn,
 );
 const evalLabel = computed(() => (evalWhite.value ? formatEval(evalWhite.value, evalTurn.value) : '—'));
-const evalTextClass = computed(() => {
-    if (!evalWhite.value) return 'text-[var(--ink-muted)]';
-    const pawns = evalWhiteToPawns(evalWhite.value, evalTurn.value);
+function evalTextClassFor(evalValue, turnValue) {
+    if (!evalValue) return 'text-[var(--ink-muted)]';
+    const pawns = evalWhiteToPawns(evalValue, turnValue);
     if (pawns > 0.35) return 'text-[var(--ok)]';
     if (pawns < -0.35) return 'text-[var(--danger)]';
     return 'text-[var(--ink-soft)]';
-});
+}
+const evalTextClass = computed(() => evalTextClassFor(evalWhite.value, evalTurn.value));
 
 const candidateLines = computed(() => {
     const currentFen = fen.value;
@@ -632,7 +633,51 @@ const reviewCurrentMove = computed(() => {
     if (!reviewAnalysis.value || viewIndex.value <= 0) return null;
     return reviewAnalysis.value.moves?.[viewIndex.value - 1] || null;
 });
-const hideMobileGameHeader = computed(
+function findFenIndexInLine(targetFen, list) {
+    if (!targetFen) return null;
+    const fens = [initialFen.value, ...list.map((move) => move?.fen_after).filter(Boolean)];
+    const exact = fens.findIndex((fenValue) => fenValue === targetFen);
+    if (exact !== -1) return exact;
+    const targetKey = repetitionKey(targetFen);
+    if (!targetKey) return null;
+    const loose = fens.findIndex((fenValue) => repetitionKey(fenValue) === targetKey);
+    return loose !== -1 ? loose : null;
+}
+function locateChatFen(targetFen) {
+    if (!targetFen) return null;
+    if (activeLineId.value !== 'main') {
+        const currentIndex = findFenIndexInLine(targetFen, moves.value);
+        if (currentIndex !== null && currentIndex !== undefined) {
+            return { lineId: activeLineId.value, index: currentIndex };
+        }
+    }
+    const mainIndex = findFenIndexInLine(targetFen, mainMoves.value);
+    if (mainIndex !== null && mainIndex !== undefined) {
+        return { lineId: 'main', index: mainIndex };
+    }
+    return null;
+}
+function chatMoveIndexForFen(targetFen) {
+    const located = locateChatFen(targetFen);
+    return located ? located.index : null;
+}
+function jumpToChatMove(targetFen) {
+    const located = locateChatFen(targetFen);
+    if (!located) return;
+    stopReviewPlayback();
+    if (located.lineId !== activeLineId.value) {
+        switchLine(located.lineId);
+    }
+    goToView(located.index);
+    mobileSheet.value = null;
+}
+const reviewAnalysisForMoves = computed(() => {
+    const analysis = reviewAnalysis.value;
+    if (!analysis || activeLineId.value !== 'main') return null;
+    if (Number(analysis.move_count) !== mainMoves.value.length) return null;
+    return analysis;
+});
+const compactMobileGameHeader = computed(
     () => !isPuzzle.value && !isHistoricalGame.value && !editingTitle.value,
 );
 
@@ -661,8 +706,8 @@ onMounted(() => {
         isMobileViewport.value = mobileMediaQuery.matches;
         mobileMediaQuery.addEventListener('change', handleViewportChange);
     }
-    document.addEventListener('click', onDownloadOutsideClick);
-    document.addEventListener('keydown', onDownloadKeydown);
+    document.addEventListener('click', onGameMenuOutsideClick);
+    document.addEventListener('keydown', onGameMenuKeydown);
     load();
 });
 
@@ -673,8 +718,8 @@ onBeforeUnmount(() => {
         mobileMediaQuery.removeEventListener('change', handleViewportChange);
         mobileMediaQuery = null;
     }
-    document.removeEventListener('click', onDownloadOutsideClick);
-    document.removeEventListener('keydown', onDownloadKeydown);
+    document.removeEventListener('click', onGameMenuOutsideClick);
+    document.removeEventListener('keydown', onGameMenuKeydown);
 });
 
 function newMoveUid() {
@@ -708,7 +753,6 @@ async function load() {
     quickEvalSeq += 1;
     quickEvalInFlight = null;
     analyzing.value = false;
-    analysisView.value = 'position';
     mobileSheet.value = null;
     localNotice.value = '';
     gameInfoOpen.value = false;
@@ -791,8 +835,10 @@ async function load() {
             role: m.role,
             content: m.content,
             source: null,
+            fen: m.fen || null,
         }));
         feed.value = [...feedbackItems, ...chatItems];
+        ensureReviewFeedItem();
 
         loading.value = false;
         scrollFeed();
@@ -810,7 +856,7 @@ async function load() {
 
 function scrollFeed() {
     nextTick(() => {
-        tutorPanel.value?.scrollToBottom();
+        coachPanel.value?.scrollToBottom();
     });
 }
 
@@ -832,26 +878,57 @@ function classArrowColor(classification) {
 
 let analysisSeq = 0;
 
-async function runAnalysis(depth = 12, multipv = 3, reportError = false, force = false) {
-    if (!game.value) return;
+function buildAnalysisFeedItem(id, fenValue, result) {
+    const lines = (result.lines || []).slice(0, 3).map((line) => ({
+        ...line,
+        described: describeLine(fenValue, line.pv, 7, t, locale.value),
+    }));
+    const value = result.eval_white ?? null;
+    const turn = result.turn ?? 'w';
+    return {
+        kind: 'analysis',
+        id,
+        loading: false,
+        fen: fenValue,
+        analysis: result,
+        evalWhite: value,
+        evalTurn: turn,
+        evalLabel: value ? formatEval(value, turn) : '—',
+        evalTextClass: evalTextClassFor(value, turn),
+        candidateLines: lines,
+        hasCandidateArrows: lines.some((line) => line.pv?.[0]),
+        showArrows: false,
+        banner: null,
+        turnLabel: turn === 'w' ? t('common.white') : t('common.black'),
+    };
+}
+
+async function runAnalysis(depth = 12, multipv = 3, reportError = false, force = false, onResult = null) {
+    if (!game.value) return null;
     const targetFen = fen.value;
     if (!force && analysisCache.has(targetFen)) {
-        analysis.value = analysisCache.get(targetFen);
+        const cached = analysisCache.get(targetFen);
+        analysis.value = cached;
         analyzing.value = false;
-        return;
+        if (onResult) onResult(cached);
+        return cached;
     }
     const seq = ++analysisSeq;
     analyzing.value = true;
     try {
         const res = await api.analyze({ fen: targetFen, depth, multipv });
-        if (seq === analysisSeq && targetFen === fen.value) {
-            analysis.value = res;
+        if (seq === analysisSeq) {
             analysisCache.set(targetFen, res);
+            if (targetFen === fen.value) analysis.value = res;
+            if (onResult) onResult(res);
         }
+        return res;
     } catch (e) {
         if (reportError) {
             actionError.value = t('game.analyzeError', { message: e.message });
         }
+        if (onResult) onResult(null);
+        return null;
     } finally {
         if (seq === analysisSeq) {
             analyzing.value = false;
@@ -861,7 +938,64 @@ async function runAnalysis(depth = 12, multipv = 3, reportError = false, force =
 
 function manualAnalyze() {
     actionError.value = '';
-    runAnalysis(12, 3, true, true);
+    const targetFen = fen.value;
+    const id = `analysis-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const loadingItem = {
+        kind: 'analysis',
+        id,
+        loading: true,
+        fen: targetFen,
+        analysis: null,
+        evalWhite: null,
+        evalTurn: 'w',
+        evalLabel: '—',
+        evalTextClass: '',
+        candidateLines: [],
+        hasCandidateArrows: false,
+        showArrows: false,
+        banner: null,
+        turnLabel: '',
+    };
+    feed.value.push(loadingItem);
+    scrollFeed();
+    runAnalysis(12, 3, true, true, (result) => {
+        const index = feed.value.findIndex((item) => item.id === id);
+        if (!result) {
+            if (index !== -1) {
+                feed.value[index] = { ...feed.value[index], loading: false };
+            }
+            scrollFeed();
+            return;
+        }
+        if (index !== -1) {
+            feed.value[index] = buildAnalysisFeedItem(id, targetFen, result);
+        }
+        scrollFeed();
+    });
+}
+
+function toggleAnalysisCardArrows(itemId) {
+    const item = feed.value.find((entry) => entry.id === itemId);
+    if (!item) return;
+    const next = !item.showArrows;
+    for (const entry of feed.value) {
+        if (entry.kind === 'analysis') entry.showArrows = false;
+    }
+    item.showArrows = next;
+    activeFeedbackId.value = null;
+    if (!next) {
+        arrows.value = [];
+        return;
+    }
+    highlights.value = [];
+    arrows.value = (item.candidateLines || [])
+        .filter((line) => line.pv?.[0])
+        .map((line, index) => ({
+            from: line.pv[0].slice(0, 2),
+            to: line.pv[0].slice(2, 4),
+            color: CANDIDATE_ARROW_COLORS[index] || '#94a3b8',
+            label: String(index + 1),
+        }));
 }
 
 async function scheduleQuickEval() {
@@ -924,6 +1058,7 @@ function persistState() {
 function resetBoardOverlays() {
     arrows.value = [];
     highlights.value = [];
+    reviewBestArrow.value = false;
     showCandidateArrows.value = false;
     activeFeedbackId.value = null;
     hint.value = null;
@@ -1237,6 +1372,14 @@ async function requestHint() {
             ? describeLine(fen.value, [res.move.uci], 1, t, locale.value)[0]?.plain || null
             : null;
         hint.value = { ...res, plain: hintDescription };
+        feed.value.push({
+            kind: 'hint',
+            id: `hint-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            level: res.level,
+            text: res.text,
+            move: res.move || null,
+            plain: hintDescription,
+        });
         highlights.value = res.highlight?.squares || [];
         showCandidateArrows.value = false;
         activeFeedbackId.value = null;
@@ -1247,6 +1390,7 @@ async function requestHint() {
         } else {
             arrows.value = [];
         }
+        scrollFeed();
     } catch (e) {
         actionError.value = t('game.hintError', { message: e.message });
     } finally {
@@ -1269,6 +1413,7 @@ function stopReviewPlayback({ clearOverlays = true } = {}) {
     if (wasActive && clearOverlays) {
         arrows.value = [];
         highlights.value = [];
+        reviewBestArrow.value = false;
     }
 }
 
@@ -1362,17 +1507,81 @@ function setReviewSpeed(speed) {
     if (reviewPlaying.value) scheduleReviewStep();
 }
 
+function currentReviewBestMove() {
+    const list = reviewAnalysis.value?.moves || [];
+    if (!list.length) return null;
+    const index = viewIndex.value > 0 ? viewIndex.value - 1 : 0;
+    return list[index]?.best_move || null;
+}
+
+function toggleReviewBestMove() {
+    const best = currentReviewBestMove();
+    if (!best?.uci || best.uci.length < 4) return;
+    if (reviewBestArrow.value) {
+        reviewBestArrow.value = false;
+        arrows.value = [];
+        return;
+    }
+    if (reviewPlaying.value) pauseReviewPlayback();
+    reviewBestArrow.value = true;
+    highlights.value = [];
+    arrows.value = [
+        {
+            from: best.uci.slice(0, 2),
+            to: best.uci.slice(2, 4),
+            color: '#22c55e',
+            label: '1',
+        },
+    ];
+}
+
+function explainReviewMove() {
+    if (!llmAvailable.value) return;
+    stopReviewPlayback();
+    mobileSheet.value = 'coach';
+    quickAsk(t('game.reviewExplainQuestion'));
+}
+
+function askReviewTechniques() {
+    if (!llmAvailable.value) return;
+    stopReviewPlayback();
+    mobileSheet.value = 'coach';
+    quickAsk(t('game.reviewTechniquesQuestion'));
+}
+
+function reviewNextAction() {
+    if (!reviewAnalysis.value) return;
+    if (reviewPlaying.value) {
+        pauseReviewPlayback();
+        return;
+    }
+    if (reviewKeyPly.value !== null) {
+        continueReviewPlayback();
+        return;
+    }
+    startReviewPlayback();
+}
+
+function handleMobileHint() {
+    if (hintLoading.value || isGameOver.value || !analysisPanelVisible.value) return;
+    mobileSheet.value = 'coach';
+    requestHint();
+}
+
+function ensureReviewFeedItem() {
+    if (!canReviewGame.value) return;
+    if (feed.value.some((item) => item.kind === 'review')) return;
+    feed.value.push({ kind: 'review', id: `review-${game.value?.id ?? 'game'}` });
+    scrollFeed();
+}
+
 function onReviewAnalysisChange(value) {
     stopReviewPlayback();
     reviewAnalysis.value = value || null;
 }
 
 watch(canReviewGame, (available) => {
-    if (available) {
-        analysisView.value = 'game';
-    } else if (analysisView.value === 'game') {
-        analysisView.value = 'position';
-    }
+    if (available) ensureReviewFeedItem();
 });
 
 function goToView(index, { fromPlayback = false } = {}) {
@@ -1500,12 +1709,19 @@ async function sendChat() {
     actionError.value = '';
     chatLoading.value = true;
     const tempId = `tmp-${Date.now()}`;
-    feed.value.push({ kind: 'chat', id: tempId, role: 'user', content: message, source: null });
+    const targetFen = fen.value;
+    feed.value.push({
+        kind: 'chat',
+        id: tempId,
+        role: 'user',
+        content: message,
+        source: null,
+        fen: targetFen,
+    });
     chatInput.value = '';
     scrollFeed();
 
     try {
-        const targetFen = fen.value;
         const payload = {
             message,
             fen: targetFen,
@@ -1521,6 +1737,7 @@ async function sendChat() {
         const index = feed.value.findIndex((item) => item.id === tempId);
         if (index !== -1) {
             feed.value[index].id = res.user_message?.id ?? tempId;
+            feed.value[index].fen = res.user_message?.fen ?? targetFen;
         }
         feed.value.push({
             kind: 'chat',
@@ -1528,6 +1745,7 @@ async function sendChat() {
             role: 'assistant',
             content: res.assistant_message?.content ?? '',
             source: res.source || null,
+            fen: res.assistant_message?.fen ?? targetFen,
         });
     } catch (e) {
         const index = feed.value.findIndex((item) => item.id === tempId);
@@ -1549,25 +1767,25 @@ function flipBoard() {
     flipped.value = !flipped.value;
 }
 
-function onDownloadOutsideClick(event) {
-    if (!downloadOpen.value) return;
-    if (downloadMenuEl.value && !downloadMenuEl.value.contains(event.target)) {
-        downloadOpen.value = false;
+function onGameMenuOutsideClick(event) {
+    if (!gameMenuOpen.value) return;
+    if (gameMenuEl.value && !gameMenuEl.value.contains(event.target)) {
+        gameMenuOpen.value = false;
     }
 }
 
-function onDownloadKeydown(event) {
-    if (event.key === 'Escape' && downloadOpen.value) {
-        downloadOpen.value = false;
+function onGameMenuKeydown(event) {
+    if (event.key === 'Escape' && gameMenuOpen.value) {
+        gameMenuOpen.value = false;
     }
 }
 
-function toggleDownloadMenu() {
-    downloadOpen.value = !downloadOpen.value;
+function toggleGameMenu() {
+    gameMenuOpen.value = !gameMenuOpen.value;
 }
 
-function closeDownloadMenu() {
-    downloadOpen.value = false;
+function closeGameMenu() {
+    gameMenuOpen.value = false;
 }
 
 function downloadFileBase() {
@@ -1599,7 +1817,7 @@ function reportDownloadError(error) {
 }
 
 async function downloadBoardImage() {
-    closeDownloadMenu();
+    closeGameMenu();
     actionError.value = '';
     try {
         const blob = await renderBoardImage({
@@ -1624,7 +1842,7 @@ async function downloadBoardImage() {
 }
 
 function downloadPgn() {
-    closeDownloadMenu();
+    closeGameMenu();
     actionError.value = '';
     try {
         const pgn = buildPgn(initialFen.value, mainMoves.value, gameMetadata.value);
@@ -1639,7 +1857,7 @@ function downloadPgn() {
 }
 
 function downloadFen() {
-    closeDownloadMenu();
+    closeGameMenu();
     actionError.value = '';
     triggerDownload(
         new Blob([`${fen.value}\n`], { type: 'text/plain;charset=utf-8' }),
@@ -1663,7 +1881,7 @@ function cleanExportMove(move) {
 }
 
 function downloadJson() {
-    closeDownloadMenu();
+    closeGameMenu();
     actionError.value = '';
     try {
         const messages = Array.isArray(game.value?.messages)
@@ -1781,21 +1999,19 @@ function closeGameEndModal() {
 
 function reviewFromEndModal() {
     gameEndModalOpen.value = false;
-    analysisView.value = 'game';
     mobileSheet.value = null;
     mobileReviewMode.value = true;
     if (!reviewAnalysis.value) {
-        nextTick(() => gameAnalysisPanel.value?.ensureAnalysis?.());
+        nextTick(() => coachPanel.value?.ensureAnalysis?.());
     }
 }
 
 function startMobileReview() {
     if (!canReviewGame.value) return;
     mobileSheet.value = null;
-    analysisView.value = 'game';
     mobileReviewMode.value = true;
     if (!reviewAnalysis.value) {
-        nextTick(() => gameAnalysisPanel.value?.ensureAnalysis?.());
+        nextTick(() => coachPanel.value?.ensureAnalysis?.());
     }
 }
 
@@ -1822,13 +2038,6 @@ watch(isMainGameOver, (over, wasOver) => {
     if (wasOver || !endModalReady.value || !isMobileViewport.value) return;
     if (isPuzzle.value || !canReviewGame.value) return;
     openGameEndModal();
-});
-
-watch(analysisView, (value) => {
-    if (value === 'position' && mobileReviewMode.value) {
-        stopReviewPlayback();
-        mobileReviewMode.value = false;
-    }
 });
 
 function toggleMobileSheet(panel) {
@@ -1923,8 +2132,8 @@ async function deleteGame() {
 
     <template v-else-if="game">
         <div
-            class="mb-3 flex flex-wrap items-center justify-between gap-2 lg:mb-4 lg:gap-3"
-            :class="hideMobileGameHeader ? 'hidden lg:flex' : ''"
+            class="flex flex-wrap items-center justify-between gap-2 lg:mb-4 lg:gap-3"
+            :class="compactMobileGameHeader ? 'mb-2 lg:mb-4' : 'mb-3 lg:mb-4'"
         >
             <div class="flex min-w-0 flex-1 items-center gap-3">
                 <div class="min-w-0 flex-1">
@@ -1979,7 +2188,12 @@ async function deleteGame() {
                             >
                                 <Info class="h-4 w-4" aria-hidden="true" />
                             </button>
-                            <h1 class="truncate text-lg font-bold tracking-tight text-[var(--ink-strong)] sm:text-xl">{{ game.title }}</h1>
+                            <h1
+                                class="truncate font-bold tracking-tight text-[var(--ink-strong)]"
+                                :class="compactMobileGameHeader ? 'text-sm lg:text-xl' : 'text-lg sm:text-xl'"
+                            >
+                                {{ game.title }}
+                            </h1>
                             <button
                                 v-if="!isPuzzle"
                                 type="button"
@@ -1990,9 +2204,32 @@ async function deleteGame() {
                             >
                                 <Pencil class="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
+                            <button
+                                type="button"
+                                class="ml-auto inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)] lg:hidden"
+                                :title="t('game.moves')"
+                                :aria-label="t('game.moves')"
+                                :aria-pressed="mobileSheet === 'moves'"
+                                @click="toggleMobileSheet('moves')"
+                            >
+                                <List class="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                                type="button"
+                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)] lg:hidden"
+                                :title="t('game.coachTitle')"
+                                :aria-label="t('game.coachTitle')"
+                                :aria-pressed="mobileSheet === 'coach'"
+                                @click="toggleMobileSheet('coach')"
+                            >
+                                <MessageCircle class="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
                         </div>
                     </template>
-                    <div class="mt-1 flex w-full flex-wrap items-center gap-1.5 text-[11px]">
+                    <div
+                        class="mt-1 flex w-full flex-wrap items-center gap-1.5 text-[11px]"
+                        :class="compactMobileGameHeader ? 'hidden lg:flex' : ''"
+                    >
                         <span
                             v-if="isPuzzle"
                             class="rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-[var(--warn)] ring-1 ring-inset ring-amber-500/25"
@@ -2053,156 +2290,134 @@ async function deleteGame() {
                 </div>
             </div>
 
-            <div class="hidden lg:flex lg:w-auto lg:flex-wrap lg:items-center lg:gap-1.5">
-                <div ref="downloadMenuEl" class="relative">
+            <div ref="gameMenuEl" class="relative hidden lg:block">
+                <button
+                    type="button"
+                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                    aria-haspopup="menu"
+                    :aria-expanded="gameMenuOpen"
+                    :aria-label="t('game.gameMenu')"
+                    :title="t('game.gameMenu')"
+                    @click="toggleGameMenu"
+                >
+                    <Menu class="h-4 w-4" aria-hidden="true" />
+                </button>
+                <div
+                    v-if="gameMenuOpen"
+                    class="thin-scroll absolute right-0 z-30 mt-2 max-h-[75vh] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-1 shadow-2xl"
+                    role="menu"
+                    :aria-label="t('game.gameMenu')"
+                >
+                    <div class="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-2)]">
+                        {{ t('game.download') }}
+                    </div>
                     <button
                         type="button"
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] sm:px-3"
-                        aria-haspopup="menu"
-                        :aria-expanded="downloadOpen"
-                        :aria-label="t('game.downloadOptions')"
-                        :title="t('game.downloadOptions')"
-                        @click="toggleDownloadMenu"
+                        role="menuitem"
+                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                        @click="closeGameMenu(); downloadBoardImage()"
                     >
-                        <Download class="h-3.5 w-3.5" aria-hidden="true" />
-                        <span class="hidden sm:inline">{{ t('game.download') }}</span>
-                        <ChevronDown
-                            class="h-3.5 w-3.5 transition-transform"
-                            :class="downloadOpen ? 'rotate-180' : ''"
-                            aria-hidden="true"
-                        />
+                        <ImageDown class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                        {{ t('game.downloadImage') }}
                     </button>
-                    <div
-                        v-if="downloadOpen"
-                        class="absolute left-0 z-30 mt-2 w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-1 shadow-2xl sm:left-auto sm:right-0"
-                        role="menu"
-                        :aria-label="t('game.downloadOptions')"
+                    <button
+                        type="button"
+                        role="menuitem"
+                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                        @click="closeGameMenu(); downloadPgn()"
                     >
-                        <button
-                            type="button"
-                            role="menuitem"
-                            class="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-[var(--surface-soft)]"
-                            @click="downloadBoardImage"
-                        >
-                            <ImageDown class="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                            <span class="min-w-0">
-                                <span class="block text-xs font-semibold text-[var(--ink-strong)]">
-                                    {{ t('game.downloadImage') }}
-                                </span>
-                                <span class="mt-0.5 block text-[11px] leading-snug text-[var(--muted)]">
-                                    {{ t('game.downloadImageHint') }}
-                                </span>
-                            </span>
-                        </button>
-                        <button
-                            type="button"
-                            role="menuitem"
-                            class="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-[var(--surface-soft)]"
-                            @click="downloadPgn"
-                        >
-                            <FileText class="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                            <span class="min-w-0">
-                                <span class="block text-xs font-semibold text-[var(--ink-strong)]">
-                                    {{ t('game.downloadPgn') }}
-                                </span>
-                                <span class="mt-0.5 block text-[11px] leading-snug text-[var(--muted)]">
-                                    {{ t('game.downloadPgnHint') }}
-                                </span>
-                            </span>
-                        </button>
-                        <button
-                            type="button"
-                            role="menuitem"
-                            class="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-[var(--surface-soft)]"
-                            @click="downloadFen"
-                        >
-                            <FileCode class="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                            <span class="min-w-0">
-                                <span class="block text-xs font-semibold text-[var(--ink-strong)]">
-                                    {{ t('game.downloadFen') }}
-                                </span>
-                                <span class="mt-0.5 block text-[11px] leading-snug text-[var(--muted)]">
-                                    {{ t('game.downloadFenHint') }}
-                                </span>
-                            </span>
-                        </button>
-                        <button
-                            type="button"
-                            role="menuitem"
-                            class="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-[var(--surface-soft)]"
-                            @click="downloadJson"
-                        >
-                            <FileJson class="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                            <span class="min-w-0">
-                                <span class="block text-xs font-semibold text-[var(--ink-strong)]">
-                                    {{ t('game.downloadJson') }}
-                                </span>
-                                <span class="mt-0.5 block text-[11px] leading-snug text-[var(--muted)]">
-                                    {{ t('game.downloadJsonHint') }}
-                                </span>
-                            </span>
-                        </button>
-                    </div>
-                </div>
-                <button
-                    type="button"
-                    class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] sm:px-3"
-                    :aria-label="t('game.flipBoard')"
-                    :title="t('game.flipBoard')"
-                    @click="flipBoard"
-                >
-                    <FlipVertical2 class="h-3.5 w-3.5" aria-hidden="true" />
-                    <span class="hidden sm:inline">{{ t('game.flipBoard') }}</span>
-                </button>
-                <button
-                    v-if="canEndGame"
-                    type="button"
-                    class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40 sm:px-3"
-                    :disabled="drawOffering || engineThinking"
-                    :aria-label="t('game.drawOffer')"
-                    :title="t('game.drawOffer')"
-                    @click="offerDraw"
-                >
-                    <Handshake class="h-3.5 w-3.5" aria-hidden="true" />
-                    <span class="hidden sm:inline">
+                        <FileText class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                        {{ t('game.downloadPgn') }}
+                    </button>
+                    <button
+                        type="button"
+                        role="menuitem"
+                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                        @click="closeGameMenu(); downloadFen()"
+                    >
+                        <FileCode class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                        {{ t('game.downloadFen') }}
+                    </button>
+                    <button
+                        type="button"
+                        role="menuitem"
+                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                        @click="closeGameMenu(); downloadJson()"
+                    >
+                        <FileJson class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                        {{ t('game.downloadJson') }}
+                    </button>
+
+                    <div class="my-1 border-t border-[var(--line)]"></div>
+
+                    <button
+                        type="button"
+                        role="menuitem"
+                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                        @click="closeGameMenu(); flipBoard()"
+                    >
+                        <FlipVertical2 class="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+                        {{ t('game.flipBoard') }}
+                    </button>
+                    <button
+                        v-if="analysisPanelVisible"
+                        type="button"
+                        role="menuitem"
+                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ok)] transition hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+                        :disabled="hintLoading || isGameOver"
+                        @click="closeGameMenu(); requestHint()"
+                    >
+                        <LoaderCircle v-if="hintLoading" class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        <Lightbulb v-else class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        {{ hintButtonLabel }}
+                    </button>
+                    <button
+                        v-if="canEndGame"
+                        type="button"
+                        role="menuitem"
+                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-40"
+                        :disabled="drawOffering || engineThinking"
+                        @click="closeGameMenu(); offerDraw()"
+                    >
+                        <Handshake class="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" aria-hidden="true" />
                         {{ drawOffering ? t('game.drawOfferSending') : t('game.drawOffer') }}
-                    </span>
-                </button>
-                <button
-                    v-if="canEndGame"
-                    type="button"
-                    class="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/5 px-2.5 py-1.5 text-xs font-medium text-[var(--warn)] transition hover:bg-amber-500/15 disabled:cursor-not-allowed disabled:opacity-40 sm:px-3"
-                    :disabled="drawOffering"
-                    :aria-label="t('game.resign')"
-                    :title="t('game.resign')"
-                    @click="resignGame"
-                >
-                    <Flag class="h-3.5 w-3.5" aria-hidden="true" />
-                    <span class="hidden sm:inline">{{ t('game.resign') }}</span>
-                </button>
-                <button
-                    v-if="!isPuzzle"
-                    type="button"
-                    class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40 sm:px-3"
-                    :disabled="!moves.length || engineThinking"
-                    :aria-label="t('game.undo')"
-                    :title="t('game.undo')"
-                    @click="undoMove"
-                >
-                    <Undo2 class="h-3.5 w-3.5" aria-hidden="true" />
-                    <span class="hidden sm:inline">{{ t('game.undo') }}</span>
-                </button>
-                <button
-                    v-if="!isPuzzle"
-                    type="button"
-                    class="inline-flex items-center gap-1.5 rounded-lg border border-red-500/20 bg-red-500/5 px-2.5 py-1.5 text-xs font-medium text-[var(--danger)] transition hover:bg-red-500/15 sm:px-3"
-                    :aria-label="t('game.delete')"
-                    :title="t('game.delete')"
-                    @click="deleteGame"
-                >
-                    <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
-                    <span class="hidden sm:inline">{{ t('game.delete') }}</span>
-                </button>
+                    </button>
+                    <button
+                        v-if="canEndGame"
+                        type="button"
+                        role="menuitem"
+                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--warn)] transition hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+                        :disabled="drawOffering"
+                        @click="closeGameMenu(); resignGame()"
+                    >
+                        <Flag class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        {{ t('game.resign') }}
+                    </button>
+                    <button
+                        v-if="!isPuzzle"
+                        type="button"
+                        role="menuitem"
+                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-40"
+                        :disabled="!moves.length || engineThinking"
+                        @click="closeGameMenu(); undoMove()"
+                    >
+                        <Undo2 class="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+                        {{ t('game.undo') }}
+                    </button>
+
+                    <div v-if="!isPuzzle" class="my-1 border-t border-[var(--line)]"></div>
+
+                    <button
+                        v-if="!isPuzzle"
+                        type="button"
+                        role="menuitem"
+                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--danger)] transition hover:bg-red-500/10"
+                        @click="closeGameMenu(); deleteGame()"
+                    >
+                        <Trash2 class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        {{ t('game.delete') }}
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -2280,7 +2495,7 @@ async function deleteGame() {
                     :class="
                         mobileReviewMode
                             ? 'game-board-shell-review'
-                            : hideMobileGameHeader
+                            : compactMobileGameHeader
                               ? 'game-board-shell-compact'
                               : ''
                     "
@@ -2319,19 +2534,26 @@ async function deleteGame() {
                     <PlayerBar :player="bottomPlayer" />
                 </div>
 
+                <div v-if="!mobileReviewMode && moves.length" class="mt-2 lg:hidden">
+                    <MobileMovesStrip
+                        :moves="moves"
+                        :review-analysis="reviewAnalysisForMoves"
+                        :start-number="startMoveNumber"
+                        :view-index="viewIndex"
+                        :disabled="isPuzzle && puzzleState.status !== 'solved'"
+                        @select="goToView"
+                    />
+                </div>
+
                 <div v-if="mobileReviewMode && reviewAnalysis" class="mt-2 lg:hidden">
                     <MobileReviewStrip
                         :analysis="reviewAnalysis"
                         :current-ply="viewIndex"
                         :key-ply="reviewKeyPly"
-                        :playing="reviewPlaying"
                         :speed="reviewSpeed"
                         @select="selectReviewMove"
                         @prev="stepMobileReview(-1)"
                         @next="stepMobileReview(1)"
-                        @play="startReviewPlayback"
-                        @pause="pauseReviewPlayback"
-                        @continue="continueReviewPlayback"
                         @change-speed="setReviewSpeed"
                     />
                 </div>
@@ -2340,7 +2562,7 @@ async function deleteGame() {
                     :class="[
                         'mt-3 space-y-3 lg:block',
                         mobileSheet === 'moves'
-                            ? 'fixed inset-x-0 bottom-[calc(3.9rem+env(safe-area-inset-bottom))] z-40 max-h-[55dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:static lg:z-auto lg:bottom-auto lg:max-h-none lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none'
+                            ? 'fixed inset-x-0 bottom-[calc(4.15rem+env(safe-area-inset-bottom))] z-40 max-h-[55dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:static lg:z-auto lg:bottom-auto lg:max-h-none lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none'
                             : 'hidden',
                     ]"
                 >
@@ -2362,37 +2584,19 @@ async function deleteGame() {
                     <MovesPanel
                         v-if="moves.length"
                         :moves="moves"
+                        :review-analysis="reviewAnalysisForMoves"
+                        :review-playing="reviewPlaying"
+                        :review-key-ply="reviewKeyPly"
+                        :review-speed="reviewSpeed"
                         :start-number="startMoveNumber"
                         :view-index="viewIndex"
                         :disabled="isPuzzle && puzzleState.status !== 'solved'"
                         @select="goToView"
+                        @review-play="startReviewPlayback"
+                        @review-pause="pauseReviewPlayback"
+                        @review-continue="continueReviewPlayback"
+                        @change-speed="setReviewSpeed"
                     />
-
-                    <div
-                        v-if="isViewingHistory && !isPuzzle"
-                        class="hidden flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--warn)] lg:flex"
-                    >
-                        <span>
-                            {{ t('game.historyBanner', { index: viewIndex, total: moves.length }) }}
-                        </span>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button
-                                v-if="activeLineId !== 'main'"
-                                type="button"
-                                class="rounded-lg bg-amber-500/20 px-2.5 py-1 font-semibold text-[var(--warn)] ring-1 ring-inset ring-amber-400/40 transition hover:bg-amber-500/30"
-                                @click="switchLine('main')"
-                            >
-                                {{ t('game.backToMainLine') }}
-                            </button>
-                            <button
-                                type="button"
-                                class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1 font-medium text-[var(--ink-soft)] transition hover:bg-[var(--surface-hover)]"
-                                @click="goLast"
-                            >
-                                {{ t('game.backToEnd') }}
-                            </button>
-                        </div>
-                    </div>
 
                     <VariationsPanel
                         :variations="variations"
@@ -2406,14 +2610,15 @@ async function deleteGame() {
             <aside
                 :class="[
                     'min-w-0 flex-col gap-4',
-                    mobileSheet === 'analysis' || mobileSheet === 'tutor'
-                        ? 'fixed inset-x-0 bottom-[calc(3.9rem+env(safe-area-inset-bottom))] z-40 flex max-h-[55dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:static lg:z-auto lg:bottom-auto lg:max-h-none lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:flex'
+                    mobileSheet === 'coach'
+                        ? 'fixed inset-x-0 bottom-[calc(4.15rem+env(safe-area-inset-bottom))] z-40 flex max-h-[55dvh] flex-col overflow-hidden rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:static lg:z-auto lg:bottom-auto lg:max-h-none lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:flex'
                         : 'hidden lg:flex',
+                    !mobileSheet ? 'lg:sticky lg:top-20 lg:self-start' : '',
                 ]"
             >
                 <div class="mb-2 flex items-center justify-between gap-2 lg:hidden">
                     <span class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-                        {{ mobileSheet === 'analysis' ? t('game.analysisTitle') : t('game.tutorTitle') }}
+                        {{ t('game.coachTitle') }}
                     </span>
                     <button
                         type="button"
@@ -2426,113 +2631,43 @@ async function deleteGame() {
                     </button>
                 </div>
 
-                <div
-                    v-if="analysisPanelVisible"
-                    :class="mobileSheet === 'analysis' ? 'block space-y-3' : 'hidden lg:block space-y-3'"
-                >
-                    <div
-                        v-if="canReviewGame"
-                        class="grid grid-cols-2 gap-1 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] p-1"
-                        role="group"
-                        :aria-label="t('game.analysisTitle')"
-                    >
-                        <button
-                            type="button"
-                            class="inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-xs font-semibold transition"
-                            :class="
-                                analysisView === 'position'
-                                    ? 'bg-[var(--surface)] text-[var(--ink-strong)] ring-1 ring-inset ring-[var(--line)]'
-                                    : 'text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
-                            "
-                            :aria-pressed="analysisView === 'position'"
-                            @click="analysisView = 'position'"
-                        >
-                            {{ t('gameAnalysis.positionTab') }}
-                        </button>
-                        <button
-                            type="button"
-                            class="inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-xs font-semibold transition"
-                            :class="
-                                analysisView === 'game'
-                                    ? 'bg-[var(--surface)] text-[var(--ink-strong)] ring-1 ring-inset ring-[var(--line)]'
-                                    : 'text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
-                            "
-                            :aria-pressed="analysisView === 'game'"
-                            @click="analysisView = 'game'"
-                        >
-                            {{ t('gameAnalysis.gameTab') }}
-                        </button>
-                    </div>
-
-                    <AnalysisPanel
-                        v-if="!canReviewGame || analysisView === 'position'"
-                        :analysis="analysis"
-                        :analyzing="analyzing"
-                        :eval-white="evalWhite"
-                        :eval-turn="evalTurn"
-                        :eval-label="evalLabel"
-                        :eval-text-class="evalTextClass"
-                        :candidate-lines="candidateLines"
-                        :has-candidate-arrows="candidateArrows.length > 0"
-                        :show-candidate-arrows="showCandidateArrows"
-                        :hint="hint"
-                        :hint-loading="hintLoading"
-                        :hint-button-label="hintButtonLabel"
-                        :is-game-over="isGameOver"
-                        :banner="banner"
-                        :turn-label="turnLabel"
-                        @toggle-arrows="toggleCandidateArrows"
-                        @manual-analyze="manualAnalyze"
-                        @request-hint="requestHint"
-                    />
-
-                    <template v-else>
-                        <ReviewPlayer
-                            v-if="reviewAnalysis"
-                            class="hidden lg:block"
-                            :analysis="reviewAnalysis"
-                            :current-ply="viewIndex"
-                            :key-ply="reviewKeyPly"
-                            :playing="reviewPlaying"
-                            :speed="reviewSpeed"
-                            @play="startReviewPlayback"
-                            @pause="pauseReviewPlayback"
-                            @continue="continueReviewPlayback"
-                            @stop="stopReviewPlayback()"
-                            @change-speed="setReviewSpeed"
-                        />
-
-                        <GameAnalysisPanel
-                            ref="gameAnalysisPanel"
-                            :game-id="game.id"
-                            :moves-count="mainMoves.length"
-                            :llm-available="llmAvailable"
-                            @select-move="selectReviewMove"
-                            @analysis-change="onReviewAnalysisChange"
-                            @analyzing-change="gameAnalysisAnalyzing = $event"
-                        />
-
-                        <button
-                            v-if="reviewAnalysis"
-                            type="button"
-                            class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400 lg:hidden"
-                            @click="startMobileReview"
-                        >
-                            <Play class="h-4 w-4" aria-hidden="true" />
-                            {{ t('gameAnalysis.reviewOnBoard') }}
-                        </button>
-                    </template>
-                </div>
-
-                <TutorPanel
-                    ref="tutorPanel"
-                    :class="mobileSheet === 'tutor' ? 'flex' : 'hidden lg:flex'"
+                <CoachPanel
+                    ref="coachPanel"
+                    :class="mobileSheet === 'coach' ? 'flex' : 'hidden lg:flex'"
+                    :analysis-panel-visible="analysisPanelVisible"
+                    :hint-loading="hintLoading"
+                    :hint-button-label="hintButtonLabel"
+                    :move-index-for-fen="chatMoveIndexForFen"
+                    :hint="hint"
+                    :analysis="analysis"
+                    :analyzing="analyzing"
+                    :eval-white="evalWhite"
+                    :eval-turn="evalTurn"
+                    :eval-label="evalLabel"
+                    :eval-text-class="evalTextClass"
+                    :candidate-lines="candidateLines"
+                    :has-candidate-arrows="candidateArrows.length > 0"
+                    :show-candidate-arrows="showCandidateArrows"
+                    :is-game-over="isGameOver"
+                    :banner="banner"
+                    :turn-label="turnLabel"
+                    :can-review-game="canReviewGame"
+                    :game-id="game.id"
+                    :moves-count="mainMoves.length"
+                    :review-analysis="reviewAnalysis"
                     :llm-available="llmAvailable"
                     :feedback-enabled="feedbackEnabled"
                     :feed="feed"
                     :chat-input="chatInput"
                     :chat-loading="chatLoading"
                     :active-feedback-id="activeFeedbackId"
+                    @toggle-card-arrows="toggleAnalysisCardArrows"
+                    @manual-analyze="manualAnalyze"
+                    @request-hint="requestHint"
+                    @analysis-change="onReviewAnalysisChange"
+                    @analyzing-change="gameAnalysisAnalyzing = $event"
+                    @review-mobile="startMobileReview"
+                    @jump-to-fen="jumpToChatMove"
                     @toggle-feedback="toggleFeedback"
                     @quick-ask="quickAsk"
                     @send="sendChat"
@@ -2551,13 +2686,13 @@ async function deleteGame() {
 
         <div
             v-if="mobileSheet === 'game'"
-            class="fixed inset-x-0 bottom-[calc(3.9rem+env(safe-area-inset-bottom))] z-40 max-h-[55dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:hidden"
+            class="fixed inset-x-0 bottom-[calc(4.15rem+env(safe-area-inset-bottom))] z-40 max-h-[55dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:hidden"
             role="menu"
-            :aria-label="t('game.gameMenu')"
+            :aria-label="t('game.options')"
         >
             <div class="mb-2 flex items-center justify-between gap-2">
                 <span class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-                    {{ t('game.gameMenu') }}
+                    {{ t('game.options') }}
                 </span>
                 <button
                     type="button"
@@ -2622,44 +2757,11 @@ async function deleteGame() {
                     v-if="!isPuzzle"
                     type="button"
                     role="menuitem"
-                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-40"
-                    :disabled="!moves.length || engineThinking"
-                    @click="mobileSheet = null; undoMove()"
-                >
-                    <Undo2 class="h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden="true" />
-                    {{ t('game.undo') }}
-                </button>
-                <button
-                    v-if="!isPuzzle"
-                    type="button"
-                    role="menuitem"
                     class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
                     @click="mobileSheet = null; startTitleEdit()"
                 >
                     <Pencil class="h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden="true" />
                     {{ t('game.editTitle') }}
-                </button>
-                <button
-                    v-if="canEndGame"
-                    type="button"
-                    role="menuitem"
-                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-40"
-                    :disabled="drawOffering || engineThinking"
-                    @click="mobileSheet = null; offerDraw()"
-                >
-                    <Handshake class="h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden="true" />
-                    {{ drawOffering ? t('game.drawOfferSending') : t('game.drawOffer') }}
-                </button>
-                <button
-                    v-if="canEndGame"
-                    type="button"
-                    role="menuitem"
-                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--warn)] transition hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-40"
-                    :disabled="drawOffering"
-                    @click="mobileSheet = null; resignGame()"
-                >
-                    <Flag class="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {{ t('game.resign') }}
                 </button>
                 <button
                     v-if="!isPuzzle"
@@ -2675,12 +2777,79 @@ async function deleteGame() {
         </div>
 
         <div
+            v-if="mobileSheet === 'abort'"
+            class="fixed inset-x-0 bottom-[calc(4.15rem+env(safe-area-inset-bottom))] z-40 max-h-[55dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:hidden"
+            role="menu"
+            :aria-label="t('game.abort')"
+        >
+            <div class="mb-2 flex items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                    {{ t('game.abort') }}
+                </span>
+                <button
+                    type="button"
+                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
+                    :aria-label="t('common.close')"
+                    :title="t('common.close')"
+                    @click="mobileSheet = null"
+                >
+                    <X class="h-4 w-4" aria-hidden="true" />
+                </button>
+            </div>
+            <div v-if="canEndGame" class="space-y-1">
+                <button
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-40"
+                    :disabled="drawOffering || engineThinking"
+                    @click="mobileSheet = null; offerDraw()"
+                >
+                    <Handshake class="h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+                    {{ drawOffering ? t('game.drawOfferSending') : t('game.drawOffer') }}
+                </button>
+                <button
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--warn)] transition hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+                    :disabled="drawOffering"
+                    @click="mobileSheet = null; resignGame()"
+                >
+                    <Flag class="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {{ t('game.resign') }}
+                </button>
+            </div>
+            <p v-else class="px-2 py-2 text-xs text-[var(--muted)]">
+                {{ t('game.abortUnavailable') }}
+            </p>
+        </div>
+
+        <div
             class="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--line)] bg-[var(--surface)]/95 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 shadow-2xl backdrop-blur lg:hidden"
         >
-            <GameMobileTabs
-                :active="mobileSheet"
-                :can-analyze="analysisPanelVisible"
-                @select="toggleMobileSheet"
+            <ReviewActionBar
+                v-if="mobileReviewMode && reviewAnalysis"
+                :llm-available="llmAvailable"
+                :best-active="reviewBestArrow"
+                :playing="reviewPlaying"
+                :key-ply="reviewKeyPly"
+                @explain="explainReviewMove"
+                @best="toggleReviewBestMove"
+                @techniques="askReviewTechniques"
+                @next="reviewNextAction"
+            />
+            <GameActionBar
+                v-else
+                :options-active="mobileSheet === 'game'"
+                :abort-active="mobileSheet === 'abort'"
+                :abort-disabled="!canEndGame"
+                :hint-active="Boolean(hint)"
+                :hint-disabled="hintLoading || isGameOver || !analysisPanelVisible"
+                :hint-loading="hintLoading"
+                :undo-disabled="isPuzzle || !moves.length || engineThinking"
+                @options="toggleMobileSheet('game')"
+                @abort="toggleMobileSheet('abort')"
+                @hint="handleMobileHint"
+                @undo="undoMove"
             />
         </div>
 

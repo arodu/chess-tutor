@@ -161,18 +161,18 @@ samp,
 
 @media (max-width: 1023px) {
     .game-board-shell {
-        max-width: min(100%, calc(100vh - 22rem)) !important;
-        max-width: min(100%, calc(100dvh - 22rem)) !important;
+        max-width: min(100%, calc(100vh - 24.5rem)) !important;
+        max-width: min(100%, calc(100dvh - 24.5rem)) !important;
     }
 
     .game-board-shell-compact {
-        max-width: min(100%, calc(100vh - 16rem)) !important;
-        max-width: min(100%, calc(100dvh - 16rem)) !important;
+        max-width: min(100%, calc(100vh - 21.5rem)) !important;
+        max-width: min(100%, calc(100dvh - 21.5rem)) !important;
     }
 
     .game-board-shell-review {
-        max-width: min(100%, calc(100vh - 24rem)) !important;
-        max-width: min(100%, calc(100dvh - 24rem)) !important;
+        max-width: min(100%, calc(100vh - 26rem)) !important;
+        max-width: min(100%, calc(100dvh - 26rem)) !important;
     }
 }
 

@@ -1,14 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import {
-    ChevronLeft,
-    ChevronRight,
-    Pause,
-    Play,
-    RotateCcw,
-    SkipForward,
-} from '@lucide/vue';
+import { ChevronLeft, ChevronRight } from '@lucide/vue';
 import {
     CLASSIFICATION_ARROW_COLORS,
     CLASSIFICATION_MARKS,
@@ -19,19 +12,10 @@ const props = defineProps({
     analysis: { type: Object, default: null },
     currentPly: { type: Number, default: 0 },
     keyPly: { type: Number, default: null },
-    playing: { type: Boolean, default: false },
     speed: { type: Number, default: 1500 },
 });
 
-const emit = defineEmits([
-    'select',
-    'prev',
-    'next',
-    'play',
-    'pause',
-    'continue',
-    'change-speed',
-]);
+const emit = defineEmits(['select', 'prev', 'next', 'change-speed']);
 const { t, locale } = useI18n();
 const listEl = ref(null);
 
@@ -134,51 +118,19 @@ onMounted(scrollActiveIntoView);
             </button>
         </div>
 
-        <div class="mt-1.5 flex items-center justify-between gap-2 px-0.5">
-            <div class="flex items-center gap-1.5">
-                <button
-                    v-if="keyPly !== null"
-                    type="button"
-                    class="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-[var(--ok)] transition hover:bg-emerald-500/25"
-                    @click="emit('continue')"
-                >
-                    <SkipForward class="h-3 w-3" aria-hidden="true" />
-                    {{ t('gameAnalysis.continue') }}
-                </button>
-                <button
-                    v-else-if="playing"
-                    type="button"
-                    class="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
-                    @click="emit('pause')"
-                >
-                    <Pause class="h-3 w-3" aria-hidden="true" />
-                    {{ t('gameAnalysis.pause') }}
-                </button>
-                <button
-                    v-else
-                    type="button"
-                    class="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
-                    @click="emit('play')"
-                >
-                    <RotateCcw v-if="atEnd" class="h-3 w-3" aria-hidden="true" />
-                    <Play v-else class="h-3 w-3" aria-hidden="true" />
-                    {{ atEnd ? t('gameAnalysis.restart') : t('gameAnalysis.play') }}
-                </button>
-            </div>
-            <div class="flex items-center gap-2 text-[10px] text-[var(--muted)]">
-                <span class="tabular-nums">{{ progressPly }}/{{ total }}</span>
-                <label class="sr-only" for="mobile-review-speed">{{ t('gameAnalysis.speed') }}</label>
-                <select
-                    id="mobile-review-speed"
-                    :value="speed"
-                    class="rounded-md border border-[var(--line)] bg-[var(--surface-inset)] px-1 py-0.5 text-[10px] text-[var(--ink-soft)] focus:border-sky-500/60 focus:outline-none"
-                    @change="emit('change-speed', Number($event.target.value))"
-                >
-                    <option :value="2200">{{ t('gameAnalysis.speedSlow') }}</option>
-                    <option :value="1500">{{ t('gameAnalysis.speedNormal') }}</option>
-                    <option :value="800">{{ t('gameAnalysis.speedFast') }}</option>
-                </select>
-            </div>
+        <div class="mt-1.5 flex items-center justify-end gap-2 px-0.5 text-[10px] text-[var(--muted)]">
+            <span class="tabular-nums">{{ progressPly }}/{{ total }}</span>
+            <label class="sr-only" for="mobile-review-speed">{{ t('gameAnalysis.speed') }}</label>
+            <select
+                id="mobile-review-speed"
+                :value="speed"
+                class="rounded-md border border-[var(--line)] bg-[var(--surface-inset)] px-1 py-0.5 text-[10px] text-[var(--ink-soft)] focus:border-sky-500/60 focus:outline-none"
+                @change="emit('change-speed', Number($event.target.value))"
+            >
+                <option :value="2200">{{ t('gameAnalysis.speedSlow') }}</option>
+                <option :value="1500">{{ t('gameAnalysis.speedNormal') }}</option>
+                <option :value="800">{{ t('gameAnalysis.speedFast') }}</option>
+            </select>
         </div>
     </div>
 </template>
