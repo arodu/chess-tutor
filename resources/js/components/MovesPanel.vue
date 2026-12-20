@@ -7,7 +7,10 @@ import {
     ChevronsLeft,
     ChevronsRight,
     GalleryHorizontal,
+    Pause,
+    Play,
     Rows3,
+    SkipForward,
     Table2,
 } from '@lucide/vue';
 import {
@@ -16,15 +19,20 @@ import {
     formatEval,
     localizedSan,
 } from '../chessUtils';
+import { reviewMoveComment } from '../reviewComment';
 
 const props = defineProps({
     moves: { type: Array, default: () => [] },
+    reviewAnalysis: { type: Object, default: null },
+    reviewPlaying: { type: Boolean, default: false },
+    reviewKeyPly: { type: Number, default: null },
+    reviewSpeed: { type: Number, default: 1500 },
     startNumber: { type: Number, default: 1 },
     viewIndex: { type: Number, default: 0 },
     disabled: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['select']);
+const emit = defineEmits(['select', 'review-play', 'review-pause', 'review-continue', 'change-speed']);
 
 const { t, locale } = useI18n();
 const movesView = ref('single');
@@ -82,8 +90,77 @@ function moveSquaresLabel(move) {
     return move?.uci || '—';
 }
 
-function moveEvalLabel(move) {
-    const value = move?.evaluation?.eval_after_white;
+const keyMomentPlies = computed(
+    () =>
+        new Set(
+            (props.reviewAnalysis?.key_moments || [])
+                .map((moment) => Number(moment?.ply))
+                .filter((ply) => Number.isFinite(ply)),
+        ),
+);
+
+function reviewMoveAt(index) {
+    return props.reviewAnalysis?.moves?.[index] || null;
+}
+
+function classificationFor(move, index) {
+    return move?.evaluation?.classification || reviewMoveAt(index)?.classification || null;
+}
+
+function evalValueFor(move, index) {
+    return move?.evaluation?.eval_after_white ?? reviewMoveAt(index)?.eval_after_white ?? null;
+}
+
+function isKeyMoment(index) {
+    return keyMomentPlies.value.has(index + 1);
+}
+
+function bestAlternativeFor(move, index) {
+    const best = reviewMoveAt(index)?.best_move || move?.evaluation?.best_move;
+    if (!best?.san) return null;
+    if (best.san === move?.san) return null;
+    if (best.uci && move?.uci && best.uci === move.uci) return null;
+    return formatSan(best.san);
+}
+
+function moveTitle(move, index) {
+    const base = move?.description || formatSan(move?.san);
+    const parts = [];
+    if (isKeyMoment(index)) parts.push(t('gameAnalysis.keyMomentBadge'));
+    if (bestAlternativeFor(move, index)) {
+        parts.push(`${t('game.bestMove')} ${bestAlternativeFor(move, index)}`);
+    }
+    parts.push(base);
+    return parts.join(' · ');
+}
+
+const hasReviewPlayback = computed(
+    () => Boolean(props.reviewAnalysis?.moves?.length) && !props.disabled,
+);
+const reviewPlayingTotal = computed(() => props.reviewAnalysis?.moves?.length || props.moves.length);
+const reviewAtEnd = computed(
+    () => reviewPlayingTotal.value > 0 && props.viewIndex >= reviewPlayingTotal.value,
+);
+const reviewButtonLabel = computed(() => {
+    if (props.reviewKeyPly !== null) return t('gameAnalysis.continue');
+    if (props.reviewPlaying) return t('gameAnalysis.pause');
+    return reviewAtEnd.value ? t('gameAnalysis.restart') : t('gameAnalysis.play');
+});
+
+function toggleReviewPlayback() {
+    if (props.reviewKeyPly !== null) emit('review-continue');
+    else if (props.reviewPlaying) emit('review-pause');
+    else emit('review-play');
+}
+
+const keyMove = computed(() => {
+    if (props.reviewKeyPly === null || props.reviewKeyPly === undefined) return null;
+    return props.reviewAnalysis?.moves?.[props.reviewKeyPly - 1] || null;
+});
+const keyMoveComment = computed(() => reviewMoveComment(keyMove.value, t, locale.value));
+
+function moveEvalLabel(move, index) {
+    const value = evalValueFor(move, index);
     return value ? formatEval(value, 'w') : '—';
 }
 
@@ -159,7 +236,35 @@ onMounted(scrollActiveMoveIntoView);
                     </button>
                 </div>
             </div>
-            <div class="flex items-center gap-1">
+            <div class="flex flex-wrap items-center gap-1">
+                <label
+                    v-if="hasReviewPlayback"
+                    class="mr-0.5 flex items-center gap-1 text-[10px] text-[var(--muted)]"
+                >
+                    <span class="hidden sm:inline">{{ t('gameAnalysis.speed') }}</span>
+                    <select
+                        :value="reviewSpeed"
+                        :aria-label="t('gameAnalysis.speed')"
+                        class="rounded-md border border-[var(--line)] bg-[var(--surface-inset)] px-1.5 py-0.5 text-[10px] text-[var(--ink-soft)] focus:border-sky-500/60 focus:outline-none"
+                        @change="emit('change-speed', Number($event.target.value))"
+                    >
+                        <option :value="2200">{{ t('gameAnalysis.speedSlow') }}</option>
+                        <option :value="1500">{{ t('gameAnalysis.speedNormal') }}</option>
+                        <option :value="800">{{ t('gameAnalysis.speedFast') }}</option>
+                    </select>
+                </label>
+                <button
+                    v-if="hasReviewPlayback"
+                    type="button"
+                    :title="reviewButtonLabel"
+                    :aria-label="reviewButtonLabel"
+                    class="mr-0.5 flex h-6 w-6 items-center justify-center rounded-md border border-sky-500/35 bg-sky-500/15 text-[var(--accent)] transition hover:bg-sky-500/25"
+                    @click="toggleReviewPlayback"
+                >
+                    <SkipForward v-if="reviewKeyPly !== null" class="h-3.5 w-3.5" aria-hidden="true" />
+                    <Pause v-else-if="reviewPlaying" class="h-3.5 w-3.5" aria-hidden="true" />
+                    <Play v-else class="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
                 <button
                     type="button"
                     :title="t('game.goStart')"
@@ -207,6 +312,16 @@ onMounted(scrollActiveMoveIntoView);
         </div>
 
         <div
+            v-if="keyMove"
+            class="mb-2 rounded-lg border border-[var(--line-soft)] bg-[var(--surface-inset)] px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--ink-soft)]"
+        >
+            <span class="font-mono font-semibold text-[var(--ink-strong)]">
+                {{ formatSan(keyMove.san) }}
+            </span>
+            · {{ keyMoveComment }}
+        </div>
+
+        <div
             v-if="movesView !== 'table'"
             ref="movesListEl"
             class="thin-scroll font-mono text-xs text-[var(--ink-muted)]"
@@ -224,17 +339,32 @@ onMounted(scrollActiveMoveIntoView);
                     :disabled="disabled"
                     :data-active-move="viewIndex - 1 === pair.w.index ? 'true' : undefined"
                     class="ml-1 rounded px-1 py-0.5 transition hover:bg-[var(--surface-hover)]"
-                    :class="viewIndex - 1 === pair.w.index ? 'bg-sky-500/25 text-[var(--accent)]' : ''"
-                    :title="pair.w.move.description || formatSan(pair.w.move.san)"
+                    :class="[
+                        viewIndex - 1 === pair.w.index
+                            ? 'bg-sky-500/25 text-[var(--accent)]'
+                            : isKeyMoment(pair.w.index)
+                              ? 'bg-amber-500/10'
+                              : '',
+                    ]"
+                    :title="moveTitle(pair.w.move, pair.w.index)"
                     @click="select(pair.w.index + 1)"
                 >
                     {{ formatSan(pair.w.move.san) }}
                     <span
-                        v-if="pair.w.move.evaluation"
+                        v-if="classificationFor(pair.w.move, pair.w.index)"
                         class="ml-0.5 font-bold"
-                        :style="{ color: classArrowColor(pair.w.move.evaluation.classification) }"
-                        :title="classificationLabel(pair.w.move.evaluation.classification)"
-                    >{{ classMark(pair.w.move.evaluation.classification) }}</span>
+                        :style="{
+                            color: classArrowColor(
+                                classificationFor(pair.w.move, pair.w.index),
+                            ),
+                        }"
+                        :title="classificationLabel(classificationFor(pair.w.move, pair.w.index))"
+                    >{{ classMark(classificationFor(pair.w.move, pair.w.index)) }}</span>
+                    <span
+                        v-if="isKeyMoment(pair.w.index)"
+                        class="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-400 align-middle"
+                        aria-hidden="true"
+                    ></span>
                 </button>
                 <button
                     v-if="pair.b"
@@ -242,17 +372,32 @@ onMounted(scrollActiveMoveIntoView);
                     :disabled="disabled"
                     :data-active-move="viewIndex - 1 === pair.b.index ? 'true' : undefined"
                     class="ml-1 rounded px-1 py-0.5 transition hover:bg-[var(--surface-hover)]"
-                    :class="viewIndex - 1 === pair.b.index ? 'bg-sky-500/25 text-[var(--accent)]' : ''"
-                    :title="pair.b.move.description || formatSan(pair.b.move.san)"
+                    :class="[
+                        viewIndex - 1 === pair.b.index
+                            ? 'bg-sky-500/25 text-[var(--accent)]'
+                            : isKeyMoment(pair.b.index)
+                              ? 'bg-amber-500/10'
+                              : '',
+                    ]"
+                    :title="moveTitle(pair.b.move, pair.b.index)"
                     @click="select(pair.b.index + 1)"
                 >
                     {{ formatSan(pair.b.move.san) }}
                     <span
-                        v-if="pair.b.move.evaluation"
+                        v-if="classificationFor(pair.b.move, pair.b.index)"
                         class="ml-0.5 font-bold"
-                        :style="{ color: classArrowColor(pair.b.move.evaluation.classification) }"
-                        :title="classificationLabel(pair.b.move.evaluation.classification)"
-                    >{{ classMark(pair.b.move.evaluation.classification) }}</span>
+                        :style="{
+                            color: classArrowColor(
+                                classificationFor(pair.b.move, pair.b.index),
+                            ),
+                        }"
+                        :title="classificationLabel(classificationFor(pair.b.move, pair.b.index))"
+                    >{{ classMark(classificationFor(pair.b.move, pair.b.index)) }}</span>
+                    <span
+                        v-if="isKeyMoment(pair.b.index)"
+                        class="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-400 align-middle"
+                        aria-hidden="true"
+                    ></span>
                 </button>
             </span>
         </div>
@@ -296,12 +441,11 @@ onMounted(scrollActiveMoveIntoView);
                                 :class="
                                     viewIndex - 1 === pair[side].index
                                         ? 'bg-sky-500/15 ring-1 ring-inset ring-sky-500/30'
-                                        : ''
+                                        : isKeyMoment(pair[side].index)
+                                          ? 'bg-amber-500/5'
+                                          : ''
                                 "
-                                :title="
-                                    pair[side].move.description ||
-                                    formatSan(pair[side].move.san)
-                                "
+                                :title="moveTitle(pair[side].move, pair[side].index)"
                                 @click="select(pair[side].index + 1)"
                             >
                                 <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -316,26 +460,32 @@ onMounted(scrollActiveMoveIntoView);
                                         {{ formatSan(pair[side].move.san) }}
                                     </span>
                                     <span
-                                        v-if="pair[side].move.evaluation"
+                                        v-if="classificationFor(pair[side].move, pair[side].index)"
                                         class="text-[10px] font-semibold"
                                         :style="{
                                             color: classArrowColor(
-                                                pair[side].move.evaluation.classification,
+                                                classificationFor(pair[side].move, pair[side].index),
                                             ),
                                         }"
                                     >
-                                        {{ classMark(pair[side].move.evaluation.classification) }}
+                                        {{ classMark(classificationFor(pair[side].move, pair[side].index)) }}
                                         {{
                                             classificationLabel(
-                                                pair[side].move.evaluation.classification,
+                                                classificationFor(pair[side].move, pair[side].index),
                                             )
                                         }}
                                     </span>
                                     <span
-                                        v-if="pair[side].move.evaluation"
+                                        v-if="isKeyMoment(pair[side].index)"
+                                        class="rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--warn)] ring-1 ring-inset ring-amber-500/25"
+                                    >
+                                        {{ t('gameAnalysis.keyMomentBadge') }}
+                                    </span>
+                                    <span
+                                        v-if="evalValueFor(pair[side].move, pair[side].index)"
                                         class="ml-auto text-[10px] tabular-nums text-[var(--muted)]"
                                     >
-                                        {{ moveEvalLabel(pair[side].move) }}
+                                        {{ moveEvalLabel(pair[side].move, pair[side].index) }}
                                     </span>
                                 </span>
                                 <span
@@ -343,6 +493,15 @@ onMounted(scrollActiveMoveIntoView);
                                     class="mt-0.5 block truncate font-sans text-[11px] text-[var(--muted)]"
                                 >
                                     {{ pair[side].move.description }}
+                                </span>
+                                <span
+                                    v-if="bestAlternativeFor(pair[side].move, pair[side].index)"
+                                    class="mt-0.5 block truncate font-sans text-[10px] text-[var(--muted)]"
+                                >
+                                    {{ t('game.bestMove') }}
+                                    <span class="font-semibold text-[var(--ink-soft)]">
+                                        {{ bestAlternativeFor(pair[side].move, pair[side].index) }}
+                                    </span>
                                 </span>
                                 <span
                                     v-if="pair[side].move.from && pair[side].move.to"

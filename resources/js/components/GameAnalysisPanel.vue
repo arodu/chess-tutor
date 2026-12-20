@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { LoaderCircle, Sparkles } from '@lucide/vue';
 import { api } from '../api';
-import { CLASSIFICATION_STYLES, formatEval, localizedSan } from '../chessUtils';
+import { CLASSIFICATION_STYLES } from '../chessUtils';
 
 const props = defineProps({
     gameId: { type: [Number, String], required: true },
@@ -11,8 +11,8 @@ const props = defineProps({
     llmAvailable: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['select-move', 'analysis-change', 'analyzing-change']);
-const { t, locale } = useI18n();
+const emit = defineEmits(['analysis-change', 'analyzing-change']);
+const { t } = useI18n();
 const loadingCache = ref(true);
 const analyzing = ref(false);
 const analysis = ref(null);
@@ -45,14 +45,6 @@ function countEntries(counts) {
 
 function accuracyText(value) {
     return value === null || value === undefined ? '—' : `${value}%`;
-}
-
-function formatMomentEval(value) {
-    return value ? formatEval(value, 'w') : '—';
-}
-
-function formatSan(san) {
-    return localizedSan(san, locale.value);
 }
 
 function matchesCurrentGame(candidate) {
@@ -170,13 +162,7 @@ watch(
             </div>
 
             <div v-if="!analysis" class="mt-2">
-                <p class="text-xs leading-relaxed text-[var(--muted)]">
-                    {{ t('gameAnalysis.intro') }}
-                </p>
-                <p v-if="!llmAvailable" class="mt-1 text-[11px] leading-snug text-[var(--muted-2)]">
-                    {{ t('gameAnalysis.noLlm') }}
-                </p>
-                <div class="mt-3 flex flex-wrap items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <button
                         type="button"
                         :disabled="analyzing"
@@ -200,35 +186,25 @@ watch(
                 </p>
             </div>
 
-            <div v-else class="mt-3 space-y-3">
-                <div
-                    v-if="analysis.summary"
-                    class="whitespace-pre-line rounded-lg border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 text-sm leading-relaxed text-[var(--ink)]"
-                >
-                    {{ analysis.summary }}
-                </div>
-                <p v-else class="text-[11px] text-[var(--muted-2)]">
-                    {{ t('gameAnalysis.summaryUnavailable') }}
-                </p>
-
-                <div class="grid gap-2 sm:grid-cols-2">
+            <div v-else class="mt-2 space-y-2">
+                <div class="grid gap-1.5 sm:grid-cols-2">
                     <div
                         v-for="side in ['white', 'black']"
                         :key="side"
-                        class="rounded-lg border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2"
+                        class="rounded-lg border border-[var(--line)] bg-[var(--surface-inset)] px-2.5 py-1.5"
                     >
                         <div class="flex items-center justify-between gap-2">
                             <span
-                                class="text-[11px] font-semibold uppercase tracking-wide"
+                                class="text-[10px] font-semibold uppercase tracking-wide"
                                 :class="side === 'white' ? 'text-[var(--accent)]' : 'text-[var(--violet)]'"
                             >
                                 {{ side === 'white' ? t('common.white') : t('common.black') }}
                             </span>
-                            <span class="text-sm font-bold tabular-nums text-[var(--ink-strong)]">
+                            <span class="text-xs font-bold tabular-nums text-[var(--ink-strong)]">
                                 {{ accuracyText(analysis.accuracy?.[side]) }}
                             </span>
                         </div>
-                        <div class="mt-2 flex flex-wrap gap-1">
+                        <div class="mt-1 flex flex-wrap gap-1">
                             <span
                                 v-for="entry in countEntries(analysis.counts?.[side])"
                                 :key="entry.key"
@@ -240,44 +216,12 @@ watch(
                         </div>
                     </div>
                 </div>
-
-                <div v-if="analysis.key_moments?.length">
-                    <h3 class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-                        {{ t('gameAnalysis.keyMoments') }}
-                    </h3>
-                    <div class="mt-1 space-y-1">
-                        <button
-                            v-for="moment in analysis.key_moments"
-                            :key="moment.ply"
-                            type="button"
-                            class="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2.5 py-1.5 text-left transition hover:bg-[var(--surface-hover)]"
-                            @click="emit('select-move', moment.ply)"
-                        >
-                            <span class="flex min-w-0 flex-wrap items-center gap-2">
-                                <span class="font-mono text-[11px] text-[var(--muted-2)]">
-                                    {{ moment.color === 'b' ? `${moment.move_number}...` : `${moment.move_number}.` }}
-                                </span>
-                                <span class="font-mono text-xs font-semibold text-[var(--ink-strong)]">
-                                    {{ formatSan(moment.san) }}
-                                </span>
-                                <span
-                                    class="rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset"
-                                    :class="classStyle(moment.classification)"
-                                >
-                                    {{ t(`classifications.${moment.classification}`) }}
-                                </span>
-                            </span>
-                            <span class="text-[11px] tabular-nums text-[var(--muted)]">
-                                {{ formatMomentEval(moment.eval_before_white) }}
-                                →
-                                {{ formatMomentEval(moment.eval_after_white) }}
-                            </span>
-                        </button>
-                    </div>
+                <div
+                    v-if="analysis.summary"
+                    class="whitespace-pre-line rounded-lg border border-[var(--line)] bg-[var(--surface-inset)] px-2.5 py-2 text-xs leading-relaxed text-[var(--ink-soft)]"
+                >
+                    {{ analysis.summary }}
                 </div>
-                <p v-else class="text-xs text-[var(--muted)]">
-                    {{ t('gameAnalysis.noKeyMoments') }}
-                </p>
             </div>
         </template>
     </div>
