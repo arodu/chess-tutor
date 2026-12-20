@@ -6,7 +6,7 @@ mkdir -p data/backups
 
 name="chess-tutor-$(date +%Y%m%d-%H%M%S).sqlite"
 
-docker compose -f docker-compose.yml -f docker-compose.edge.yml exec -T app node --input-type=module -e '
+docker exec -T chess-tutor node --input-type=module -e '
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
