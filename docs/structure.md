@@ -42,18 +42,17 @@ resources/js/
   components/SetupBoard.vue      Free editable board for building positions by hand
   components/EvalBar.vue         Win-probability evaluation bar
   components/PlayerBar.vue       Player/opponent bar with color, turn, check/result badges
-  components/MovesPanel.vue      Move navigation, view modes, notation and review playback/speed/key comment
+  components/MovesPanel.vue      Move navigation, view modes, notation and per-move review marks
   components/VariationsPanel.vue Variation and main-line switcher
   components/PuzzlePanel.vue     Daily puzzle info, rating, themes and status
   components/AnalysisPanel.vue   Compact engine analysis card (eval, top move, details)
-  components/CoachPanel.vue      Unified Coach panel: hint cards, analysis, tutor feed, quick actions and review
+  components/AnalysisTab.vue     Hint-first tab with full position analysis below, Skip hint option and move feedback
+  components/CoachPanel.vue      Chat-only tutor tab (quick questions, messages and composer)
   components/GameAnalysisPanel.vue On-demand full-game review, cached per game
   components/GameEndModal.vue    Mobile end-of-game summary with review shortcut and counts
-  components/ReviewComment.vue        Shared review comment card above the board
-  components/ReviewStrip.vue          Shared review move strip and playback controls
-  components/MobileMovesStrip.vue Compact mobile horizontal moves strip under the board
-  components/GameActionBar.vue   Mobile game action bar (Abort/Review / Hint / Undo / Options)
-  components/ReviewActionBar.vue Shared review action bar (Coach / Best / Start-Pause-Continue + speed menu)
+  components/ReviewComment.vue        Review comment card inside the Review tab
+  components/ReviewStrip.vue          Review move strip and playback controls inside the Review tab
+  components/ReviewActionBar.vue Review controls (Best / Start-Pause-Continue + speed menu; Coach button hidden in tabs)
   components/GameInfoModal.vue   Info popup for historical games and puzzles
   reviewPlayback.js              Pure helper to step and detect key review moves
   reviewComment.js               Deterministic review comment text helper
