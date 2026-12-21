@@ -16,12 +16,7 @@ export function reviewMoveComment(move, t, locale) {
     const key = keyByClassification[classification];
     if (!key) return '';
 
-    const side = move.color === 'b' ? t('common.blackLower') : t('common.whiteLower');
-    const lost = Number(move.loss_pawns || 0);
-    let text = t(key, {
-        side,
-        loss: lost.toFixed(2).replace(/\.?0+$/, ''),
-    });
+    let text = t(key);
     if (move.best_move?.san) {
         text += ` ${t('gameAnalysis.betterWas', {
             move: localizedSan(move.best_move.san, locale),

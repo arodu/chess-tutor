@@ -34,11 +34,11 @@ test('reviewMoveComment returns deterministic comments for every classification'
             t,
             'en',
         ),
-        'Blunder by black: lost 3.5 pawns. Better was Nf3.',
+        'Careful: this move changes the game. Better was Nf3.',
     );
     assert.equal(
         reviewMoveComment({ classification: 'inaccuracy', color: 'w', loss_pawns: 1 }, t, 'en'),
-        'Inaccuracy by white: lost 1 pawns.',
+        'Imprecise move: you missed a better option.',
     );
     assert.equal(reviewMoveComment({ classification: 'unknown' }, t, 'en'), '');
 });

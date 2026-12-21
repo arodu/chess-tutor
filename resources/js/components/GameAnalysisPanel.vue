@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { LoaderCircle, Sparkles } from '@lucide/vue';
 import { api } from '../api';
@@ -9,6 +9,8 @@ const props = defineProps({
     gameId: { type: [Number, String], required: true },
     movesCount: { type: Number, default: 0 },
     llmAvailable: { type: Boolean, default: false },
+    whiteName: { type: String, default: '' },
+    blackName: { type: String, default: '' },
 });
 
 const emit = defineEmits(['analysis-change', 'analyzing-change']);
@@ -27,20 +29,11 @@ const classificationKeys = [
     'mistake',
     'blunder',
 ];
+const whiteLabel = computed(() => props.whiteName || t('common.white'));
+const blackLabel = computed(() => props.blackName || t('common.black'));
 
 function classStyle(classification) {
     return CLASSIFICATION_STYLES[classification] || CLASSIFICATION_STYLES.good;
-}
-
-function countEntries(counts) {
-    return classificationKeys
-        .filter((key) => (counts?.[key] || 0) > 0)
-        .map((key) => ({
-            key,
-            label: t(`classifications.${key}`),
-            count: counts[key],
-            classes: classStyle(key),
-        }));
 }
 
 function accuracyText(value) {
@@ -138,7 +131,7 @@ watch(
 </script>
 
 <template>
-    <div class="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
+    <div class="min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
                 {{ t('gameAnalysis.title') }}
@@ -187,34 +180,66 @@ watch(
             </div>
 
             <div v-else class="mt-2 space-y-2">
-                <div class="grid gap-1.5 sm:grid-cols-2">
-                    <div
-                        v-for="side in ['white', 'black']"
-                        :key="side"
-                        class="rounded-lg border border-[var(--line)] bg-[var(--surface-inset)] px-2.5 py-1.5"
-                    >
-                        <div class="flex items-center justify-between gap-2">
-                            <span
-                                class="text-[10px] font-semibold uppercase tracking-wide"
-                                :class="side === 'white' ? 'text-[var(--accent)]' : 'text-[var(--violet)]'"
+                <div class="overflow-hidden rounded-lg border border-[var(--line)]">
+                    <table class="w-full text-xs">
+                        <thead class="bg-[var(--surface-inset)] text-[10px] uppercase tracking-wide">
+                            <tr>
+                                <th
+                                    scope="col"
+                                    class="px-2 py-1.5 text-left font-semibold text-[var(--accent)]"
+                                >
+                                    {{ whiteLabel }}
+                                </th>
+                                <th scope="col" class="px-1 py-1.5 text-center font-semibold text-[var(--muted-2)]">
+                                    &nbsp;
+                                </th>
+                                <th
+                                    scope="col"
+                                    class="px-2 py-1.5 text-right font-semibold text-[var(--violet)]"
+                                >
+                                    {{ blackLabel }}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-t border-[var(--line-soft)]">
+                                <td class="px-2 py-1.5 text-left font-bold tabular-nums text-[var(--ink-strong)]">
+                                    {{ accuracyText(analysis.accuracy?.white) }}
+                                </td>
+                                <td class="px-1 py-1.5 text-center text-[10px] uppercase tracking-wide text-[var(--muted-2)]">
+                                    {{ t('game.endAccuracy') }}
+                                </td>
+                                <td class="px-2 py-1.5 text-right font-bold tabular-nums text-[var(--ink-strong)]">
+                                    {{ accuracyText(analysis.accuracy?.black) }}
+                                </td>
+                            </tr>
+                            <tr
+                                v-for="key in classificationKeys"
+                                :key="key"
+                                class="border-t border-[var(--line-soft)]"
                             >
-                                {{ side === 'white' ? t('common.white') : t('common.black') }}
-                            </span>
-                            <span class="text-xs font-bold tabular-nums text-[var(--ink-strong)]">
-                                {{ accuracyText(analysis.accuracy?.[side]) }}
-                            </span>
-                        </div>
-                        <div class="mt-1 flex flex-wrap gap-1">
-                            <span
-                                v-for="entry in countEntries(analysis.counts?.[side])"
-                                :key="entry.key"
-                                class="rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset"
-                                :class="entry.classes"
-                            >
-                                {{ entry.label }} {{ entry.count }}
-                            </span>
-                        </div>
-                    </div>
+                                <td class="px-2 py-1 text-left">
+                                    <span
+                                        class="inline-flex min-w-5 justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ring-1 ring-inset"
+                                        :class="classStyle(key)"
+                                    >
+                                        {{ analysis.counts?.white?.[key] ?? 0 }}
+                                    </span>
+                                </td>
+                                <td class="px-1 py-1 text-center text-[10px] text-[var(--muted)]">
+                                    {{ t(`classifications.${key}`) }}
+                                </td>
+                                <td class="px-2 py-1 text-right">
+                                    <span
+                                        class="inline-flex min-w-5 justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ring-1 ring-inset"
+                                        :class="classStyle(key)"
+                                    >
+                                        {{ analysis.counts?.black?.[key] ?? 0 }}
+                                    </span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
                 <div
                     v-if="analysis.summary"
