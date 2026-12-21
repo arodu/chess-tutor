@@ -20,6 +20,7 @@ const settingsOpen = ref(false);
 const isGameRoute = computed(() => ['game', 'daily-puzzle'].includes(route.name));
 
 let onAuthRequired = null;
+let onOpenSettings = null;
 
 onMounted(() => {
     loadAuth();
@@ -27,11 +28,16 @@ onMounted(() => {
     onAuthRequired = () => {
         loadAuth();
     };
+    onOpenSettings = () => {
+        settingsOpen.value = true;
+    };
     window.addEventListener('chess-tutor-auth-required', onAuthRequired);
+    window.addEventListener('chess-tutor-open-settings', onOpenSettings);
 });
 
 onBeforeUnmount(() => {
     if (onAuthRequired) window.removeEventListener('chess-tutor-auth-required', onAuthRequired);
+    if (onOpenSettings) window.removeEventListener('chess-tutor-open-settings', onOpenSettings);
 });
 
 watch(
@@ -67,7 +73,10 @@ function toggleTheme() {
     </div>
     <AuthScreen v-else-if="auth.mode !== 'none' && !auth.authenticated" />
     <div v-else class="flex min-h-screen flex-col">
-        <header class="app-header sticky top-0 z-40 border-b backdrop-blur">
+        <header
+            class="app-header sticky top-0 z-40 border-b backdrop-blur"
+            :class="isGameRoute ? 'app-header-game' : ''"
+        >
             <div class="mx-auto flex max-w-6xl flex-nowrap items-center justify-between gap-2 px-4 py-2.5 sm:flex-wrap sm:gap-x-3 sm:gap-y-3 sm:py-3">
                 <RouterLink to="/games" class="order-1 flex min-w-0 items-center gap-3">
                     <span class="app-brand-mark" aria-hidden="true">

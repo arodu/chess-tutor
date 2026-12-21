@@ -12,6 +12,7 @@ const props = defineProps({
     analysis: { type: Object, default: null },
     currentPly: { type: Number, default: 0 },
     keyPly: { type: Number, default: null },
+    flat: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['select', 'prev', 'next']);
@@ -56,7 +57,13 @@ onMounted(scrollActiveIntoView);
 </script>
 
 <template>
-    <div class="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-sm">
+    <div
+        :class="
+            flat
+                ? 'py-1'
+                : 'rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-sm'
+        "
+    >
         <div class="flex items-center gap-1">
             <button
                 type="button"

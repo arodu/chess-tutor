@@ -23,6 +23,7 @@ const props = defineProps({
     startNumber: { type: Number, default: 1 },
     viewIndex: { type: Number, default: 0 },
     disabled: { type: Boolean, default: false },
+    flat: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['select']);
@@ -172,7 +173,14 @@ onMounted(scrollActiveMoveIntoView);
 </script>
 
 <template>
-    <div v-if="movePairs.length" class="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
+    <div
+        v-if="movePairs.length"
+        :class="
+            flat
+                ? ''
+                : 'rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3'
+        "
+    >
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div class="flex min-w-0 items-center gap-2">
                 <span

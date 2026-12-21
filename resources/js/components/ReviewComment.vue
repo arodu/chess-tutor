@@ -14,6 +14,7 @@ const props = defineProps({
     move: { type: Object, default: null },
     loading: { type: Boolean, default: false },
     accuracy: { type: [Number, String], default: null },
+    playerLabel: { type: String, default: '' },
 });
 
 const emit = defineEmits(['close']);
@@ -93,7 +94,10 @@ function classMark(classification) {
                     <span class="font-mono text-xs font-bold text-[var(--ink-strong)]">
                         {{ moveLabel }}
                     </span>
-                    <span class="font-mono text-[10px] tabular-nums text-[var(--muted-2)]">
+                    <span v-if="playerLabel" class="text-[10px] text-[var(--muted)]">
+                        {{ playerLabel }}
+                    </span>
+                    <span v-else class="font-mono text-[10px] tabular-nums text-[var(--muted-2)]">
                         {{ evalText }}
                     </span>
                 </div>

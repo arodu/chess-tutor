@@ -5,6 +5,7 @@ import { localizedSan } from '../chessUtils';
 defineProps({
     variations: { type: Array, default: () => [] },
     activeLineId: { type: String, default: 'main' },
+    flat: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['switch-line']);
@@ -18,7 +19,11 @@ function formatSan(san) {
 <template>
     <div
         v-if="variations.length || activeLineId !== 'main'"
-        class="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3"
+        :class="
+            flat
+                ? 'pt-1'
+                : 'rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3'
+        "
     >
         <div class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
             {{ t('game.variations') }}

@@ -4,6 +4,7 @@ import { settings } from '../settings.js';
 
 const props = defineProps({
     player: { type: Object, required: true },
+    compact: { type: Boolean, default: false },
 });
 
 const base = import.meta.env.BASE_URL || '/';
@@ -23,10 +24,17 @@ const badgeClasses = {
 
 <template>
     <div
-        class="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 shadow-sm lg:gap-3 lg:rounded-xl lg:px-3 lg:py-2"
+        class="flex min-w-0 items-center justify-between border border-[var(--line)] bg-[var(--surface)] shadow-sm"
+        :class="
+            compact
+                ? 'gap-1.5 rounded-md px-2 py-0.5'
+                : 'gap-2 rounded-lg px-2 py-1.5 lg:gap-3 lg:rounded-xl lg:px-3 lg:py-2'
+        "
     >
-        <div class="flex min-w-0 items-center gap-2 lg:gap-2.5">
+        <div class="flex min-w-0 items-center" :class="compact ? 'gap-1.5' : 'gap-2 lg:gap-2.5'">
+            <span v-if="compact" class="h-1.5 w-1.5 shrink-0 rounded-full" :class="player.color === 'black' ? 'bg-violet-400' : 'bg-sky-400'" aria-hidden="true"></span>
             <span
+                v-else
                 class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border lg:h-9 lg:w-9 lg:rounded-lg"
                 :class="
                     player.color === 'black'
@@ -39,18 +47,21 @@ const badgeClasses = {
             </span>
             <div class="min-w-0">
                 <div class="flex min-w-0 items-baseline gap-1.5">
-                    <div class="truncate text-xs font-semibold leading-tight text-[var(--ink-strong)] lg:text-sm">
+                    <div
+                        class="truncate font-semibold leading-tight text-[var(--ink-strong)]"
+                        :class="compact ? 'text-[11px]' : 'text-xs lg:text-sm'"
+                    >
                         {{ player.name }}
                     </div>
                     <div
-                        v-if="player.subtitle"
+                        v-if="player.subtitle && !compact"
                         class="truncate text-[9px] font-semibold uppercase tracking-wide text-[var(--muted)] lg:hidden"
                     >
                         {{ player.subtitle }}
                     </div>
                 </div>
                 <div
-                    v-if="player.subtitle"
+                    v-if="player.subtitle && !compact"
                     class="hidden truncate text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)] lg:block"
                 >
                     {{ player.subtitle }}
@@ -60,8 +71,11 @@ const badgeClasses = {
         <div class="flex shrink-0 items-center gap-1.5">
             <span
                 v-if="player.badge"
-                class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset"
-                :class="badgeClasses[player.badge.tone] || badgeClasses.draw"
+                class="inline-flex items-center gap-1 whitespace-nowrap rounded-full font-semibold uppercase tracking-wide ring-1 ring-inset"
+                :class="[
+                    badgeClasses[player.badge.tone] || badgeClasses.draw,
+                    compact ? 'px-1.5 py-0 text-[9px]' : 'px-2 py-0.5 text-[10px]',
+                ]"
             >
                 <span
                     v-if="player.badge.tone === 'turn'"

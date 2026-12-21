@@ -160,6 +160,10 @@ samp,
 }
 
 @media (max-width: 1023px) {
+    .app-header-game {
+        display: none;
+    }
+
     .game-board-shell {
         max-width: min(100%, calc(100vh - 24.5rem)) !important;
         max-width: min(100%, calc(100dvh - 24.5rem)) !important;
@@ -180,6 +184,114 @@ samp,
     .game-board-shell-review {
         max-width: min(100%, max(20rem, calc(100vh - 24rem))) !important;
         max-width: min(100%, max(20rem, calc(100dvh - 24rem))) !important;
+    }
+}
+
+/* Game tabs layout: board + tabbed panel (side column on desktop and mobile landscape). */
+.game-layout {
+    display: grid;
+    gap: 1rem;
+    align-items: start;
+}
+
+.game-side-panel {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    padding: 0.75rem;
+}
+
+@media (max-width: 1023px) and (orientation: portrait) {
+    .game-side-panel {
+        height: max(19rem, calc(100dvh - 31rem));
+    }
+}
+
+@media (min-width: 1024px) {
+    .game-layout {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
+        gap: 1.5rem;
+    }
+
+    .game-side-panel {
+        position: sticky;
+        top: 5rem;
+        height: calc(100dvh - 14rem);
+        min-height: 24rem;
+        padding: 1rem;
+    }
+}
+
+@media (max-width: 1023px) and (orientation: landscape) {
+    .game-layout {
+        grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+        gap: 0.75rem;
+    }
+
+    .game-board-shell {
+        max-width: 100% !important;
+    }
+
+    .game-board-shell .pbar {
+        height: 22px;
+        margin-top: 2px;
+        padding: 0 6px;
+        font-size: 9px;
+    }
+
+    .game-board-shell > .mb-2 {
+        margin-bottom: 0.2rem;
+    }
+
+    .game-board-shell > .mt-2 {
+        margin-top: 0.2rem;
+    }
+
+    .game-side-panel {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 42px;
+        grid-template-rows: minmax(0, 1fr);
+        align-items: stretch;
+        gap: 0.5rem;
+        height: calc(100dvh - 4.25rem);
+        min-height: 16rem;
+        padding: 0.5rem;
+    }
+
+    .game-side-panel > .game-tabs {
+        grid-column: 2;
+        grid-row: 1;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        align-self: start;
+        gap: 0.25rem;
+        padding: 0.25rem;
+    }
+
+    .game-side-panel > .game-tabs button {
+        flex: none;
+        width: 34px;
+        height: 34px;
+        padding: 0;
+    }
+
+    .game-side-panel > :not(.game-tabs) {
+        grid-column: 1;
+        grid-row: 1;
+        min-height: 0;
+        margin-top: 0 !important;
+        height: 100%;
+    }
+
+    .game-side-panel .tab-icon {
+        display: block;
+    }
+
+    .game-side-panel .tab-label {
+        display: none;
     }
 }
 

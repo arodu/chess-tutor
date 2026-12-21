@@ -19,7 +19,8 @@ const props = defineProps({
     keyPly: { type: Number, default: null },
     hasProgress: { type: Boolean, default: false },
     canRestart: { type: Boolean, default: false },
-    speed: { type: Number, default: REVIEW_PLAYBACK_SPEEDS.normal },
+    showCoach: { type: Boolean, default: true },
+    speed: { type: Number, default: REVIEW_PLAYBACK_SPEEDS.fast },
 });
 
 const emit = defineEmits(['coach', 'best', 'next', 'restart', 'change-speed']);
@@ -72,6 +73,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
         @keydown.esc.stop="speedMenuOpen = false"
     >
         <button
+            v-if="showCoach"
             type="button"
             class="inline-flex min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[10px] font-semibold text-[var(--muted)] transition hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]"
             @click="emit('coach')"

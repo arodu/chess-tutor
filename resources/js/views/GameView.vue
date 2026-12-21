@@ -20,11 +20,13 @@ import {
     ImageDown,
     Info,
     Lightbulb,
+    List,
     LoaderCircle,
-    Menu,
     MessageCircle,
+    MoreHorizontal,
     Pencil,
     RefreshCw,
+    Settings as SettingsIcon,
     Trash2,
     Trophy,
     Undo2,
@@ -46,13 +48,14 @@ import {
     positionStatus,
     repetitionKey,
 } from '../chessUtils';
+import AnalysisTab from '../components/AnalysisTab.vue';
+import BrandIcon from '../components/BrandIcon.vue';
 import ChessBoard from '../components/ChessBoard.vue';
 import CoachPanel from '../components/CoachPanel.vue';
 import EvalBar from '../components/EvalBar.vue';
-import GameActionBar from '../components/GameActionBar.vue';
+import GameAnalysisPanel from '../components/GameAnalysisPanel.vue';
 import GameEndModal from '../components/GameEndModal.vue';
 import GameInfoModal from '../components/GameInfoModal.vue';
-import MobileMovesStrip from '../components/MobileMovesStrip.vue';
 import MovesPanel from '../components/MovesPanel.vue';
 import PlayerBar from '../components/PlayerBar.vue';
 import PuzzlePanel from '../components/PuzzlePanel.vue';
@@ -97,13 +100,17 @@ const analyzing = ref(false);
 const reviewAnalysis = ref(null);
 const reviewPlaying = ref(false);
 const reviewKeyPly = ref(null);
-const reviewSpeed = ref(REVIEW_PLAYBACK_SPEEDS.normal);
+const reviewSpeed = ref(REVIEW_PLAYBACK_SPEEDS.fast);
 const reviewBestArrow = ref(false);
 let reviewTimer = null;
 const hint = ref(null);
 const hintLevel = ref(0);
 const hintLoading = ref(false);
+const skipHint = ref(false);
 const feed = ref([]);
+const engineFeed = ref([]);
+const activeTab = ref('moves');
+const gameAnalysisPanelRef = ref(null);
 const coachPanel = ref(null);
 const chatInput = ref('');
 const chatLoading = ref(false);
@@ -113,11 +120,13 @@ const llmAvailable = ref(true);
 const feedbackEnabled = ref(settings.explainMoves === true);
 const gameMenuOpen = ref(false);
 const gameMenuEl = ref(null);
+const gameMenuButtonEl = ref(null);
+const gameMenuDropdownEl = ref(null);
+const gameMenuStyle = ref({});
 const editingTitle = ref(false);
 const titleInput = ref('');
 const titleInputEl = ref(null);
 const savingTitle = ref(false);
-const mobileSheet = ref(null);
 const drawOffering = ref(false);
 const localNotice = ref('');
 const gameInfoOpen = ref(false);
@@ -127,9 +136,11 @@ const endAnalysisLoading = ref(false);
 let endAnalysisSeq = 0;
 const endModalReady = ref(false);
 const isMobileViewport = ref(false);
+const isLandscapeMobile = ref(false);
 let mobileMediaQuery = null;
+let landscapeMediaQuery = null;
 const gameAnalysisAnalyzing = ref(false);
-const reviewMode = ref(false);
+const reviewMode = computed(() => activeTab.value === 'review');
 
 const analysisPanelVisible = computed(() => !isPuzzle.value || puzzleState.value.status === 'solved');
 const puzzleData = ref(null);
@@ -635,6 +646,26 @@ const reviewCurrentMove = computed(() => {
     if (!reviewAnalysis.value || viewIndex.value <= 0) return null;
     return reviewAnalysis.value.moves?.[viewIndex.value - 1] || null;
 });
+const whitePlayerName = computed(() => buildBoardPlayer('white').name);
+const blackPlayerName = computed(() => buildBoardPlayer('black').name);
+const reviewMovePlayerLabel = computed(() => {
+    const move = reviewCurrentMove.value;
+    if (!move) return '';
+    const side = move.color === 'w' ? 'white' : 'black';
+    const player = buildBoardPlayer(side);
+    const color = move.color === 'w' ? t('common.whiteLower') : t('common.blackLower');
+    return `${player.name} · ${color}`;
+});
+const gameTabs = computed(() => {
+    const tabs = canReviewGame.value
+        ? [{ id: 'review', label: t('game.tabReview'), icon: BookOpen }]
+        : [{ id: 'moves', label: t('game.tabMoves'), icon: List }];
+    tabs.push(
+        { id: 'analysis', label: t('game.tabAnalysis'), icon: Lightbulb },
+        { id: 'coach', label: t('game.tabCoach'), icon: MessageCircle },
+    );
+    return tabs;
+});
 function findFenIndexInLine(targetFen, list) {
     if (!targetFen) return null;
     const fens = [initialFen.value, ...list.map((move) => move?.fen_after).filter(Boolean)];
@@ -671,7 +702,6 @@ function jumpToChatMove(targetFen) {
         switchLine(located.lineId);
     }
     goToView(located.index);
-    mobileSheet.value = null;
 }
 const reviewAnalysisForMoves = computed(() => {
     const analysis = reviewAnalysis.value;
@@ -698,9 +728,12 @@ const hintButtonLabel = computed(() => {
 function handleViewportChange(event) {
     isMobileViewport.value = event.matches;
     if (!event.matches) {
-        mobileSheet.value = null;
         gameEndModalOpen.value = false;
     }
+}
+
+function handleLandscapeChange(event) {
+    isLandscapeMobile.value = event.matches;
 }
 
 onMounted(() => {
@@ -708,9 +741,14 @@ onMounted(() => {
         mobileMediaQuery = window.matchMedia('(max-width: 1023px)');
         isMobileViewport.value = mobileMediaQuery.matches;
         mobileMediaQuery.addEventListener('change', handleViewportChange);
+        landscapeMediaQuery = window.matchMedia('(max-width: 1023px) and (orientation: landscape)');
+        isLandscapeMobile.value = landscapeMediaQuery.matches;
+        landscapeMediaQuery.addEventListener('change', handleLandscapeChange);
     }
     document.addEventListener('click', onGameMenuOutsideClick);
     document.addEventListener('keydown', onGameMenuKeydown);
+    window.addEventListener('scroll', onGameMenuViewportChange, true);
+    window.addEventListener('resize', onGameMenuViewportChange);
     load();
 });
 
@@ -721,8 +759,14 @@ onBeforeUnmount(() => {
         mobileMediaQuery.removeEventListener('change', handleViewportChange);
         mobileMediaQuery = null;
     }
+    if (landscapeMediaQuery) {
+        landscapeMediaQuery.removeEventListener('change', handleLandscapeChange);
+        landscapeMediaQuery = null;
+    }
     document.removeEventListener('click', onGameMenuOutsideClick);
     document.removeEventListener('keydown', onGameMenuKeydown);
+    window.removeEventListener('scroll', onGameMenuViewportChange, true);
+    window.removeEventListener('resize', onGameMenuViewportChange);
 });
 
 function newMoveUid() {
@@ -756,12 +800,14 @@ async function load() {
     quickEvalSeq += 1;
     quickEvalInFlight = null;
     analyzing.value = false;
-    mobileSheet.value = null;
+    activeTab.value = 'moves';
+    skipHint.value = false;
+    engineFeed.value = [];
+    feed.value = [];
     localNotice.value = '';
     gameInfoOpen.value = false;
     endModalReady.value = false;
     gameEndModalOpen.value = false;
-    reviewMode.value = false;
     endAnalysis.value = null;
     endAnalysisLoading.value = false;
     endAnalysisSeq += 1;
@@ -789,6 +835,7 @@ async function load() {
             feedbackEnabled.value = settings.explainMoves === true && llmAvailable.value;
             viewIndex.value = moves.value.length;
             feed.value = [];
+            engineFeed.value = [];
             loading.value = false;
             scrollFeed();
         } catch (e) {
@@ -840,9 +887,9 @@ async function load() {
             source: null,
             fen: m.fen || null,
         }));
-        feed.value = [...feedbackItems, ...chatItems];
-        ensureReviewFeedItem();
-
+        engineFeed.value = feedbackItems;
+        feed.value = chatItems;
+        if (canReviewGame.value) activeTab.value = 'review';
         loading.value = false;
         scrollFeed();
         await nextTick();
@@ -881,31 +928,6 @@ function classArrowColor(classification) {
 
 let analysisSeq = 0;
 
-function buildAnalysisFeedItem(id, fenValue, result) {
-    const lines = (result.lines || []).slice(0, 3).map((line) => ({
-        ...line,
-        described: describeLine(fenValue, line.pv, 7, t, locale.value),
-    }));
-    const value = result.eval_white ?? null;
-    const turn = result.turn ?? 'w';
-    return {
-        kind: 'analysis',
-        id,
-        loading: false,
-        fen: fenValue,
-        analysis: result,
-        evalWhite: value,
-        evalTurn: turn,
-        evalLabel: value ? formatEval(value, turn) : '—',
-        evalTextClass: evalTextClassFor(value, turn),
-        candidateLines: lines,
-        hasCandidateArrows: lines.some((line) => line.pv?.[0]),
-        showArrows: false,
-        banner: null,
-        turnLabel: turn === 'w' ? t('common.white') : t('common.black'),
-    };
-}
-
 async function runAnalysis(depth = 12, multipv = 3, reportError = false, force = false, onResult = null) {
     if (!game.value) return null;
     const targetFen = fen.value;
@@ -941,64 +963,7 @@ async function runAnalysis(depth = 12, multipv = 3, reportError = false, force =
 
 function manualAnalyze() {
     actionError.value = '';
-    const targetFen = fen.value;
-    const id = `analysis-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const loadingItem = {
-        kind: 'analysis',
-        id,
-        loading: true,
-        fen: targetFen,
-        analysis: null,
-        evalWhite: null,
-        evalTurn: 'w',
-        evalLabel: '—',
-        evalTextClass: '',
-        candidateLines: [],
-        hasCandidateArrows: false,
-        showArrows: false,
-        banner: null,
-        turnLabel: '',
-    };
-    feed.value.push(loadingItem);
-    scrollFeed();
-    runAnalysis(12, 3, true, true, (result) => {
-        const index = feed.value.findIndex((item) => item.id === id);
-        if (!result) {
-            if (index !== -1) {
-                feed.value[index] = { ...feed.value[index], loading: false };
-            }
-            scrollFeed();
-            return;
-        }
-        if (index !== -1) {
-            feed.value[index] = buildAnalysisFeedItem(id, targetFen, result);
-        }
-        scrollFeed();
-    });
-}
-
-function toggleAnalysisCardArrows(itemId) {
-    const item = feed.value.find((entry) => entry.id === itemId);
-    if (!item) return;
-    const next = !item.showArrows;
-    for (const entry of feed.value) {
-        if (entry.kind === 'analysis') entry.showArrows = false;
-    }
-    item.showArrows = next;
-    activeFeedbackId.value = null;
-    if (!next) {
-        arrows.value = [];
-        return;
-    }
-    highlights.value = [];
-    arrows.value = (item.candidateLines || [])
-        .filter((line) => line.pv?.[0])
-        .map((line, index) => ({
-            from: line.pv[0].slice(0, 2),
-            to: line.pv[0].slice(2, 4),
-            color: CANDIDATE_ARROW_COLORS[index] || '#94a3b8',
-            label: String(index + 1),
-        }));
+    runAnalysis(12, 3, true, true);
 }
 
 async function scheduleQuickEval() {
@@ -1073,7 +1038,7 @@ function pruneStaleFeedback() {
         ...mainMoves.value.map((move) => move.uid),
         ...variations.value.flatMap((variation) => (variation.moves || []).map((move) => move.uid)),
     ]);
-    feed.value = feed.value.filter(
+    engineFeed.value = engineFeed.value.filter(
         (item) => item.kind !== 'feedback' || (item.moveUid && uids.has(item.moveUid)),
     );
 }
@@ -1227,9 +1192,8 @@ async function evaluateMove(fenBefore, moveEntry, historyBefore) {
         result: null,
         san: moveEntry.san,
     };
-    feed.value.push(item);
-    const proxy = feed.value[feed.value.length - 1];
-    scrollFeed();
+    engineFeed.value.push(item);
+    const proxy = engineFeed.value[engineFeed.value.length - 1];
 
     try {
         const res = await api.explain({
@@ -1253,7 +1217,6 @@ async function evaluateMove(fenBefore, moveEntry, historyBefore) {
         proxy.error = e.message;
     } finally {
         proxy.loading = false;
-        scrollFeed();
     }
 }
 
@@ -1355,7 +1318,7 @@ function toggleFeedbackArrows(item) {
 }
 
 async function requestHint() {
-    if (!game.value || isGameOver.value || hintLoading.value) return;
+    if (!game.value || hintLoading.value) return;
     actionError.value = '';
     const targetFen = fen.value;
     const nextLevel = hintLevel.value >= 3 ? 1 : hintLevel.value + 1;
@@ -1375,15 +1338,6 @@ async function requestHint() {
             ? describeLine(fen.value, [res.move.uci], 1, t, locale.value)[0]?.plain || null
             : null;
         hint.value = { ...res, plain: hintDescription };
-        feed.value.push({
-            kind: 'hint',
-            id: `hint-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            fen: targetFen,
-            level: res.level,
-            text: res.text,
-            move: res.move || null,
-            plain: hintDescription,
-        });
         highlights.value = res.highlight?.squares || [];
         showCandidateArrows.value = false;
         activeFeedbackId.value = null;
@@ -1394,7 +1348,6 @@ async function requestHint() {
         } else {
             arrows.value = [];
         }
-        scrollFeed();
     } catch (e) {
         actionError.value = t('game.hintError', { message: e.message });
     } finally {
@@ -1528,12 +1481,6 @@ function toggleReviewBestMove() {
     arrows.value = reviewMoveArrows(entry);
 }
 
-function openReviewCoach() {
-    stopReviewPlayback();
-    if (isMobileViewport.value) mobileSheet.value = 'coach';
-    nextTick(() => coachPanel.value?.focusChat?.());
-}
-
 function reviewNextAction() {
     if (!reviewAnalysis.value) return;
     if (reviewPlaying.value) {
@@ -1547,26 +1494,45 @@ function reviewNextAction() {
     startReviewPlayback();
 }
 
-function handleMobileHint() {
-    if (hintLoading.value || isGameOver.value || !analysisPanelVisible.value) return;
-    mobileSheet.value = 'coach';
-    requestHint();
-}
-
-function ensureReviewFeedItem() {
-    if (!canReviewGame.value) return;
-    if (feed.value.some((item) => item.kind === 'review')) return;
-    feed.value.push({ kind: 'review', id: `review-${game.value?.id ?? 'game'}` });
-    scrollFeed();
-}
-
 function onReviewAnalysisChange(value) {
     stopReviewPlayback();
     reviewAnalysis.value = value || null;
 }
 
+function ensureReviewAnalysis() {
+    nextTick(() => {
+        const panel = Array.isArray(gameAnalysisPanelRef.value)
+            ? gameAnalysisPanelRef.value[0]
+            : gameAnalysisPanelRef.value;
+        panel?.ensureAnalysis?.();
+    });
+}
+
+function setActiveTab(id) {
+    if (id === 'review' && !canReviewGame.value) return;
+    if (id === 'moves' && canReviewGame.value) return;
+    activeTab.value = id;
+}
+
+watch(activeTab, (tab, previous) => {
+    if (previous === 'review' && tab !== 'review') {
+        stopReviewPlayback();
+    }
+    if (tab === 'review') ensureReviewAnalysis();
+    if (tab === 'coach') {
+        nextTick(() => coachPanel.value?.scrollToBottom?.());
+    }
+});
+
 watch(canReviewGame, (available) => {
-    if (available) ensureReviewFeedItem();
+    if (available) {
+        if (activeTab.value === 'moves') activeTab.value = 'review';
+        return;
+    }
+    if (activeTab.value === 'review') {
+        stopReviewPlayback();
+        activeTab.value = 'moves';
+    }
 });
 
 function goToView(index, { fromPlayback = false } = {}) {
@@ -1754,9 +1720,34 @@ function flipBoard() {
 
 function onGameMenuOutsideClick(event) {
     if (!gameMenuOpen.value) return;
-    if (gameMenuEl.value && !gameMenuEl.value.contains(event.target)) {
-        gameMenuOpen.value = false;
+    if (
+        gameMenuEl.value?.contains(event.target) ||
+        gameMenuDropdownEl.value?.contains(event.target)
+    ) {
+        return;
     }
+    gameMenuOpen.value = false;
+}
+
+function onGameMenuViewportChange(event) {
+    if (!gameMenuOpen.value) return;
+    if (event?.type === 'scroll' && gameMenuDropdownEl.value?.contains(event.target)) {
+        return;
+    }
+    gameMenuOpen.value = false;
+}
+
+function positionGameMenu() {
+    if (typeof window === 'undefined') return;
+    const rect = gameMenuButtonEl.value?.getBoundingClientRect();
+    if (!rect) return;
+    const top = Math.min(rect.bottom + 8, Math.max(8, window.innerHeight - 180));
+    const right = Math.max(8, window.innerWidth - rect.right);
+    gameMenuStyle.value = {
+        top: `${top}px`,
+        right: `${right}px`,
+        maxHeight: `${Math.max(160, window.innerHeight - top - 12)}px`,
+    };
 }
 
 function onGameMenuKeydown(event) {
@@ -1765,15 +1756,20 @@ function onGameMenuKeydown(event) {
         gameMenuOpen.value = false;
         return;
     }
-    if (mobileSheet.value !== null) {
-        mobileSheet.value = null;
-        return;
-    }
     if (reviewMode.value) closeReview();
 }
 
+function openSettingsModal() {
+    window.dispatchEvent(new CustomEvent('chess-tutor-open-settings'));
+}
+
 function toggleGameMenu() {
-    gameMenuOpen.value = !gameMenuOpen.value;
+    if (gameMenuOpen.value) {
+        gameMenuOpen.value = false;
+        return;
+    }
+    positionGameMenu();
+    gameMenuOpen.value = true;
 }
 
 function closeGameMenu() {
@@ -1991,25 +1987,13 @@ function closeGameEndModal() {
 
 function reviewFromEndModal() {
     gameEndModalOpen.value = false;
-    mobileSheet.value = null;
-    reviewMode.value = true;
-    if (!reviewAnalysis.value) {
-        nextTick(() => coachPanel.value?.ensureAnalysis?.());
-    }
-}
-
-function startReview() {
     if (!canReviewGame.value) return;
-    mobileSheet.value = null;
-    reviewMode.value = true;
-    if (!reviewAnalysis.value) {
-        nextTick(() => coachPanel.value?.ensureAnalysis?.());
-    }
+    activeTab.value = 'review';
+    if (!reviewAnalysis.value) ensureReviewAnalysis();
 }
 
 function closeReview() {
     stopReviewPlayback();
-    reviewMode.value = false;
     goLast();
 }
 
@@ -2023,18 +2007,15 @@ watch(isMainGameOver, (over, wasOver) => {
         gameEndModalOpen.value = false;
         if (reviewMode.value) {
             stopReviewPlayback();
-            reviewMode.value = false;
+            activeTab.value = 'moves';
         }
         return;
     }
+    if (activeTab.value === 'moves') activeTab.value = 'review';
     if (wasOver || !endModalReady.value || !isMobileViewport.value) return;
     if (isPuzzle.value || !canReviewGame.value) return;
     openGameEndModal();
 });
-
-function toggleMobileSheet(panel) {
-    mobileSheet.value = mobileSheet.value === panel ? null : panel;
-}
 
 async function applyLocalEnd(gameEnd, result) {
     if (!game.value) return;
@@ -2128,6 +2109,14 @@ async function deleteGame() {
             :class="compactMobileGameHeader ? 'mb-2 lg:mb-4' : 'mb-3 lg:mb-4'"
         >
             <div class="flex min-w-0 flex-1 items-center gap-3">
+                <RouterLink
+                    v-if="!editingTitle"
+                    to="/games"
+                    class="app-brand-mark shrink-0 lg:hidden"
+                    :aria-label="t('common.backToGames')"
+                >
+                    <BrandIcon />
+                </RouterLink>
                 <div class="min-w-0 flex-1">
                     <template v-if="editingTitle">
                         <div class="flex min-w-0 items-center gap-1.5">
@@ -2196,18 +2185,6 @@ async function deleteGame() {
                             >
                                 <Pencil class="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
-                            <button
-                                v-if="!reviewMode"
-                                type="button"
-                                class="ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2 text-[11px] font-semibold text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)] lg:hidden"
-                                :title="t('game.coachTitle')"
-                                :aria-label="t('game.coachTitle')"
-                                :aria-pressed="mobileSheet === 'coach'"
-                                @click="toggleMobileSheet('coach')"
-                            >
-                                <MessageCircle class="h-3.5 w-3.5" aria-hidden="true" />
-                                {{ t('game.coachTitle') }}
-                            </button>
                         </div>
                     </template>
                     <div
@@ -2274,17 +2251,9 @@ async function deleteGame() {
                 </div>
             </div>
 
-            <div ref="gameMenuEl" class="relative hidden items-center gap-2 lg:flex">
+            <div ref="gameMenuEl" class="relative flex items-center gap-2">
                 <button
-                    v-if="canReviewGame"
-                    type="button"
-                    class="inline-flex h-9 items-center gap-1.5 rounded-full border border-sky-500/25 bg-sky-500/10 px-3 text-xs font-semibold text-[var(--accent)] transition hover:bg-sky-500/20"
-                    @click="closeGameMenu(); startReview()"
-                >
-                    <BookOpen class="h-4 w-4" aria-hidden="true" />
-                    {{ t('game.reviewShort') }}
-                </button>
-                <button
+                    ref="gameMenuButtonEl"
                     type="button"
                     class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
                     aria-haspopup="menu"
@@ -2293,14 +2262,17 @@ async function deleteGame() {
                     :title="t('game.gameMenu')"
                     @click="toggleGameMenu"
                 >
-                    <Menu class="h-4 w-4" aria-hidden="true" />
+                    <MoreHorizontal class="h-4 w-4" aria-hidden="true" />
                 </button>
-                <div
-                    v-if="gameMenuOpen"
-                    class="thin-scroll absolute right-0 z-30 mt-2 max-h-[75vh] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-1 shadow-2xl"
-                    role="menu"
-                    :aria-label="t('game.gameMenu')"
-                >
+                <Teleport to="body">
+                    <div
+                        v-if="gameMenuOpen"
+                        ref="gameMenuDropdownEl"
+                        class="thin-scroll fixed z-[100] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-1 shadow-2xl"
+                        :style="gameMenuStyle"
+                        role="menu"
+                        :aria-label="t('game.gameMenu')"
+                    >
                     <div class="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-2)]">
                         {{ t('game.download') }}
                     </div>
@@ -2353,18 +2325,6 @@ async function deleteGame() {
                         {{ t('game.flipBoard') }}
                     </button>
                     <button
-                        v-if="analysisPanelVisible"
-                        type="button"
-                        role="menuitem"
-                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ok)] transition hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-40"
-                        :disabled="hintLoading || isGameOver"
-                        @click="closeGameMenu(); requestHint()"
-                    >
-                        <LoaderCircle v-if="hintLoading" class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                        <Lightbulb v-else class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        {{ hintButtonLabel }}
-                    </button>
-                    <button
                         v-if="canEndGame"
                         type="button"
                         role="menuitem"
@@ -2398,6 +2358,16 @@ async function deleteGame() {
                         {{ t('game.undo') }}
                     </button>
 
+                    <button
+                        type="button"
+                        role="menuitem"
+                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                        @click="closeGameMenu(); openSettingsModal()"
+                    >
+                        <SettingsIcon class="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+                        {{ t('game.menuSettings') }}
+                    </button>
+
                     <div v-if="!isPuzzle" class="my-1 border-t border-[var(--line)]"></div>
 
                     <button
@@ -2410,12 +2380,13 @@ async function deleteGame() {
                         <Trash2 class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         {{ t('game.delete') }}
                     </button>
-                </div>
+                    </div>
+                </Teleport>
             </div>
         </div>
 
         <div
-            v-if="!isPuzzle && hasMetadata && !reviewMode"
+            v-if="!isPuzzle && hasMetadata"
             class="mb-4 hidden flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-xs lg:flex"
         >
             <span v-if="metadataPlayers" class="font-semibold text-[var(--ink-strong)]">{{ metadataPlayers }}</span>
@@ -2482,7 +2453,7 @@ async function deleteGame() {
         </div>
 
         <div
-            v-if="banner && !reviewMode"
+            v-if="banner && activeTab !== 'review'"
             class="mb-3 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-[var(--warn)]"
             role="status"
         >
@@ -2490,103 +2461,74 @@ async function deleteGame() {
             <span>{{ banner }}</span>
         </div>
 
-        <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-6">
+        <div class="game-layout">
             <section class="min-w-0">
                 <div
                     class="game-board-shell mx-auto w-full max-w-[680px] lg:mx-0"
-                    :class="
-                        reviewMode
-                            ? 'game-board-shell-review'
-                            : compactMobileGameHeader
-                              ? 'game-board-shell-compact'
-                              : ''
-                    "
+                    :class="compactMobileGameHeader ? 'game-board-shell-compact' : ''"
                 >
-                <div v-if="reviewMode" class="mb-2">
-                    <ReviewComment
-                        :move="reviewCurrentMove"
-                        :loading="!reviewAnalysis && (gameAnalysisAnalyzing || endAnalysisLoading)"
-                        :accuracy="reviewAnalysis?.accuracy?.[userColor] ?? null"
-                        @close="closeReview"
-                    />
-                </div>
-                <div
-                    v-if="reviewMode && reviewAnalysis"
-                    class="mb-2 hidden rounded-full border border-[var(--line)] bg-[var(--surface)]/95 p-1.5 shadow-lg backdrop-blur lg:block"
-                >
-                    <ReviewActionBar
-                        :best-active="reviewBestArrow"
-                        :playing="reviewPlaying"
-                        :key-ply="reviewKeyPly"
-                        :has-progress="reviewHasProgress"
-                        :can-restart="viewIndex > 0"
-                        :speed="reviewSpeed"
-                        @coach="openReviewCoach"
-                        @best="toggleReviewBestMove"
-                        @next="reviewNextAction"
-                        @restart="restartReviewPlayback"
-                        @change-speed="setReviewSpeed"
-                    />
-                </div>
-                <div v-if="!reviewMode" class="mb-2">
-                    <PlayerBar :player="topPlayer" />
-                </div>
-                <div class="flex items-stretch gap-2">
-                    <EvalBar
-                        v-if="!isPuzzle || puzzleState.status === 'solved'"
-                        :eval-white="evalBarWhite"
-                        :turn="evalBarTurn"
-                        :orientation="boardOrientation"
-                    />
-                    <div class="min-w-0 flex-1">
-                        <ChessBoard
-                            :fen="fen"
+                    <div class="mb-2">
+                        <PlayerBar :player="topPlayer" :compact="isLandscapeMobile" />
+                    </div>
+                    <div class="flex items-stretch gap-2">
+                        <EvalBar
+                            v-if="!isPuzzle || puzzleState.status === 'solved'"
+                            :eval-white="evalBarWhite"
+                            :turn="evalBarTurn"
                             :orientation="boardOrientation"
-                            :movable="movable"
-                            :last-move="lastMove"
-                            :arrows="arrows"
-                            :highlights="highlights"
-                            @move="onBoardMove"
                         />
+                        <div class="min-w-0 flex-1">
+                            <ChessBoard
+                                :fen="fen"
+                                :orientation="boardOrientation"
+                                :movable="movable"
+                                :last-move="lastMove"
+                                :arrows="arrows"
+                                :highlights="highlights"
+                                @move="onBoardMove"
+                            />
+                        </div>
+                    </div>
+                    <div class="mt-2">
+                        <PlayerBar :player="bottomPlayer" :compact="isLandscapeMobile" />
                     </div>
                 </div>
-                <div v-if="!reviewMode" class="mt-2">
-                    <PlayerBar :player="bottomPlayer" />
+            </section>
+
+            <aside class="game-side-panel min-w-0">
+                <div
+                    class="game-tabs flex flex-wrap items-center gap-1"
+                    role="tablist"
+                    :aria-label="t('game.gameMenu')"
+                >
+                    <button
+                        v-for="tab in gameTabs"
+                        :key="tab.id"
+                        type="button"
+                        role="tab"
+                        class="flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-semibold transition"
+                        :class="
+                            activeTab === tab.id
+                                ? 'bg-[var(--surface-inset)] text-[var(--accent)]'
+                                : 'text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]'
+                        "
+                        :aria-label="tab.label"
+                        :title="tab.label"
+                        :aria-selected="activeTab === tab.id"
+                        @click="setActiveTab(tab.id)"
+                    >
+                        <component :is="tab.icon" class="tab-icon hidden h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span class="tab-label">{{ tab.label }}</span>
+                    </button>
                 </div>
 
-                <div v-if="!reviewMode && moves.length" class="mt-2 lg:hidden">
-                    <MobileMovesStrip
-                        :moves="moves"
-                        :review-analysis="reviewAnalysisForMoves"
-                        :start-number="startMoveNumber"
-                        :view-index="viewIndex"
-                        :disabled="isPuzzle && puzzleState.status !== 'solved'"
-                        @select="goToView"
-                    />
-                </div>
-
-                <VariationsPanel
-                    v-if="!reviewMode && (variations.length || activeLineId !== 'main')"
-                    class="mt-2 lg:hidden"
-                    :variations="variations"
-                    :active-line-id="activeLineId"
-                    @switch-line="switchLine"
-                />
-
-                <div v-if="reviewMode && reviewAnalysis" class="mt-2">
-                    <ReviewStrip
-                        :analysis="reviewAnalysis"
-                        :current-ply="viewIndex"
-                        :key-ply="reviewKeyPly"
-                        @select="selectReviewMove"
-                        @prev="stepReview(-1)"
-                        @next="stepReview(1)"
-                    />
-                </div>
-
-                <div v-if="!reviewMode" class="mt-3 hidden space-y-3 lg:block">
+                <div
+                    v-if="activeTab === 'moves'"
+                    class="thin-scroll mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1"
+                >
                     <MovesPanel
                         v-if="moves.length"
+                        flat
                         :moves="moves"
                         :review-analysis="reviewAnalysisForMoves"
                         :start-number="startMoveNumber"
@@ -2594,48 +2536,76 @@ async function deleteGame() {
                         :disabled="isPuzzle && puzzleState.status !== 'solved'"
                         @select="goToView"
                     />
-
                     <VariationsPanel
+                        v-if="variations.length || activeLineId !== 'main'"
+                        flat
                         :variations="variations"
                         :active-line-id="activeLineId"
                         @switch-line="switchLine"
                     />
                 </div>
-                </div>
-            </section>
 
-            <aside
-                :class="[
-                    'min-w-0 flex-col gap-4',
-                    mobileSheet === 'coach'
-                        ? 'fixed inset-x-0 bottom-[calc(3.6rem+env(safe-area-inset-bottom))] z-40 flex max-h-[55dvh] flex-col overflow-hidden rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:static lg:z-auto lg:bottom-auto lg:max-h-none lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:flex'
-                        : 'hidden lg:flex',
-                    !mobileSheet ? 'lg:sticky lg:top-20 lg:self-start' : '',
-                ]"
-            >
-                <div class="mb-2 flex items-center justify-between gap-2 lg:hidden">
-                    <span class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-                        {{ t('game.coachTitle') }}
-                    </span>
-                    <button
-                        type="button"
-                        class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
-                        :aria-label="t('common.close')"
-                        :title="t('common.close')"
-                        @click="mobileSheet = null"
-                    >
-                        <X class="h-4 w-4" aria-hidden="true" />
-                    </button>
+                <div
+                    v-else-if="activeTab === 'review'"
+                    class="thin-scroll mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1"
+                >
+                    <ReviewComment
+                        :move="reviewCurrentMove"
+                        :loading="!reviewAnalysis && (gameAnalysisAnalyzing || endAnalysisLoading)"
+                        :accuracy="reviewAnalysis?.accuracy?.[userColor] ?? null"
+                        :player-label="reviewMovePlayerLabel"
+                        @close="closeReview"
+                    />
+                    <template v-if="reviewAnalysis">
+                        <ReviewActionBar
+                            :best-active="reviewBestArrow"
+                            :playing="reviewPlaying"
+                            :key-ply="reviewKeyPly"
+                            :has-progress="reviewHasProgress"
+                            :can-restart="viewIndex > 0"
+                            :show-coach="false"
+                            :speed="reviewSpeed"
+                            @best="toggleReviewBestMove"
+                            @next="reviewNextAction"
+                            @restart="restartReviewPlayback"
+                            @change-speed="setReviewSpeed"
+                        />
+                        <ReviewStrip
+                            flat
+                            :analysis="reviewAnalysis"
+                            :current-ply="viewIndex"
+                            :key-ply="reviewKeyPly"
+                            @select="selectReviewMove"
+                            @prev="stepReview(-1)"
+                            @next="stepReview(1)"
+                        />
+                        <div class="flex flex-wrap items-center gap-3 px-1 text-[10px] text-[var(--muted)]">
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="inline-block h-0.5 w-3 rounded-full bg-[#ef4444]"></span>
+                                {{ t('game.reviewLegendPlayed') }}
+                            </span>
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="inline-block h-0.5 w-3 rounded-full bg-[#22c55e]"></span>
+                                {{ t('game.reviewLegendBest') }}
+                            </span>
+                        </div>
+                    </template>
+                    <GameAnalysisPanel
+                        ref="gameAnalysisPanelRef"
+                        :game-id="game.id"
+                        :moves-count="mainMoves.length"
+                        :llm-available="llmAvailable"
+                        :white-name="whitePlayerName"
+                        :black-name="blackPlayerName"
+                        @analysis-change="onReviewAnalysisChange"
+                        @analyzing-change="gameAnalysisAnalyzing = $event"
+                    />
                 </div>
 
-                <CoachPanel
-                    ref="coachPanel"
-                    :class="mobileSheet === 'coach' ? 'flex' : 'hidden lg:flex'"
+                <AnalysisTab
+                    v-else-if="activeTab === 'analysis'"
+                    class="mt-3"
                     :analysis-panel-visible="analysisPanelVisible"
-                    :hint-loading="hintLoading"
-                    :hint-button-label="hintButtonLabel"
-                    :move-index-for-fen="chatMoveIndexForFen"
-                    :hint="hint"
                     :analysis="analysis"
                     :analyzing="analyzing"
                     :eval-white="evalWhite"
@@ -2645,213 +2615,40 @@ async function deleteGame() {
                     :candidate-lines="candidateLines"
                     :has-candidate-arrows="candidateArrows.length > 0"
                     :show-candidate-arrows="showCandidateArrows"
-                    :is-game-over="isGameOver"
                     :turn-label="turnLabel"
-                    :can-review-game="canReviewGame"
-                    :review-mode="reviewMode"
-                    :game-id="game.id"
-                    :moves-count="mainMoves.length"
+                    :hint="hint"
+                    :hint-loading="hintLoading"
+                    :hint-button-label="hintButtonLabel"
+                    :is-game-over="isGameOver"
                     :llm-available="llmAvailable"
                     :feedback-enabled="feedbackEnabled"
+                    :feedback-feed="engineFeed"
+                    :active-feedback-id="activeFeedbackId"
+                    :move-index-for-fen="chatMoveIndexForFen"
+                    v-model:skip-hint="skipHint"
+                    @manual-analyze="manualAnalyze"
+                    @request-hint="requestHint"
+                    @toggle-arrows="toggleCandidateArrows"
+                    @jump-to-fen="jumpToChatMove"
+                    @toggle-feedback="toggleFeedback"
+                    @toggle-feedback-arrows="toggleFeedbackArrows"
+                />
+
+                <CoachPanel
+                    v-else-if="activeTab === 'coach'"
+                    ref="coachPanel"
+                    class="mt-3"
+                    :llm-available="llmAvailable"
                     :feed="feed"
                     :chat-input="chatInput"
                     :chat-loading="chatLoading"
-                    :active-feedback-id="activeFeedbackId"
-                    @toggle-card-arrows="toggleAnalysisCardArrows"
-                    @manual-analyze="manualAnalyze"
-                    @request-hint="requestHint"
-                    @analysis-change="onReviewAnalysisChange"
-                    @analyzing-change="gameAnalysisAnalyzing = $event"
+                    :move-index-for-fen="chatMoveIndexForFen"
                     @jump-to-fen="jumpToChatMove"
-                    @toggle-feedback="toggleFeedback"
                     @quick-ask="quickAsk"
                     @send="sendChat"
                     @chat-input="chatInput = $event"
-                    @toggle-feedback-arrows="toggleFeedbackArrows"
                 />
             </aside>
-        </div>
-
-        <div
-            v-if="mobileSheet !== null"
-            class="fixed inset-0 z-30 lg:hidden"
-            aria-hidden="true"
-            @click="mobileSheet = null"
-        ></div>
-
-        <div
-            v-if="mobileSheet === 'game'"
-            class="fixed inset-x-0 bottom-[calc(3.6rem+env(safe-area-inset-bottom))] z-40 max-h-[55dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:hidden"
-            role="menu"
-            :aria-label="t('game.options')"
-        >
-            <div class="mb-2 flex items-center justify-between gap-2">
-                <span class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-                    {{ t('game.options') }}
-                </span>
-                <button
-                    type="button"
-                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
-                    :aria-label="t('common.close')"
-                    :title="t('common.close')"
-                    @click="mobileSheet = null"
-                >
-                    <X class="h-4 w-4" aria-hidden="true" />
-                </button>
-            </div>
-            <div class="space-y-1">
-                <button
-                    type="button"
-                    role="menuitem"
-                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
-                    @click="mobileSheet = null; downloadBoardImage()"
-                >
-                    <ImageDown class="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                    {{ t('game.downloadImage') }}
-                </button>
-                <button
-                    type="button"
-                    role="menuitem"
-                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
-                    @click="mobileSheet = null; downloadPgn()"
-                >
-                    <FileText class="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                    {{ t('game.downloadPgn') }}
-                </button>
-                <button
-                    type="button"
-                    role="menuitem"
-                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
-                    @click="mobileSheet = null; downloadFen()"
-                >
-                    <FileCode class="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                    {{ t('game.downloadFen') }}
-                </button>
-                <button
-                    type="button"
-                    role="menuitem"
-                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
-                    @click="mobileSheet = null; downloadJson()"
-                >
-                    <FileJson class="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                    {{ t('game.downloadJson') }}
-                </button>
-
-                <div class="my-2 border-t border-[var(--line)]"></div>
-
-                <button
-                    type="button"
-                    role="menuitem"
-                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
-                    @click="mobileSheet = null; flipBoard()"
-                >
-                    <FlipVertical2 class="h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden="true" />
-                    {{ t('game.flipBoard') }}
-                </button>
-                <button
-                    v-if="!isPuzzle"
-                    type="button"
-                    role="menuitem"
-                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
-                    @click="mobileSheet = null; startTitleEdit()"
-                >
-                    <Pencil class="h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden="true" />
-                    {{ t('game.editTitle') }}
-                </button>
-                <button
-                    v-if="!isPuzzle"
-                    type="button"
-                    role="menuitem"
-                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--danger)] transition hover:bg-red-500/10"
-                    @click="mobileSheet = null; deleteGame()"
-                >
-                    <Trash2 class="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {{ t('game.delete') }}
-                </button>
-            </div>
-        </div>
-
-        <div
-            v-if="mobileSheet === 'abort'"
-            class="fixed inset-x-0 bottom-[calc(3.6rem+env(safe-area-inset-bottom))] z-40 max-h-[55dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl lg:hidden"
-            role="menu"
-            :aria-label="t('game.abort')"
-        >
-            <div class="mb-2 flex items-center justify-between gap-2">
-                <span class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-                    {{ t('game.abort') }}
-                </span>
-                <button
-                    type="button"
-                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
-                    :aria-label="t('common.close')"
-                    :title="t('common.close')"
-                    @click="mobileSheet = null"
-                >
-                    <X class="h-4 w-4" aria-hidden="true" />
-                </button>
-            </div>
-            <div v-if="canEndGame" class="space-y-1">
-                <button
-                    type="button"
-                    role="menuitem"
-                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-40"
-                    :disabled="drawOffering || engineThinking"
-                    @click="mobileSheet = null; offerDraw()"
-                >
-                    <Handshake class="h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden="true" />
-                    {{ drawOffering ? t('game.drawOfferSending') : t('game.drawOffer') }}
-                </button>
-                <button
-                    type="button"
-                    role="menuitem"
-                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--warn)] transition hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-40"
-                    :disabled="drawOffering"
-                    @click="mobileSheet = null; resignGame()"
-                >
-                    <Flag class="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {{ t('game.resign') }}
-                </button>
-            </div>
-            <p v-else class="px-2 py-2 text-xs text-[var(--muted)]">
-                {{ t('game.abortUnavailable') }}
-            </p>
-        </div>
-
-        <div
-            v-if="!reviewMode || reviewAnalysis"
-            class="fixed inset-x-3 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-full border border-[var(--line)] bg-[var(--surface)]/95 p-1.5 shadow-[var(--shadow-float)] backdrop-blur lg:hidden"
-        >
-            <ReviewActionBar
-                v-if="reviewMode && reviewAnalysis"
-                :best-active="reviewBestArrow"
-                :playing="reviewPlaying"
-                :key-ply="reviewKeyPly"
-                :has-progress="reviewHasProgress"
-                :can-restart="viewIndex > 0"
-                :speed="reviewSpeed"
-                @coach="openReviewCoach"
-                @best="toggleReviewBestMove"
-                @next="reviewNextAction"
-                @restart="restartReviewPlayback"
-                @change-speed="setReviewSpeed"
-            />
-            <GameActionBar
-                v-else-if="!reviewMode"
-                :options-active="mobileSheet === 'game'"
-                :show-review="canReviewGame"
-                :abort-active="mobileSheet === 'abort'"
-                :abort-disabled="!canEndGame"
-                :hint-active="Boolean(hint)"
-                :hint-disabled="hintLoading || isGameOver || !analysisPanelVisible"
-                :hint-loading="hintLoading"
-                :undo-disabled="isPuzzle || !moves.length || engineThinking"
-                @options="toggleMobileSheet('game')"
-                @abort="toggleMobileSheet('abort')"
-                @review="startReview"
-                @hint="handleMobileHint"
-                @undo="undoMove"
-            />
         </div>
 
         <GameInfoModal
