@@ -10,6 +10,7 @@ import { TutorService } from './tutor.js';
 import { ScreenshotImporter } from './screenshot.js';
 import { seedCatalogIfEmpty } from './catalog.js';
 import { extractLichessGameId, importRemoteGames } from './remoteImport.js';
+import { summarizeGameState } from './gameState.js';
 import { fetchDailyPuzzle } from './puzzles.js';
 import * as ChessHelper from './chess.js';
 import { AppError, NotFoundError } from './errors.js';
@@ -235,7 +236,18 @@ export function createApp(options = {}) {
     });
 
     app.get('/api/games', (req, res) => {
-        res.json(db.listGames(ownerScope(req)));
+        const scope = ownerScope(req);
+        const tutor = requestTutor();
+        const games = db.listGames(scope).map((summary) => {
+            const game = db.getGame(summary.id, scope);
+            const cached = db.getGameAnalysis(summary.id);
+            const hasAnalysis = Boolean(
+                game && cached && cached.fingerprint === tutor.gameFingerprint(game),
+            );
+            const { state, result } = summarizeGameState(game || summary);
+            return { ...summary, state, result, has_analysis: hasAnalysis };
+        });
+        res.json(games);
     });
 
     app.post('/api/games', (req, res) => {

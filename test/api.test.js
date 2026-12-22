@@ -320,6 +320,12 @@ test('game analysis endpoint runs on demand, caches by game fingerprint and reje
     assert.equal(review.summary_source, null);
     assert.ok(Array.isArray(review.key_moments));
 
+    const listAfterAnalysis = await ctx.request('/api/games');
+    const listedWithAnalysis = listAfterAnalysis.data.find((item) => item.id === gameId);
+    assert.equal(listedWithAnalysis.state, 'active');
+    assert.equal(listedWithAnalysis.result, null);
+    assert.equal(listedWithAnalysis.has_analysis, true);
+
     const progressAfter = await ctx.request(`/api/games/${gameId}/analysis/progress`);
     assert.equal(progressAfter.status, 200);
     assert.deepEqual(progressAfter.data, { active: false, progress: null });
@@ -343,11 +349,59 @@ test('game analysis endpoint runs on demand, caches by game fingerprint and reje
     });
     const invalidated = await ctx.request(`/api/games/${gameId}/analysis`);
     assert.deepEqual(invalidated.data, { analysis: null, cached: false });
+    const listAfterChange = await ctx.request('/api/games');
+    assert.equal(
+        listAfterChange.data.find((item) => item.id === gameId).has_analysis,
+        false,
+    );
 
     const missing = await ctx.request('/api/games/999999/analysis');
     assert.equal(missing.status, 404);
     const missingProgress = await ctx.request('/api/games/999999/analysis/progress');
     assert.equal(missingProgress.status, 404);
+});
+
+test('games list classifies active, finished and historical games with results', async (t) => {
+    const ctx = await startTestApp();
+    t.after(() => ctx.close());
+
+    const checkmateFen = 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3';
+    const stalemateFen = '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1';
+    const payloads = [
+        { title: 'Active game', source: 'manual', mode: 'engine' },
+        { title: 'Local finished', source: 'manual', metadata: { result: '0-1' } },
+        { title: 'Checkmate game', source: 'fen', initial_fen: checkmateFen },
+        { title: 'Stalemate game', source: 'fen', initial_fen: stalemateFen },
+        {
+            title: 'Imported historic',
+            source: 'lichess',
+            metadata: { white: 'Alice', black: 'Bob', result: '1-0' },
+        },
+    ];
+    for (const body of payloads) {
+        const created = await ctx.request('/api/games', { method: 'POST', body });
+        assert.equal(created.status, 201, created.data?.message);
+    }
+
+    const list = await ctx.request('/api/games');
+    assert.equal(list.status, 200);
+    const byTitle = Object.fromEntries(list.data.map((item) => [item.title, item]));
+
+    assert.equal(byTitle['Active game'].state, 'active');
+    assert.equal(byTitle['Active game'].result, null);
+    assert.equal(byTitle['Active game'].has_analysis, false);
+
+    assert.equal(byTitle['Local finished'].state, 'finished');
+    assert.equal(byTitle['Local finished'].result, '0-1');
+    assert.equal(byTitle['Local finished'].has_analysis, false);
+
+    assert.equal(byTitle['Checkmate game'].state, 'finished');
+    assert.equal(byTitle['Checkmate game'].result, '0-1');
+    assert.equal(byTitle['Stalemate game'].state, 'finished');
+    assert.equal(byTitle['Stalemate game'].result, '1/2-1/2');
+
+    assert.equal(byTitle['Imported historic'].state, 'historical');
+    assert.equal(byTitle['Imported historic'].result, '1-0');
 });
 
 test('hint levels progress from concept to exact move', async (t) => {
