@@ -1,9 +1,10 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import {
     ArrowRight,
+    ArrowUp,
     ChartColumn,
     ChessPawn,
     CircleCheck,
@@ -35,6 +36,8 @@ const deletingId = ref(null);
 const health = ref(null);
 const historyQuery = ref('');
 const historicalLimit = ref(HISTORY_PAGE_SIZE);
+const showScrollTop = ref(false);
+const SCROLL_TOP_THRESHOLD = 420;
 
 const activeGames = computed(() => games.value.filter((game) => game.state === 'active'));
 const finishedGames = computed(() => games.value.filter((game) => game.state === 'finished'));
@@ -156,6 +159,14 @@ function scrollToSection(id) {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+function updateScrollTop() {
+    showScrollTop.value = window.scrollY > SCROLL_TOP_THRESHOLD;
+}
+
+function scrollToTop() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 function showMoreHistorical() {
     historicalLimit.value += HISTORY_PAGE_SIZE;
 }
@@ -187,7 +198,15 @@ async function removeGame(game) {
     }
 }
 
-onMounted(load);
+onMounted(() => {
+    updateScrollTop();
+    window.addEventListener('scroll', updateScrollTop, { passive: true });
+    load();
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('scroll', updateScrollTop);
+});
 </script>
 
 <template>
@@ -635,5 +654,25 @@ onMounted(load);
                 </div>
             </section>
         </template>
+
+        <Transition
+            enter-active-class="transition duration-200 ease-out"
+            enter-from-class="translate-y-2 opacity-0"
+            enter-to-class="translate-y-0 opacity-100"
+            leave-active-class="transition duration-150 ease-in"
+            leave-from-class="translate-y-0 opacity-100"
+            leave-to-class="translate-y-2 opacity-0"
+        >
+            <button
+                v-if="showScrollTop"
+                type="button"
+                class="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-4 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--surface-2)] text-[var(--ink-strong)] shadow-xl transition hover:border-sky-500/50 hover:bg-[var(--surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/60 sm:bottom-6 sm:right-6"
+                :aria-label="t('common.backToTop')"
+                :title="t('common.backToTop')"
+                @click="scrollToTop"
+            >
+                <ArrowUp class="h-5 w-5" aria-hidden="true" />
+            </button>
+        </Transition>
     </div>
 </template>

@@ -37,6 +37,7 @@ export default {
     },
     common: {
         backToGames: 'Partidas',
+        backToTop: 'Volver arriba',
         cancel: 'Cancelar',
         close: 'Cerrar',
         retry: 'Reintentar',

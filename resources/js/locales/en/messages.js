@@ -37,6 +37,7 @@ export default {
     },
     common: {
         backToGames: 'Games',
+        backToTop: 'Back to top',
         cancel: 'Cancel',
         close: 'Close',
         retry: 'Retry',
