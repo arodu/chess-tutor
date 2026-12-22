@@ -25,6 +25,14 @@ function requestHeaders(extra = {}) {
     return headers;
 }
 
+function retryableStatus(status) {
+    return status === 408 || status === 425 || status === 429 || status >= 500;
+}
+
+function retryDelay(attempt) {
+    return Math.min(1500, 250 * 2 ** Math.min(attempt, 3));
+}
+
 async function request(path, { method = 'GET', body, form, retries } = {}) {
     const target = url(path);
     const opts = { method, headers: requestHeaders(), redirect: 'manual' };
@@ -49,6 +57,15 @@ async function request(path, { method = 'GET', body, form, retries } = {}) {
             }
             accessExpired.value = false;
             if (response.status === 204) return null;
+            if (retryableStatus(response.status) && attempt < attempts) {
+                try {
+                    await response.body?.cancel?.();
+                } catch {
+                    // Ignore body cancellation errors before retrying.
+                }
+                await new Promise((resolve) => setTimeout(resolve, retryDelay(attempt)));
+                continue;
+            }
             text = await response.text();
             break;
         } catch (error) {
@@ -56,7 +73,7 @@ async function request(path, { method = 'GET', body, form, retries } = {}) {
             if (attempt >= attempts) {
                 throw new Error(i18n.global.t('errors.connection'));
             }
-            await new Promise((resolve) => setTimeout(resolve, 200 * (attempt + 1)));
+            await new Promise((resolve) => setTimeout(resolve, retryDelay(attempt)));
         }
     }
 
@@ -76,12 +93,19 @@ async function request(path, { method = 'GET', body, form, retries } = {}) {
         ) {
             window.dispatchEvent(new CustomEvent('chess-tutor-auth-required'));
         }
-        let message = (data && data.message) || `Error ${response.status}`;
-        if (data && data.errors) {
+        let message =
+            data && typeof data === 'object' && data.message ? data.message : '';
+        if (!message && data && typeof data === 'object' && data.errors) {
             const first = Object.values(data.errors)[0];
             if (Array.isArray(first) && first[0]) {
                 message = first[0];
             }
+        }
+        if (!message) {
+            message =
+                response.status >= 500
+                    ? i18n.global.t('errors.connection')
+                    : `Error ${response.status}`;
         }
         const error = new Error(message);
         error.status = response.status;
@@ -122,7 +146,7 @@ export const api = {
     explain: (payload) =>
         request('/api/tutor/explain', { method: 'POST', body: payload, retries: 2 }),
     engineMove: (payload) =>
-        request('/api/tutor/engine-move', { method: 'POST', body: payload, retries: 3 }),
+        request('/api/tutor/engine-move', { method: 'POST', body: payload, retries: 5 }),
     chat: (gameId, payload) => request(`/api/games/${gameId}/chat`, { method: 'POST', body: payload }),
     chatEphemeral: (payload) =>
         request('/api/chat', { method: 'POST', body: payload, retries: 2 }),

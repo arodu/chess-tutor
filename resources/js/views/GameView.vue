@@ -115,6 +115,7 @@ const coachPanel = ref(null);
 const chatInput = ref('');
 const chatLoading = ref(false);
 const engineThinking = ref(false);
+const engineMoveRetry = ref(false);
 const actionError = ref('');
 const llmAvailable = ref(true);
 const feedbackEnabled = ref(settings.explainMoves === true);
@@ -805,6 +806,7 @@ async function load() {
     engineFeed.value = [];
     feed.value = [];
     localNotice.value = '';
+    engineMoveRetry.value = false;
     gameInfoOpen.value = false;
     endModalReady.value = false;
     gameEndModalOpen.value = false;
@@ -963,6 +965,7 @@ async function runAnalysis(depth = 12, multipv = 3, reportError = false, force =
 
 function manualAnalyze() {
     actionError.value = '';
+    engineMoveRetry.value = false;
     runAnalysis(12, 3, true, true);
 }
 
@@ -1127,6 +1130,7 @@ function markPuzzleSolved() {
 async function onPuzzleBoardMove(payload) {
     if (!puzzleData.value || puzzleState.value.status !== 'playing' || puzzleState.value.busy) return;
     actionError.value = '';
+    engineMoveRetry.value = false;
     const expected = puzzleData.value.line?.[puzzleState.value.nextIndex];
     if (!expected) return;
     if (payload.uci !== expected.uci) {
@@ -1163,6 +1167,7 @@ async function onBoardMove(payload) {
     }
     if (!game.value || isGameOver.value || engineThinking.value) return;
     actionError.value = '';
+    engineMoveRetry.value = false;
 
     const fenBefore = fen.value;
     const historyBefore = moves.value.map((m) => m.san).slice(-16);
@@ -1225,6 +1230,10 @@ async function maybeEngineMove() {
     if (reviewPlaying.value || reviewKeyPly.value !== null) return;
     if (isViewingHistory.value || engineThinking.value || !engineTurn.value) return;
 
+    if (engineMoveRetry.value) {
+        actionError.value = '';
+        engineMoveRetry.value = false;
+    }
     engineThinking.value = true;
     try {
         await new Promise((resolve) => setTimeout(resolve, 350));
@@ -1257,10 +1266,18 @@ async function maybeEngineMove() {
         playMoveSound(entry);
         await persistState();
     } catch (e) {
+        engineMoveRetry.value = true;
         actionError.value = t('game.engineMoveError', { message: e.message });
     } finally {
         engineThinking.value = false;
     }
+}
+
+function retryEngineMove() {
+    if (engineThinking.value) return;
+    actionError.value = '';
+    engineMoveRetry.value = false;
+    maybeEngineMove();
 }
 
 watch(analysis, () => {
@@ -1320,6 +1337,7 @@ function toggleFeedbackArrows(item) {
 async function requestHint() {
     if (!game.value || hintLoading.value) return;
     actionError.value = '';
+    engineMoveRetry.value = false;
     const targetFen = fen.value;
     const nextLevel = hintLevel.value >= 3 ? 1 : hintLevel.value + 1;
     hintLoading.value = true;
@@ -1622,6 +1640,7 @@ async function undoMove() {
     if (!game.value || !moves.value.length || engineThinking.value) return;
     stopReviewPlayback();
     actionError.value = '';
+    engineMoveRetry.value = false;
     localNotice.value = '';
 
     let guard = 0;
@@ -1658,6 +1677,7 @@ async function sendChat() {
     if (!message || chatLoading.value || !game.value) return;
 
     actionError.value = '';
+    engineMoveRetry.value = false;
     chatLoading.value = true;
     const tempId = `tmp-${Date.now()}`;
     const targetFen = fen.value;
@@ -1807,6 +1827,7 @@ function reportDownloadError(error) {
 async function downloadBoardImage() {
     closeGameMenu();
     actionError.value = '';
+    engineMoveRetry.value = false;
     try {
         const blob = await renderBoardImage({
             fen: fen.value,
@@ -1832,6 +1853,7 @@ async function downloadBoardImage() {
 function downloadPgn() {
     closeGameMenu();
     actionError.value = '';
+    engineMoveRetry.value = false;
     try {
         const pgn = buildPgn(initialFen.value, mainMoves.value, gameMetadata.value);
         if (!pgn) throw new Error(t('game.downloadInvalid'));
@@ -1847,6 +1869,7 @@ function downloadPgn() {
 function downloadFen() {
     closeGameMenu();
     actionError.value = '';
+    engineMoveRetry.value = false;
     triggerDownload(
         new Blob([`${fen.value}\n`], { type: 'text/plain;charset=utf-8' }),
         `${downloadFileBase()}.fen`,
@@ -1871,6 +1894,7 @@ function cleanExportMove(move) {
 function downloadJson() {
     closeGameMenu();
     actionError.value = '';
+    engineMoveRetry.value = false;
     try {
         const messages = Array.isArray(game.value?.messages)
             ? game.value.messages.map((message) => ({
@@ -1943,6 +1967,7 @@ async function saveTitleEdit() {
     }
     savingTitle.value = true;
     actionError.value = '';
+    engineMoveRetry.value = false;
     try {
         const updated = await api.updateGame(game.value.id, { title: nextTitle });
         game.value.title = typeof updated?.title === 'string' ? updated.title : nextTitle;
@@ -2036,6 +2061,7 @@ async function resignGame() {
     if (!canEndGame.value || drawOffering.value) return;
     if (!window.confirm(t('game.resignConfirm'))) return;
     actionError.value = '';
+    engineMoveRetry.value = false;
     const result = userColor.value === 'white' ? '0-1' : '1-0';
     await applyLocalEnd('resignation', result);
 }
@@ -2043,6 +2069,7 @@ async function resignGame() {
 async function offerDraw() {
     if (!canEndGame.value || drawOffering.value || engineThinking.value) return;
     actionError.value = '';
+    engineMoveRetry.value = false;
     localNotice.value = '';
     stopReviewPlayback();
     if (game.value?.mode !== 'engine') {
@@ -2442,9 +2469,30 @@ async function deleteGame() {
             :state="puzzleState"
         />
 
-        <div v-if="actionError" class="mb-4 flex items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-[var(--danger)]">
+        <div
+            v-if="actionError"
+            class="mb-4 flex items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-[var(--danger)]"
+            role="alert"
+        >
             <span>{{ actionError }}</span>
-            <button type="button" class="text-xs text-[var(--danger)] hover:text-[var(--danger)]" @click="actionError = ''">{{ t('game.closeError') }}</button>
+            <div class="flex shrink-0 items-center gap-2">
+                <button
+                    v-if="engineMoveRetry"
+                    type="button"
+                    class="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs font-semibold text-[var(--danger)] transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                    :disabled="engineThinking"
+                    @click="retryEngineMove"
+                >
+                    {{ t('common.retry') }}
+                </button>
+                <button
+                    type="button"
+                    class="text-xs text-[var(--danger)] hover:text-[var(--danger)]"
+                    @click="actionError = ''; engineMoveRetry = false"
+                >
+                    {{ t('game.closeError') }}
+                </button>
+            </div>
         </div>
 
         <div v-if="localNotice" class="mb-4 flex items-start justify-between gap-3 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm text-[var(--accent)]">

@@ -21,7 +21,9 @@ black or random) and Stockfish level.
 Games against Stockfish (and local study games) include **Offer draw** and
 **Resign** actions in the game header. Stockfish accepts a draw offer when the
 position is roughly balanced and declines otherwise; study games declare a draw
-immediately. Local endings are stored in game metadata (`result`,
+immediately. Engine-move requests retry automatically on transient network or
+gateway errors (including Cloudflare 5xx/530 responses), and if they still fail
+the error banner offers a **Retry** action without leaving the game. Local endings are stored in game metadata (`result`,
 `termination`), show a result banner above the board, and appear in the game
 review panel. A draw is also declared
 automatically when the same position occurs three times on the played line
