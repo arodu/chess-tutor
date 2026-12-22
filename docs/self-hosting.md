@@ -111,6 +111,7 @@ Generic OpenID Connect provider for Google, Authentik, Keycloak, etc.:
     LLM_BASE_URL=https://your-provider.example/v1
     LLM_API_KEY=<your token>
     LLM_MODEL=fast
+    LLM_ANALYSIS_MODEL=deepseek-v4.1-flash-ultra-fast
     LLM_VISION_MODEL=vision
     ```
 

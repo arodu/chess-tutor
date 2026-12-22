@@ -518,6 +518,7 @@ test('TutorService analyzeGame computes accuracy, classifications, key moments a
         }),
     );
 
+    tutor.config.llm.analysisModel = 'deepseek-v4.1-flash-ultra-fast';
     const review = await tutor.analyzeGame(REVIEW_GAME, 'en');
     assert.equal(review.version, 1);
     assert.equal(review.fingerprint, tutor.gameFingerprint(REVIEW_GAME));
@@ -541,6 +542,7 @@ test('TutorService analyzeGame computes accuracy, classifications, key moments a
     assert.match(calls[0][0][1].content, /Alice vs Bob/);
     assert.match(calls[0][0][1].content, /Open Game \(C20\)/);
     assert.match(calls[0][0][1].content, /1\.\.\. e5/);
+    assert.equal(calls[0][1], 'deepseek-v4.1-flash-ultra-fast');
     assert.equal(calls[0][2], 450);
     assert.equal(calls[0][4], 'en');
 });

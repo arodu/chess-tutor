@@ -74,6 +74,7 @@ export function loadConfig(env = process.env) {
             baseUrl: env.LLM_BASE_URL || '',
             apiKey: env.LLM_API_KEY || '',
             model: env.LLM_MODEL || 'fast',
+            analysisModel: env.LLM_ANALYSIS_MODEL || env.LLM_MODEL || 'fast',
             visionModel: env.LLM_VISION_MODEL || 'vision',
             visionMaxTokens: intEnv(env, 'LLM_VISION_MAX_TOKENS', 4000),
             timeout: intEnv(env, 'LLM_TIMEOUT', 60),

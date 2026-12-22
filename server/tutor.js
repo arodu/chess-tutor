@@ -467,6 +467,7 @@ export class TutorService {
                     450,
                     0.4,
                     lang,
+                    this.config?.llm?.analysisModel || null,
                 );
                 summary = this.cleanLlmText(answer) || null;
             } catch (error) {
@@ -490,8 +491,8 @@ export class TutorService {
         };
     }
 
-    async callLlm(messages, maxTokens, temperature, lang = 'en') {
-        return this.llm.chat(messages, null, maxTokens, temperature, lang);
+    async callLlm(messages, maxTokens, temperature, lang = 'en', model = null) {
+        return this.llm.chat(messages, model, maxTokens, temperature, lang);
     }
 
     cleanLlmText(text) {

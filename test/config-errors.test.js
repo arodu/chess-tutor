@@ -30,6 +30,7 @@ test('loadConfig uses defaults and parses environment overrides', () => {
     assert.equal(defaults.stockfish.gameAnalysisDepth, 10);
     assert.equal(defaults.stockfish.engineTimeout, 25);
     assert.equal(defaults.llm.model, 'fast');
+    assert.equal(defaults.llm.analysisModel, 'fast');
     assert.equal(defaults.llm.visionModel, 'vision');
     assert.equal(defaults.llm.visionMaxTokens, 4000);
     assert.equal(defaults.llm.timeout, 60);
@@ -44,6 +45,7 @@ test('loadConfig uses defaults and parses environment overrides', () => {
         LLM_BASE_URL: 'http://llm.test/v1',
         LLM_API_KEY: 'key',
         LLM_MODEL: 'smart',
+        LLM_ANALYSIS_MODEL: 'fast-analysis',
         LLM_VISION_MODEL: 'vision-pro',
         LLM_VISION_MAX_TOKENS: '1200',
         LLM_TIMEOUT: '15',
@@ -86,6 +88,7 @@ test('loadConfig uses defaults and parses environment overrides', () => {
     assert.equal(custom.llm.baseUrl, 'http://llm.test/v1');
     assert.equal(custom.llm.apiKey, 'key');
     assert.equal(custom.llm.model, 'smart');
+    assert.equal(custom.llm.analysisModel, 'fast-analysis');
     assert.equal(custom.llm.visionModel, 'vision-pro');
     assert.equal(custom.llm.visionMaxTokens, 1200);
     assert.equal(custom.llm.timeout, 15);

@@ -46,8 +46,15 @@ LLM_BASE_URL=http://llm-gateway:4010/v1   # internal gateway in the homelab
 # or direct: https://opencode.ai/inference/openai/v1
 LLM_API_KEY=...
 LLM_MODEL=fast
+LLM_ANALYSIS_MODEL=fast        # optional faster model for game review summaries
 LLM_VISION_MODEL=vision
 ```
+
+`LLM_ANALYSIS_MODEL` is used only for the full-game review summary and falls
+back to `LLM_MODEL` when empty. With OpenCode Console, the faster DeepSeek
+variants are `deepseek-v4.1-flash-fast` and
+`deepseek-v4.1-flash-ultra-fast`; the latter is recommended for game analysis so
+the review loads faster.
 
 The LLM key is configured server-side only; there is no per-user API key field
 in the UI.

@@ -9,8 +9,8 @@
   mode. Authenticated users sync preferences through `/api/settings`; in `none`
   mode they stay in browser `localStorage`.
 - **Server-side LLM key:** configured once with `LLM_API_KEY` (and
-  `LLM_BASE_URL`, `LLM_MODEL`, `LLM_VISION_MODEL`) in `.env`; there is no
-  per-user key field in the UI.
+  `LLM_BASE_URL`, `LLM_MODEL`, `LLM_ANALYSIS_MODEL`, `LLM_VISION_MODEL`) in
+  `.env`; there is no per-user key field in the UI.
 - **SQLite via `node:sqlite`:** enough for personal use; no queues or workers.
   Engine and LLM calls run inside the request; the asynchronous Node server
   handles concurrent requests while Stockfish runs as a short-lived child
