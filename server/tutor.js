@@ -329,7 +329,7 @@ export class TutorService {
         return { content: reply, source, analysis };
     }
 
-    async analyzeGame(game, lang = 'en') {
+    async analyzeGame(game, lang = 'en', onProgress = null) {
         const rawMoves = Array.isArray(game?.moves) ? game.moves : [];
         if (rawMoves.length === 0) {
             throw new ValidationError(t(lang, 'validation.no_moves'));
@@ -357,8 +357,19 @@ export class TutorService {
         }
 
         const analyses = [];
-        for (const positionFen of positions) {
-            analyses.push(await this.stockfish.analyze(positionFen, depth, 1, lang));
+        const totalPositions = positions.length;
+        const report = (update) => {
+            if (typeof onProgress === 'function') onProgress(update);
+        };
+        report({ stage: 'stockfish', current: 0, total: totalPositions, percent: 0 });
+        for (let index = 0; index < positions.length; index += 1) {
+            analyses.push(await this.stockfish.analyze(positions[index], depth, 1, lang));
+            report({
+                stage: 'stockfish',
+                current: index + 1,
+                total: totalPositions,
+                percent: Math.round(((index + 1) / totalPositions) * 85),
+            });
         }
 
         const classifications = ['best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder'];
@@ -459,6 +470,7 @@ export class TutorService {
                     black_counts: countsText('black'),
                     key_moments: keyText,
                 });
+                report({ stage: 'summary', current: totalPositions, total: totalPositions, percent: 92 });
                 const answer = await this.callLlm(
                     [
                         { role: 'system', content: t(lang, 'game_analysis.system_prompt') },
@@ -476,6 +488,7 @@ export class TutorService {
             }
         }
 
+        report({ stage: 'done', current: totalPositions, total: totalPositions, percent: 100 });
         return {
             version: 1,
             fingerprint: this.gameFingerprint(game),

@@ -96,7 +96,9 @@ arrows, and the split button handles **Start/Pause/Continue** with a speed menu
 appears only when the review is not at the starting position. The review strip
 provides previous/next navigation and the move list with classifications and
 progress; the move list is not duplicated below it (the Moves tab keeps the
-full list with marks and best alternatives). Playback
+full list with marks and best alternatives). While a game review is being
+analyzed, the Review tab shows a progress bar with the current Stockfish
+position and a summary-generation phase. Playback
 pauses on inaccuracies, mistakes and blunders for either side, shows the short
 deterministic comment, draws the played move with a classification-colored
 arrow (yellow for inaccuracies, red for mistakes and blunders) and the best

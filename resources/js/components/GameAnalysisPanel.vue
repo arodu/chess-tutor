@@ -20,6 +20,8 @@ const analyzing = ref(false);
 const analysis = ref(null);
 const loadError = ref('');
 const analyzeError = ref('');
+const analysisProgress = ref(null);
+let progressTimer = null;
 
 const classificationKeys = [
     'best',
@@ -31,6 +33,51 @@ const classificationKeys = [
 ];
 const whiteLabel = computed(() => props.whiteName || t('common.white'));
 const blackLabel = computed(() => props.blackName || t('common.black'));
+const progressPercent = computed(() => {
+    const value = Number(analysisProgress.value?.percent);
+    if (!Number.isFinite(value)) return 0;
+    return Math.max(0, Math.min(100, Math.round(value)));
+});
+const progressLabel = computed(() => {
+    const progress = analysisProgress.value;
+    if (progress?.stage === 'summary') return t('gameAnalysis.progressSummary');
+    if (progress?.stage === 'stockfish' && progress.current > 0) {
+        return t('gameAnalysis.progressPositions', {
+            current: Math.min(progress.current, progress.total || progress.current),
+            total: progress.total || progress.current,
+        });
+    }
+    return t('gameAnalysis.analyzingHint');
+});
+
+function stopProgressPolling() {
+    if (progressTimer !== null) {
+        clearInterval(progressTimer);
+        progressTimer = null;
+    }
+}
+
+function startProgressPolling() {
+    stopProgressPolling();
+    analysisProgress.value = {
+        stage: 'stockfish',
+        current: 0,
+        total: props.movesCount + 1,
+        percent: 0,
+    };
+    const poll = async () => {
+        if (!analyzing.value) return;
+        try {
+            const res = await api.getGameAnalysisProgress(props.gameId);
+            if (!analyzing.value) return;
+            if (res?.active && res.progress) analysisProgress.value = res.progress;
+        } catch {
+            // Progress is optional; keep the spinner running if polling fails.
+        }
+    };
+    poll();
+    progressTimer = setInterval(poll, 500);
+}
 
 function classStyle(classification) {
     return CLASSIFICATION_STYLES[classification] || CLASSIFICATION_STYLES.good;
@@ -86,6 +133,7 @@ async function runAnalysis() {
     if (analyzing.value) return;
     analyzing.value = true;
     analyzeError.value = '';
+    startProgressPolling();
     try {
         let res = await api.analyzeGame(props.gameId);
         let candidate = res?.analysis ?? null;
@@ -102,6 +150,8 @@ async function runAnalysis() {
     } catch (e) {
         analyzeError.value = t('gameAnalysis.error', { message: e.message });
     } finally {
+        stopProgressPolling();
+        analysisProgress.value = null;
         analyzing.value = false;
     }
 }
@@ -109,7 +159,10 @@ async function runAnalysis() {
 defineExpose({ runAnalysis, ensureAnalysis });
 
 onMounted(loadCachedTracked);
-onBeforeUnmount(() => emit('analysis-change', null));
+onBeforeUnmount(() => {
+    stopProgressPolling();
+    emit('analysis-change', null);
+});
 watch(analyzing, (value) => emit('analyzing-change', value));
 watch(
     () => props.gameId,
@@ -173,6 +226,27 @@ watch(
                     <span v-if="analyzing" class="text-[11px] text-[var(--muted-2)]">
                         {{ t('gameAnalysis.analyzingHint') }}
                     </span>
+                </div>
+                <div v-if="analyzing" class="mt-3 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2 text-[11px] text-[var(--muted)]">
+                        <span class="truncate">{{ progressLabel }}</span>
+                        <span class="shrink-0 font-semibold tabular-nums text-[var(--accent)]">
+                            {{ progressPercent }}%
+                        </span>
+                    </div>
+                    <div
+                        class="h-1.5 overflow-hidden rounded-full bg-[var(--surface-2)] ring-1 ring-inset ring-[var(--line)]"
+                        role="progressbar"
+                        :aria-label="t('gameAnalysis.analyzing')"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        :aria-valuenow="progressPercent"
+                    >
+                        <div
+                            class="h-full rounded-full bg-sky-500 transition-[width] duration-300 ease-out"
+                            :style="{ width: `${progressPercent}%` }"
+                        ></div>
+                    </div>
                 </div>
                 <p v-if="analyzeError" class="mt-2 text-xs text-[var(--danger)]">
                     {{ analyzeError }}

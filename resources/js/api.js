@@ -112,6 +112,8 @@ export const api = {
     updateGame: (id, payload) => request(`/api/games/${id}`, { method: 'PATCH', body: payload }),
     deleteGame: (id) => request(`/api/games/${id}`, { method: 'DELETE' }),
     getGameAnalysis: (id) => request(`/api/games/${id}/analysis`),
+    getGameAnalysisProgress: (id) =>
+        request(`/api/games/${id}/analysis/progress`, { retries: 0 }),
     analyzeGame: (id) =>
         request(`/api/games/${id}/analysis`, { method: 'POST', body: {}, retries: 0 }),
     analyze: (payload) =>

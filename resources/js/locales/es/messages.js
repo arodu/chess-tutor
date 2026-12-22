@@ -623,6 +623,8 @@ export default {
         analyzeButton: 'Analizar partida',
         analyzing: 'Analizando partida…',
         analyzingHint: 'Puede tardar unos segundos según la cantidad de jugadas.',
+        progressPositions: 'Analizando posición {current} de {total}',
+        progressSummary: 'Generando el resumen…',
         error: 'No se pudo analizar la partida: {message}',
         stale: 'La partida cambió mientras se analizaba; intenta de nuevo.',
         keyMomentBadge: 'Momento clave',

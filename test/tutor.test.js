@@ -519,7 +519,12 @@ test('TutorService analyzeGame computes accuracy, classifications, key moments a
     );
 
     tutor.config.llm.analysisModel = 'deepseek-v4.1-flash-ultra-fast';
-    const review = await tutor.analyzeGame(REVIEW_GAME, 'en');
+    const progress = [];
+    const review = await tutor.analyzeGame(REVIEW_GAME, 'en', (update) => progress.push(update));
+    assert.deepEqual(progress[0], { stage: 'stockfish', current: 0, total: 3, percent: 0 });
+    assert.ok(progress.some((item) => item.stage === 'stockfish' && item.current === 3 && item.percent === 85));
+    assert.ok(progress.some((item) => item.stage === 'summary' && item.percent === 92));
+    assert.deepEqual(progress.at(-1), { stage: 'done', current: 3, total: 3, percent: 100 });
     assert.equal(review.version, 1);
     assert.equal(review.fingerprint, tutor.gameFingerprint(REVIEW_GAME));
     assert.equal(review.depth, 10);

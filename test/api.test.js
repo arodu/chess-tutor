@@ -300,6 +300,10 @@ test('game analysis endpoint runs on demand, caches by game fingerprint and reje
         body: { fen: fenAfterE5, moves, pgn: '1. e4 e5 *' },
     });
 
+    const progressBefore = await ctx.request(`/api/games/${gameId}/analysis/progress`);
+    assert.equal(progressBefore.status, 200);
+    assert.deepEqual(progressBefore.data, { active: false, progress: null });
+
     const analyzed = await ctx.request(`/api/games/${gameId}/analysis`, {
         method: 'POST',
         body: {},
@@ -315,6 +319,10 @@ test('game analysis endpoint runs on demand, caches by game fingerprint and reje
     assert.equal(review.summary, null);
     assert.equal(review.summary_source, null);
     assert.ok(Array.isArray(review.key_moments));
+
+    const progressAfter = await ctx.request(`/api/games/${gameId}/analysis/progress`);
+    assert.equal(progressAfter.status, 200);
+    assert.deepEqual(progressAfter.data, { active: false, progress: null });
 
     const cachedPost = await ctx.request(`/api/games/${gameId}/analysis`, {
         method: 'POST',
@@ -338,6 +346,8 @@ test('game analysis endpoint runs on demand, caches by game fingerprint and reje
 
     const missing = await ctx.request('/api/games/999999/analysis');
     assert.equal(missing.status, 404);
+    const missingProgress = await ctx.request('/api/games/999999/analysis/progress');
+    assert.equal(missingProgress.status, 404);
 });
 
 test('hint levels progress from concept to exact move', async (t) => {

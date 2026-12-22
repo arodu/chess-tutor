@@ -623,6 +623,8 @@ export default {
         analyzeButton: 'Analyze game',
         analyzing: 'Analyzing game…',
         analyzingHint: 'This may take a few seconds depending on the number of moves.',
+        progressPositions: 'Analyzing position {current} of {total}',
+        progressSummary: 'Writing the summary…',
         error: 'Could not analyze the game: {message}',
         stale: 'The game changed while it was being analyzed; try again.',
         keyMomentBadge: 'Key moment',

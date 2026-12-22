@@ -183,6 +183,8 @@ export function createApp(options = {}) {
         return new ScreenshotImporter(baseLlm, config);
     }
 
+    const analysisProgress = new Map();
+
     const uploadMiddleware = multer({
         storage: multer.memoryStorage(),
         limits: { fileSize: 10 * 1024 * 1024, files: 1, fieldSize: 1024 * 1024 },
@@ -422,6 +424,15 @@ export function createApp(options = {}) {
         });
     });
 
+    app.get('/api/games/:id/analysis/progress', (req, res) => {
+        const lang = req.lang;
+        const gameId = Number(req.params.id);
+        const game = Number.isInteger(gameId) ? db.getGame(gameId, ownerScope(req)) : null;
+        if (!game) throw new NotFoundError(t(lang, 'error.game_not_found'));
+        const progress = analysisProgress.get(game.id) || null;
+        res.json({ active: Boolean(progress), progress });
+    });
+
     app.post(
         '/api/games/:id/analysis',
         asyncHandler(async (req, res) => {
@@ -441,9 +452,31 @@ export function createApp(options = {}) {
                 return;
             }
 
-            const analysis = await tutor.analyzeGame(game, lang);
-            db.saveGameAnalysis(game.id, analysis.fingerprint, analysis);
-            res.json({ analysis, cached: false });
+            const startedAt = Date.now();
+            const total = game.moves.length + 1;
+            analysisProgress.set(game.id, {
+                gameId: game.id,
+                stage: 'stockfish',
+                current: 0,
+                total,
+                percent: 0,
+                startedAt,
+                updatedAt: startedAt,
+            });
+            try {
+                const analysis = await tutor.analyzeGame(game, lang, (update) => {
+                    analysisProgress.set(game.id, {
+                        gameId: game.id,
+                        ...update,
+                        startedAt,
+                        updatedAt: Date.now(),
+                    });
+                });
+                db.saveGameAnalysis(game.id, analysis.fingerprint, analysis);
+                res.json({ analysis, cached: false });
+            } finally {
+                analysisProgress.delete(game.id);
+            }
         }),
     );
 

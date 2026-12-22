@@ -266,6 +266,14 @@ test('password mode bootstraps an owner, claims legacy games and isolates users'
         404,
     );
     assert.equal(
+        (
+            await ctx.request(`/api/games/${ownerGame.data.id}/analysis/progress`, {
+                cookie: bobCookie,
+            })
+        ).status,
+        404,
+    );
+    assert.equal(
         (await ctx.request(`/api/games/${ownerGame.data.id}`, { method: 'DELETE', cookie: bobCookie }))
             .status,
         404,
