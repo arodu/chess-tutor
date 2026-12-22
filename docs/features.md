@@ -16,6 +16,17 @@ The top navigation **New game** menu exposes the same creation sources plus
 configured in **Settings → Game**: mode (Stockfish or study), color (white,
 black or random) and Stockfish level.
 
+## Games view
+
+The games list separates saved games into three sections: **Active**
+(unfinished local games), **Finished** (completed local games, with their
+result and a badge showing whether the game analysis is available) and
+**Historical** (imported PGN, Lichess, Chess.com, catalog and screenshot games,
+with search and incremental loading). Section chips show the counts and jump to
+each group. The server classifies each game and derives missing results from
+the final position (including checkmate, draws and threefold repetition), while
+marking analysis only when the cached analysis matches the current game moves.
+
 ## Matching and game endings
 
 Games against Stockfish (and local study games) include **Offer draw** and

@@ -1,16 +1,23 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import {
     ArrowRight,
+    ChartColumn,
     ChessPawn,
+    CircleCheck,
+    CircleDashed,
+    Clock,
     Cpu,
+    History,
     LoaderCircle,
+    Play,
     Plus,
     Puzzle,
     RefreshCw,
     ScanEye,
+    Search,
     Sparkles,
     Trash2,
 } from '@lucide/vue';
@@ -19,12 +26,65 @@ import { api } from '../api';
 import { engineLevelInfo, relativeTime } from '../chessUtils';
 import { formatMetadataDate } from '../metadata';
 
+const HISTORY_PAGE_SIZE = 6;
 const { t, locale } = useI18n();
 const games = ref([]);
 const loading = ref(true);
 const error = ref('');
 const deletingId = ref(null);
 const health = ref(null);
+const historyQuery = ref('');
+const historicalLimit = ref(HISTORY_PAGE_SIZE);
+
+const activeGames = computed(() => games.value.filter((game) => game.state === 'active'));
+const finishedGames = computed(() => games.value.filter((game) => game.state === 'finished'));
+const historicalGames = computed(() => games.value.filter((game) => game.state === 'historical'));
+
+function normalizeSearch(value) {
+    return String(value ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+}
+
+function searchText(game) {
+    const meta = game.metadata || {};
+    return normalizeSearch(
+        [
+            game.title,
+            game.source,
+            sourceLabel(game.source),
+            game.result,
+            meta.white,
+            meta.black,
+            meta.event,
+            meta.site,
+            meta.opening,
+            meta.eco,
+            meta.date,
+            meta.year,
+        ]
+            .filter(Boolean)
+            .join(' '),
+    );
+}
+
+const filteredHistoricalGames = computed(() => {
+    const query = normalizeSearch(historyQuery.value);
+    if (!query) return historicalGames.value;
+    return historicalGames.value.filter((game) => searchText(game).includes(query));
+});
+const visibleHistoricalGames = computed(() =>
+    filteredHistoricalGames.value.slice(0, historicalLimit.value),
+);
+const remainingHistorical = computed(() =>
+    Math.max(0, filteredHistoricalGames.value.length - historicalLimit.value),
+);
+
+watch(historyQuery, () => {
+    historicalLimit.value = HISTORY_PAGE_SIZE;
+});
 
 function sourceLabel(source) {
     if (source === 'manual') return t('games.sourceManual');
@@ -37,16 +97,31 @@ function sourceLabel(source) {
     return source;
 }
 
+function playersLine(game) {
+    const meta = game.metadata || {};
+    if (!meta.white && !meta.black) return '';
+    return `${meta.white || '?'} vs ${meta.black || '?'}`;
+}
+
 function metadataLine(game) {
     const meta = game.metadata || {};
     const parts = [];
-    if (meta.white || meta.black) {
-        parts.push(`${meta.white || '?'} vs ${meta.black || '?'}`);
-    }
+    const players = playersLine(game);
+    if (players) parts.push(players);
     const date = formatMetadataDate(meta, locale.value);
     if (date) parts.push(date);
     else if (meta.year) parts.push(String(meta.year));
     return parts.join(' · ');
+}
+
+function gameDateText(game) {
+    const meta = game.metadata || {};
+    if (game.state === 'historical') {
+        const date = formatMetadataDate(meta, locale.value);
+        if (date) return date;
+        if (meta.year) return String(meta.year);
+    }
+    return relativeTime(game.updated_at, locale);
 }
 
 function levelText(level) {
@@ -62,6 +137,27 @@ function modeLabel(game) {
     return game.mode === 'engine'
         ? t('games.modeEngine', { level: levelText(game.engine_level) })
         : t('games.modeStudy');
+}
+
+function resultLabel(result) {
+    if (!result) return '';
+    if (result === '1/2-1/2') return t('games.resultDraw');
+    return result;
+}
+
+function resultClass(result) {
+    if (result === '1/2-1/2') return 'bg-amber-500/10 text-[var(--warn)] ring-amber-500/25';
+    if (result === '1-0') return 'bg-sky-500/10 text-[var(--accent)] ring-sky-500/25';
+    if (result === '0-1') return 'bg-violet-500/10 text-[var(--violet)] ring-violet-500/25';
+    return 'bg-[var(--surface-soft)] text-[var(--ink-muted)] ring-[var(--line)]';
+}
+
+function scrollToSection(id) {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function showMoreHistorical() {
+    historicalLimit.value += HISTORY_PAGE_SIZE;
 }
 
 async function load() {
@@ -149,6 +245,45 @@ onMounted(load);
             </span>
         </div>
 
+        <div v-if="!loading && games.length > 0" class="mb-5 flex flex-wrap items-center gap-2 text-xs">
+            <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 font-medium text-[var(--ink-muted)] transition hover:border-sky-500/40 hover:text-[var(--ink-strong)] disabled:cursor-default disabled:opacity-55 disabled:hover:border-[var(--line)] disabled:hover:text-[var(--ink-muted)]"
+                :disabled="activeGames.length === 0"
+                @click="scrollToSection('active-games')"
+            >
+                <Play class="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
+                {{ t('games.sectionActive') }}
+                <span class="rounded-full bg-[var(--surface-soft)] px-1.5 py-0.5 text-[10px] tabular-nums text-[var(--ink-strong)]">
+                    {{ activeGames.length }}
+                </span>
+            </button>
+            <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 font-medium text-[var(--ink-muted)] transition hover:border-emerald-500/40 hover:text-[var(--ink-strong)] disabled:cursor-default disabled:opacity-55 disabled:hover:border-[var(--line)] disabled:hover:text-[var(--ink-muted)]"
+                :disabled="finishedGames.length === 0"
+                @click="scrollToSection('finished-games')"
+            >
+                <CircleCheck class="h-3 w-3 text-[var(--ok)]" aria-hidden="true" />
+                {{ t('games.sectionFinished') }}
+                <span class="rounded-full bg-[var(--surface-soft)] px-1.5 py-0.5 text-[10px] tabular-nums text-[var(--ink-strong)]">
+                    {{ finishedGames.length }}
+                </span>
+            </button>
+            <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 font-medium text-[var(--ink-muted)] transition hover:border-violet-500/40 hover:text-[var(--ink-strong)] disabled:cursor-default disabled:opacity-55 disabled:hover:border-[var(--line)] disabled:hover:text-[var(--ink-muted)]"
+                :disabled="historicalGames.length === 0"
+                @click="scrollToSection('historical-games')"
+            >
+                <History class="h-3 w-3 text-[var(--violet)]" aria-hidden="true" />
+                {{ t('games.sectionHistorical') }}
+                <span class="rounded-full bg-[var(--surface-soft)] px-1.5 py-0.5 text-[10px] tabular-nums text-[var(--ink-strong)]">
+                    {{ historicalGames.length }}
+                </span>
+            </button>
+        </div>
+
         <div
             v-if="error"
             class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-[var(--danger)]"
@@ -185,70 +320,320 @@ onMounted(load);
             </div>
         </div>
 
-        <div v-else class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <article
-                v-for="game in games"
-                :key="game.id"
-                class="group relative rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-lg transition hover:border-sky-500/40 hover:bg-[var(--surface)] focus-within:ring-2 focus-within:ring-sky-500/60 focus-within:ring-offset-2 focus-within:ring-offset-[var(--surface)]"
-            >
-                <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <h2 class="line-clamp-2 font-semibold text-[var(--ink-strong)] group-hover:text-[var(--accent)]">
-                            <RouterLink
-                                :to="{ name: 'game', params: { id: game.id } }"
-                                class="after:absolute after:inset-0 focus:outline-none"
-                            >
-                                {{ game.title }}
-                            </RouterLink>
-                        </h2>
-                        <p v-if="metadataLine(game)" class="mt-1 truncate text-[11px] text-[var(--muted)]">
-                            {{ metadataLine(game) }}
-                        </p>
+        <template v-else>
+            <section v-if="activeGames.length" id="active-games" class="mb-8 scroll-mt-4">
+                <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-sky-500/10 text-[var(--accent)] ring-1 ring-inset ring-sky-500/25">
+                            <Play class="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <h2 class="text-base font-bold text-[var(--ink-strong)]">{{ t('games.sectionActive') }}</h2>
+                        <span class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--line)]">
+                            {{ activeGames.length }}
+                        </span>
                     </div>
-                    <button
-                        type="button"
-                        class="relative z-10 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-[var(--muted-2)] transition hover:bg-red-500/10 hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-50"
-                        :disabled="deletingId === game.id"
-                        :aria-label="t('games.deleteAria', { title: game.title })"
-                        @click.stop="removeGame(game)"
+                    <span class="text-xs text-[var(--muted-2)]">{{ t('games.sectionActiveHelp') }}</span>
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <article
+                        v-for="game in activeGames"
+                        :key="game.id"
+                        class="group relative rounded-2xl border border-sky-500/30 bg-[var(--surface)] p-4 shadow-lg transition hover:border-sky-500/60 focus-within:ring-2 focus-within:ring-sky-500/60 focus-within:ring-offset-2 focus-within:ring-offset-[var(--surface)]"
                     >
-                        <LoaderCircle
-                            v-if="deletingId === game.id"
-                            class="h-3.5 w-3.5 animate-spin"
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <h3 class="line-clamp-2 font-semibold text-[var(--ink-strong)] group-hover:text-[var(--accent)]">
+                                    <RouterLink
+                                        :to="{ name: 'game', params: { id: game.id } }"
+                                        class="after:absolute after:inset-0 focus:outline-none"
+                                    >
+                                        {{ game.title }}
+                                    </RouterLink>
+                                </h3>
+                                <p v-if="metadataLine(game)" class="mt-1 truncate text-[11px] text-[var(--muted)]">
+                                    {{ metadataLine(game) }}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                class="relative z-10 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--muted-2)] transition hover:bg-red-500/10 hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-50"
+                                :disabled="deletingId === game.id"
+                                :aria-label="t('games.deleteAria', { title: game.title })"
+                                :title="t('common.delete')"
+                                @click.stop="removeGame(game)"
+                            >
+                                <LoaderCircle
+                                    v-if="deletingId === game.id"
+                                    class="h-3.5 w-3.5 animate-spin"
+                                    aria-hidden="true"
+                                />
+                                <Trash2 v-else class="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                        </div>
+
+                        <div class="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span
+                                class="rounded-full px-2 py-0.5 font-medium ring-1 ring-inset"
+                                :class="
+                                    game.mode === 'engine'
+                                        ? 'bg-violet-500/10 text-[var(--violet)] ring-violet-500/25'
+                                        : 'bg-emerald-500/10 text-[var(--ok)] ring-emerald-500/25'
+                                "
+                            >
+                                {{ modeLabel(game) }}
+                            </span>
+                            <span class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--line)]">
+                                {{ sourceLabel(game.source) }}
+                            </span>
+                            <span class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--line)]">
+                                {{ movesText(game.move_count) }}
+                            </span>
+                        </div>
+
+                        <div class="mt-4 flex items-center justify-between text-xs text-[var(--muted-2)]">
+                            <span class="inline-flex items-center gap-1">
+                                <Clock class="h-3 w-3" aria-hidden="true" />
+                                {{ gameDateText(game) }}
+                            </span>
+                            <span class="inline-flex items-center gap-1 font-semibold text-[var(--accent)] transition group-hover:text-[var(--accent)]">
+                                {{ t('games.continue') }}
+                                <ArrowRight class="h-3.5 w-3.5" aria-hidden="true" />
+                            </span>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <section v-if="finishedGames.length" id="finished-games" class="mb-8 scroll-mt-4">
+                <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/10 text-[var(--ok)] ring-1 ring-inset ring-emerald-500/25">
+                            <CircleCheck class="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <h2 class="text-base font-bold text-[var(--ink-strong)]">{{ t('games.sectionFinished') }}</h2>
+                        <span class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--line)]">
+                            {{ finishedGames.length }}
+                        </span>
+                    </div>
+                    <span class="text-xs text-[var(--muted-2)]">{{ t('games.sectionFinishedHelp') }}</span>
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <article
+                        v-for="game in finishedGames"
+                        :key="game.id"
+                        class="group relative rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-lg transition hover:border-sky-500/40 hover:bg-[var(--surface)] focus-within:ring-2 focus-within:ring-sky-500/60 focus-within:ring-offset-2 focus-within:ring-offset-[var(--surface)]"
+                    >
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <h3 class="line-clamp-2 font-semibold text-[var(--ink-strong)] group-hover:text-[var(--accent)]">
+                                    <RouterLink
+                                        :to="{ name: 'game', params: { id: game.id } }"
+                                        class="after:absolute after:inset-0 focus:outline-none"
+                                    >
+                                        {{ game.title }}
+                                    </RouterLink>
+                                </h3>
+                                <p v-if="metadataLine(game)" class="mt-1 truncate text-[11px] text-[var(--muted)]">
+                                    {{ metadataLine(game) }}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                class="relative z-10 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--muted-2)] transition hover:bg-red-500/10 hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-50"
+                                :disabled="deletingId === game.id"
+                                :aria-label="t('games.deleteAria', { title: game.title })"
+                                :title="t('common.delete')"
+                                @click.stop="removeGame(game)"
+                            >
+                                <LoaderCircle
+                                    v-if="deletingId === game.id"
+                                    class="h-3.5 w-3.5 animate-spin"
+                                    aria-hidden="true"
+                                />
+                                <Trash2 v-else class="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                        </div>
+
+                        <div class="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span
+                                v-if="game.result"
+                                class="rounded-full px-2 py-0.5 font-semibold ring-1 ring-inset"
+                                :class="resultClass(game.result)"
+                            >
+                                {{ resultLabel(game.result) }}
+                            </span>
+                            <span
+                                class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ring-1 ring-inset"
+                                :class="
+                                    game.has_analysis
+                                        ? 'bg-emerald-500/10 text-[var(--ok)] ring-emerald-500/25'
+                                        : 'bg-[var(--surface-soft)] text-[var(--muted)] ring-[var(--line)]'
+                                "
+                            >
+                                <ChartColumn v-if="game.has_analysis" class="h-3 w-3" aria-hidden="true" />
+                                <CircleDashed v-else class="h-3 w-3" aria-hidden="true" />
+                                {{ game.has_analysis ? t('games.analysisDone') : t('games.analysisMissing') }}
+                            </span>
+                            <span
+                                class="rounded-full px-2 py-0.5 font-medium ring-1 ring-inset"
+                                :class="
+                                    game.mode === 'engine'
+                                        ? 'bg-violet-500/10 text-[var(--violet)] ring-violet-500/25'
+                                        : 'bg-emerald-500/10 text-[var(--ok)] ring-emerald-500/25'
+                                "
+                            >
+                                {{ modeLabel(game) }}
+                            </span>
+                            <span class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--line)]">
+                                {{ sourceLabel(game.source) }}
+                            </span>
+                            <span class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--line)]">
+                                {{ movesText(game.move_count) }}
+                            </span>
+                        </div>
+
+                        <div class="mt-4 flex items-center justify-between text-xs text-[var(--muted-2)]">
+                            <span class="inline-flex items-center gap-1">
+                                <Clock class="h-3 w-3" aria-hidden="true" />
+                                {{ gameDateText(game) }}
+                            </span>
+                            <span class="inline-flex items-center gap-1 font-medium text-[var(--accent)] transition group-hover:text-[var(--accent)]">
+                                {{ game.has_analysis ? t('games.review') : t('games.open') }}
+                                <ArrowRight class="h-3.5 w-3.5" aria-hidden="true" />
+                            </span>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <section v-if="historicalGames.length" id="historical-games" class="scroll-mt-4">
+                <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-violet-500/10 text-[var(--violet)] ring-1 ring-inset ring-violet-500/25">
+                            <History class="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h2 class="text-base font-bold text-[var(--ink-strong)]">{{ t('games.sectionHistorical') }}</h2>
+                                <span class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--line)]">
+                                    {{ historicalGames.length }}
+                                </span>
+                            </div>
+                            <p class="mt-0.5 text-xs text-[var(--muted-2)]">{{ t('games.sectionHistoricalHelp') }}</p>
+                        </div>
+                    </div>
+                    <label class="relative block w-full sm:w-64">
+                        <span class="sr-only">{{ t('games.searchHistorical') }}</span>
+                        <Search
+                            class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--muted-2)]"
                             aria-hidden="true"
                         />
-                        <Trash2 v-else class="h-3.5 w-3.5" aria-hidden="true" />
-                        {{ t('common.delete') }}
+                        <input
+                            v-model="historyQuery"
+                            type="search"
+                            :placeholder="t('games.searchHistorical')"
+                            class="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] py-2 pl-9 pr-3 text-sm text-[var(--ink-strong)] placeholder:text-[var(--muted-2)] focus:border-sky-500/50 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                        />
+                    </label>
+                </div>
+
+                <p
+                    v-if="filteredHistoricalGames.length === 0"
+                    class="rounded-2xl border border-dashed border-[var(--line-strong)] bg-[var(--surface)] px-4 py-8 text-center text-sm text-[var(--muted)]"
+                >
+                    {{ t('games.historicalNoResults') }}
+                </p>
+
+                <div
+                    v-else
+                    class="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-lg"
+                >
+                    <article
+                        v-for="game in visibleHistoricalGames"
+                        :key="game.id"
+                        class="group relative flex flex-col gap-3 border-b border-[var(--line-soft)] p-4 transition last:border-b-0 hover:bg-[var(--surface-soft)] sm:flex-row sm:items-center sm:justify-between"
+                    >
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3 class="truncate text-sm font-semibold text-[var(--ink-strong)] group-hover:text-[var(--accent)]">
+                                    <RouterLink
+                                        :to="{ name: 'game', params: { id: game.id } }"
+                                        class="after:absolute after:inset-0 focus:outline-none"
+                                    >
+                                        {{ game.title }}
+                                    </RouterLink>
+                                </h3>
+                                <span
+                                    v-if="game.result"
+                                    class="rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset"
+                                    :class="resultClass(game.result)"
+                                >
+                                    {{ resultLabel(game.result) }}
+                                </span>
+                            </div>
+                            <p v-if="playersLine(game)" class="mt-1 truncate text-[11px] text-[var(--muted)]">
+                                {{ playersLine(game) }}
+                            </p>
+                            <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                <span
+                                    class="rounded-full px-2 py-0.5 font-medium ring-1 ring-inset"
+                                    :class="
+                                        game.mode === 'engine'
+                                            ? 'bg-violet-500/10 text-[var(--violet)] ring-violet-500/25'
+                                            : 'bg-emerald-500/10 text-[var(--ok)] ring-emerald-500/25'
+                                    "
+                                >
+                                    {{ modeLabel(game) }}
+                                </span>
+                                <span class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--line)]">
+                                    {{ sourceLabel(game.source) }}
+                                </span>
+                                <span class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--line)]">
+                                    {{ movesText(game.move_count) }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="flex shrink-0 items-center justify-between gap-3 text-xs text-[var(--muted-2)] sm:justify-end">
+                            <span class="inline-flex items-center gap-1">
+                                <Clock class="h-3 w-3" aria-hidden="true" />
+                                {{ gameDateText(game) }}
+                            </span>
+                            <span class="inline-flex items-center gap-1 font-medium text-[var(--accent)] transition group-hover:text-[var(--accent)]">
+                                {{ t('games.open') }}
+                                <ArrowRight class="h-3.5 w-3.5" aria-hidden="true" />
+                            </span>
+                            <button
+                                type="button"
+                                class="relative z-10 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--muted-2)] transition hover:bg-red-500/10 hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-50"
+                                :disabled="deletingId === game.id"
+                                :aria-label="t('games.deleteAria', { title: game.title })"
+                                :title="t('common.delete')"
+                                @click.stop="removeGame(game)"
+                            >
+                                <LoaderCircle
+                                    v-if="deletingId === game.id"
+                                    class="h-3.5 w-3.5 animate-spin"
+                                    aria-hidden="true"
+                                />
+                                <Trash2 v-else class="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                        </div>
+                    </article>
+                </div>
+
+                <div v-if="remainingHistorical > 0" class="mt-3 flex justify-center">
+                    <button
+                        type="button"
+                        class="rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--ink-muted)] transition hover:border-sky-500/40 hover:text-[var(--ink-strong)]"
+                        @click="showMoreHistorical"
+                    >
+                        {{ t('games.showMore', { count: remainingHistorical }) }}
                     </button>
                 </div>
-
-                <div class="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span
-                        class="rounded-full px-2 py-0.5 font-medium ring-1 ring-inset"
-                        :class="
-                            game.mode === 'engine'
-                                ? 'bg-violet-500/10 text-[var(--violet)] ring-violet-500/25'
-                                : 'bg-emerald-500/10 text-[var(--ok)] ring-emerald-500/25'
-                        "
-                    >
-                        {{ modeLabel(game) }}
-                    </span>
-                    <span class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--line)]">
-                        {{ sourceLabel(game.source) }}
-                    </span>
-                    <span class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--line)]">
-                        {{ movesText(game.move_count) }}
-                    </span>
-                </div>
-
-                <div class="mt-4 flex items-center justify-between text-xs text-[var(--muted-2)]">
-                    <span>{{ relativeTime(game.updated_at, locale) }}</span>
-                    <span class="inline-flex items-center gap-1 font-medium text-[var(--accent)] transition group-hover:text-[var(--accent)]">
-                        {{ t('games.open') }}
-                        <ArrowRight class="h-3.5 w-3.5" aria-hidden="true" />
-                    </span>
-                </div>
-            </article>
-        </div>
+            </section>
+        </template>
     </div>
 </template>
