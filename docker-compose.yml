@@ -6,6 +6,9 @@ services:
       context: .
       args:
         VITE_BASE_PATH: ${VITE_BASE_PATH:-/chess/}
+        # Optional metadata for the footer; falls back to the build date.
+        APP_COMMIT_SHA: ${APP_COMMIT_SHA:-}
+        APP_COMMIT_DATE: ${APP_COMMIT_DATE:-}
     image: chess-tutor:local
     container_name: chess-tutor
     restart: unless-stopped
