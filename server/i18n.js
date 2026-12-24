@@ -20,6 +20,7 @@ const messages = {
         'validation.invalid_variations': 'Variations must be a list.',
         'validation.invalid_pgn': 'PGN must be text or null.',
         'validation.invalid_move_history': 'Move history must be a list of moves.',
+        'validation.invalid_review_move': 'Reviewed move context is invalid.',
         'validation.invalid_uci': 'Move must be in UCI format.',
         'validation.invalid_color': 'Invalid bottom color.',
         'validation.invalid_turn': 'Invalid side to move.',
@@ -144,6 +145,14 @@ const messages = {
         'context.eval': "Engine evaluation (from White's perspective): {eval}\n",
         'context.best_move': 'Engine best move: {best}\n',
         'context.lines': 'Principal lines:\n{lines}',
+        'context.review_header': 'Move under review (already played and led to the current position):\n',
+        'context.review_move': 'Reviewed move ({color}): {san}{uci}.\n',
+        'context.review_before': 'Position before the reviewed move (FEN): {fen}\n',
+        'context.review_classification': 'Reviewed move classification: {label}\n',
+        'context.review_loss': 'Estimated loss on the reviewed move: {loss} pawns\n',
+        'context.review_best': 'Engine best alternative to the reviewed move: {best}\n',
+        'context.review_instruction':
+            'The side to move in the current position is the next player. By default, questions such as "this move", "the move", "explain this move" or "what should I move?" refer to the reviewed move above and its best alternative, not to a hypothetical move for the side to move. Only discuss the next player\'s candidate move if the question explicitly asks about the next move or the current turn.\n',
         'context.legal': 'Legal moves (SAN): {moves}',
         'context.none': 'none',
         'context.yes': 'yes',
@@ -181,6 +190,12 @@ const messages = {
             'The conversational AI tutor is not configured, so I am answering with the engine: the best move is {best}. The evaluation is {eval} (from White\'s perspective). For richer explanations, configure LLM_BASE_URL and LLM_API_KEY.',
         'chat.finished':
             'The position is already over ({eval}). There are no more moves to analyze.',
+        'chat.review_unconfigured':
+            'Reviewed move ({color}): {san} — {label}. The conversational AI tutor is not configured, so I am answering with the engine classification.',
+        'chat.review_unconfigured_best':
+            'Reviewed move ({color}): {san} — {label}. The engine\'s best alternative was {best}. Configure LLM_BASE_URL and LLM_API_KEY for richer explanations.',
+        'chat.review_unconfigured_plain':
+            'Reviewed move ({color}): {san}. The conversational AI tutor is not configured.',
         'situation.mate_for_black': 'indicates checkmate for Black',
         'situation.mate_for_white': 'indicates checkmate for White',
         'situation.clearly_white': 'clearly favors White',
@@ -222,6 +237,7 @@ Respond ONLY with a valid JSON object, without markdown, with this exact shape:
         'validation.invalid_variations': 'Las variantes deben ser una lista.',
         'validation.invalid_pgn': 'El PGN debe ser texto o nulo.',
         'validation.invalid_move_history': 'El historial debe ser una lista de jugadas.',
+        'validation.invalid_review_move': 'El contexto de la jugada revisada es inválido.',
         'validation.invalid_uci': 'La jugada debe estar en formato UCI.',
         'validation.invalid_color': 'El color inferior no es válido.',
         'validation.invalid_turn': 'El turno no es válido.',
@@ -346,6 +362,14 @@ Respond ONLY with a valid JSON object, without markdown, with this exact shape:
         'context.eval': 'Evaluación del motor (perspectiva de las blancas): {eval}\n',
         'context.best_move': 'Mejor jugada del motor: {best}\n',
         'context.lines': 'Líneas principales:\n{lines}',
+        'context.review_header': 'Jugada en revisión (ya realizada, llevó a la posición actual):\n',
+        'context.review_move': 'Jugada revisada ({color}): {san}{uci}.\n',
+        'context.review_before': 'Posición antes de la jugada revisada (FEN): {fen}\n',
+        'context.review_classification': 'Clasificación de la jugada revisada: {label}\n',
+        'context.review_loss': 'Pérdida estimada en la jugada revisada: {loss} peones\n',
+        'context.review_best': 'Mejor alternativa del motor para la jugada revisada: {best}\n',
+        'context.review_instruction':
+            'El lado a mover en la posición actual es el siguiente jugador. Por defecto, preguntas como "esta jugada", "la jugada", "explícame esta jugada" o "¿qué debería mover?" se refieren a la jugada revisada de arriba y a su mejor alternativa, no a una jugada hipotética del lado que ahora mueve. Solo habla de la jugada candidata del siguiente jugador si la pregunta pide explícitamente la próxima jugada o el turno actual.\n',
         'context.legal': 'Jugadas legales (SAN): {moves}',
         'context.none': 'ninguna',
         'context.yes': 'sí',
@@ -383,6 +407,12 @@ Respond ONLY with a valid JSON object, without markdown, with this exact shape:
             'El tutor conversacional con IA no está configurado, así que respondo con el motor: la mejor jugada es {best}. La evaluación es {eval} (perspectiva de las blancas). Para recibir explicaciones más completas, configura LLM_BASE_URL y LLM_API_KEY.',
         'chat.finished':
             'La posición ya está terminada ({eval}). No hay más jugadas para analizar.',
+        'chat.review_unconfigured':
+            'Jugada revisada ({color}): {san} — {label}. El tutor conversacional con IA no está configurado, así que respondo con la clasificación del motor.',
+        'chat.review_unconfigured_best':
+            'Jugada revisada ({color}): {san} — {label}. La mejor alternativa del motor era {best}. Configura LLM_BASE_URL y LLM_API_KEY para explicaciones más completas.',
+        'chat.review_unconfigured_plain':
+            'Jugada revisada ({color}): {san}. El tutor conversacional con IA no está configurado.',
         'situation.mate_for_black': 'indica mate para las negras',
         'situation.mate_for_white': 'indica mate para las blancas',
         'situation.clearly_white': 'favorece claramente a las blancas',

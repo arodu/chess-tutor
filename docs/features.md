@@ -141,7 +141,12 @@ result banner above the board also stays available after closing the modal.
 ## Tutor chat
 
 Ask anything about the current position; the tutor receives the engine analysis
-and history. Replies are stored per game.
+and history. Replies are stored per game. When the board is showing a reviewed
+move (an earlier position or a finished game), the chat payload also includes
+the reviewed move, its classification, best alternative and the pre-move FEN,
+and `move_history` is scoped to that position instead of using the full game.
+Questions such as **“explain this move”** or **“what should I move?”** therefore
+refer to the move just reviewed, not to the next side's candidate move.
 
 Each chat question and answer stores the position (FEN) where it was asked and
 shows a compact move shortcut (`↗ N`, or `↗ 0` for the initial position) that

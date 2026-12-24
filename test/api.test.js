@@ -233,6 +233,63 @@ test('chat uses the local engine fallback and persists messages', async (t) => {
     assert.equal(empty.status, 422);
 });
 
+test('game chat forwards scoped history and reviewed move context to the tutor', async (t) => {
+    const { fn, calls } = mockFetchOnce(llmResponse('Respuesta sobre la jugada revisada'));
+    const ctx = await startTestApp({
+        llm: { baseUrl: 'http://llm.test/v1', apiKey: 'test-key', model: 'fast' },
+        fetch: fn,
+    });
+    t.after(() => ctx.close());
+
+    const created = await ctx.request('/api/games', {
+        method: 'POST',
+        body: { title: 'Reviewed game' },
+    });
+    const gameId = created.data.id;
+    const afterE4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+    const reviewMove = {
+        ply: 1,
+        san: 'e4',
+        uci: 'e2e4',
+        color: 'w',
+        classification: 'inaccuracy',
+        best_move_san: 'd4',
+        best_move_uci: 'd2d4',
+        loss_pawns: 0.42,
+        fen_before: START_FEN,
+    };
+    const chat = await ctx.request(`/api/games/${gameId}/chat`, {
+        method: 'POST',
+        body: {
+            message: 'Explícame esta jugada.',
+            fen: afterE4,
+            move_history: ['e4'],
+            review_move: reviewMove,
+        },
+    });
+    assert.equal(chat.status, 200);
+    assert.equal(chat.data.source, 'llm');
+    assert.equal(chat.data.assistant_message.content, 'Respuesta sobre la jugada revisada');
+    assert.equal(calls.length, 1);
+    const prompt = calls[0].body.messages.at(-1).content;
+    assert.match(prompt, /Reviewed move \(white\): e4 \(e2e4\)\./);
+    assert.match(prompt, /Reviewed move classification: Inaccuracy/);
+    assert.match(prompt, /Engine best alternative to the reviewed move: d4 \(d2d4\)/);
+    assert.match(prompt, /Last moves \(SAN\): e4\n/);
+    assert.match(prompt, /refer to the reviewed move above/);
+
+    const invalid = await ctx.request(`/api/games/${gameId}/chat`, {
+        method: 'POST',
+        body: {
+            message: 'Explícame esta jugada.',
+            fen: afterE4,
+            review_move: { san: 'e4', color: 'x' },
+        },
+    });
+    assert.equal(invalid.status, 422);
+    assert.ok(invalid.data.errors?.review_move);
+});
+
 test('analyze returns eval, lines and SAN', async (t) => {
     const ctx = await startTestApp();
     t.after(() => ctx.close());

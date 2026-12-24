@@ -323,7 +323,7 @@ export class TutorService {
         }
 
         if (reply === null) {
-            reply = this.fallbackChatAnswer(analysis, lang);
+            reply = this.fallbackChatAnswer(analysis, lang, context);
         }
 
         return { content: reply, source, analysis };
@@ -549,8 +549,40 @@ export class TutorService {
         const fullmove = Number.parseInt(fen.split(' ')[5] ?? '1', 10) || 1;
         const bestMoveText = `${analysis.best_move_san ?? t(lang, 'context.none')}${analysis.best_move ? ` (${analysis.best_move})` : ''}`;
 
+        let reviewText = '';
+        const review = context.review_move;
+        if (review && typeof review === 'object') {
+            const reviewColor = t(lang, review.color === 'w' ? 'color.white_lower' : 'color.black_lower');
+            const reviewUci = review.uci ? ` (${review.uci})` : '';
+            reviewText += t(lang, 'context.review_header');
+            reviewText += t(lang, 'context.review_move', {
+                color: reviewColor,
+                san: review.san,
+                uci: reviewUci,
+            });
+            if (review.fen_before) {
+                reviewText += t(lang, 'context.review_before', { fen: review.fen_before });
+            }
+            if (review.classification && t(lang, `labels.${review.classification}`) !== `labels.${review.classification}`) {
+                reviewText += t(lang, 'context.review_classification', {
+                    label: t(lang, `labels.${review.classification}`),
+                });
+            }
+            if (review.loss_pawns !== null && review.loss_pawns !== undefined && Number.isFinite(Number(review.loss_pawns))) {
+                reviewText += t(lang, 'context.review_loss', {
+                    loss: Number(review.loss_pawns).toFixed(2),
+                });
+            }
+            if (review.best_move_san) {
+                const bestReviewMove = `${review.best_move_san}${review.best_move_uci ? ` (${review.best_move_uci})` : ''}`;
+                reviewText += t(lang, 'context.review_best', { best: bestReviewMove });
+            }
+            reviewText += t(lang, 'context.review_instruction');
+        }
+
         return (
             t(lang, 'context.header') +
+            reviewText +
             t(lang, 'context.fen', { fen }) +
             t(lang, 'context.side', { side: turnLabel }) +
             t(lang, 'context.move_number', { number: fullmove }) +
@@ -636,7 +668,25 @@ export class TutorService {
         return text;
     }
 
-    fallbackChatAnswer(analysis, lang = 'en') {
+    fallbackChatAnswer(analysis, lang = 'en', context = {}) {
+        const review = context?.review_move;
+        if (review && typeof review === 'object') {
+            const color = t(lang, review.color === 'w' ? 'color.white_lower' : 'color.black_lower');
+            const label = review.classification ? t(lang, `labels.${review.classification}`) : '';
+            if (label && review.best_move_san) {
+                return t(lang, 'chat.review_unconfigured_best', {
+                    color,
+                    san: review.san,
+                    label,
+                    best: review.best_move_san,
+                });
+            }
+            if (label) {
+                return t(lang, 'chat.review_unconfigured', { color, san: review.san, label });
+            }
+            return t(lang, 'chat.review_unconfigured_plain', { color, san: review.san });
+        }
+
         const bestSan = analysis.best_move_san;
         const evalText = this.formatEvalWhite(analysis.eval_white, analysis.turn, lang);
 

@@ -78,6 +78,77 @@ function validateMetadataField(value, lang = 'en') {
     return { ok: true, value };
 }
 
+function validateMoveHistoryField(value, lang = 'en') {
+    if (value === undefined || value === null) return { ok: true, value: null };
+    if (!Array.isArray(value) || value.some((move) => typeof move !== 'string')) {
+        return { ok: false, message: t(lang, 'validation.invalid_move_history') };
+    }
+    return { ok: true, value: value.slice(-16).map((move) => move.slice(0, 40)) };
+}
+
+const REVIEW_CLASSIFICATIONS = new Set([
+    'best',
+    'excellent',
+    'good',
+    'inaccuracy',
+    'mistake',
+    'blunder',
+]);
+
+function validateReviewMoveField(value, lang = 'en') {
+    if (value === undefined || value === null) return { ok: true, value: null };
+    const invalid = { ok: false, message: t(lang, 'validation.invalid_review_move') };
+    if (typeof value !== 'object' || Array.isArray(value)) return invalid;
+    if (value.color !== 'w' && value.color !== 'b') return invalid;
+
+    const sanCheck = validateStringField(value.san, { max: 24, required: true, lang });
+    if (!sanCheck.ok) return invalid;
+    const uciCheck = validateStringField(value.uci, { max: 8, lang });
+    const bestSanCheck = validateStringField(value.best_move_san, { max: 24, lang });
+    const bestUciCheck = validateStringField(value.best_move_uci, { max: 8, lang });
+    if (!uciCheck.ok || !bestSanCheck.ok || !bestUciCheck.ok) return invalid;
+
+    let fenBefore = null;
+    if (value.fen_before !== undefined && value.fen_before !== null && value.fen_before !== '') {
+        const fenCheck = validateStringField(value.fen_before, { max: 120, lang });
+        if (!fenCheck.ok) return invalid;
+        fenBefore = ChessHelper.normalizeFen(fenCheck.value);
+        if (fenBefore === null) return invalid;
+    }
+
+    let ply = null;
+    if (value.ply !== undefined && value.ply !== null) {
+        const plyCheck = parseIntegerField(value.ply, { min: 1, max: 1000, lang });
+        if (!plyCheck.ok) return invalid;
+        ply = plyCheck.value;
+    }
+
+    let loss = null;
+    if (value.loss_pawns !== undefined && value.loss_pawns !== null) {
+        const numeric = Number(value.loss_pawns);
+        if (Number.isFinite(numeric) && numeric >= 0 && numeric <= 100) {
+            loss = Math.round(numeric * 100) / 100;
+        }
+    }
+
+    return {
+        ok: true,
+        value: {
+            san: sanCheck.value.trim(),
+            uci: uciCheck.value?.trim() || null,
+            color: value.color,
+            classification: REVIEW_CLASSIFICATIONS.has(value.classification)
+                ? value.classification
+                : null,
+            best_move_san: bestSanCheck.value?.trim() || null,
+            best_move_uci: bestUciCheck.value?.trim() || null,
+            loss_pawns: loss,
+            fen_before: fenBefore,
+            ply,
+        },
+    };
+}
+
 function sanitizeUserSettings(body, lang = 'en') {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
         return { ok: false, message: 'validation.invalid_settings' };
@@ -388,16 +459,28 @@ export function createApp(options = {}) {
                 return res.status(422).json({ message: t(lang, 'error.chat_empty') });
             }
 
+            const moveHistoryCheck = validateMoveHistoryField(body.move_history, lang);
+            if (!moveHistoryCheck.ok) {
+                return validationResponse(res, 'move_history', moveHistoryCheck.message, lang);
+            }
+            const reviewMoveCheck = validateReviewMoveField(body.review_move, lang);
+            if (!reviewMoveCheck.ok) {
+                return validationResponse(res, 'review_move', reviewMoveCheck.message, lang);
+            }
+
             const history = db
                 .listMessages(game.id)
                 .map((entry) => ({ role: entry.role, content: entry.content }));
 
             const userMessage = db.addMessage(game.id, 'user', message, fen);
-            const moveHistory = (game.moves || []).map((move) => String(move?.san ?? ''));
+            const moveHistory =
+                moveHistoryCheck.value ?? (game.moves || []).map((move) => String(move?.san ?? ''));
+            const context = { move_history: moveHistory };
+            if (reviewMoveCheck.value) context.review_move = reviewMoveCheck.value;
 
             let result;
             try {
-                result = await requestTutor().chat(fen, message, history, { move_history: moveHistory }, lang);
+                result = await requestTutor().chat(fen, message, history, context, lang);
             } catch (error) {
                 db.deleteMessage(userMessage.id);
                 throw error;
@@ -719,15 +802,13 @@ export function createApp(options = {}) {
             const fen = ChessHelper.normalizeFen(fenCheck.value);
             if (fen === null) return validationResponse(res, 'fen', 'validation.invalid_fen', lang);
 
-            let moveHistory = [];
-            if (body.move_history !== undefined && body.move_history !== null) {
-                if (
-                    !Array.isArray(body.move_history) ||
-                    body.move_history.some((move) => typeof move !== 'string')
-                ) {
-                    return validationResponse(res, 'move_history', 'validation.invalid_move_history', lang);
-                }
-                moveHistory = body.move_history;
+            const moveHistoryCheck = validateMoveHistoryField(body.move_history, lang);
+            if (!moveHistoryCheck.ok) {
+                return validationResponse(res, 'move_history', moveHistoryCheck.message, lang);
+            }
+            const reviewMoveCheck = validateReviewMoveField(body.review_move, lang);
+            if (!reviewMoveCheck.ok) {
+                return validationResponse(res, 'review_move', reviewMoveCheck.message, lang);
             }
 
             const message = messageCheck.value.trim();
@@ -735,13 +816,9 @@ export function createApp(options = {}) {
                 return res.status(422).json({ message: t(lang, 'error.chat_empty') });
             }
 
-            const result = await requestTutor().chat(
-                fen,
-                message,
-                [],
-                { move_history: moveHistory },
-                lang,
-            );
+            const context = { move_history: moveHistoryCheck.value ?? [] };
+            if (reviewMoveCheck.value) context.review_move = reviewMoveCheck.value;
+            const result = await requestTutor().chat(fen, message, [], context, lang);
 
             res.json({
                 user_message: { role: 'user', content: message, fen },

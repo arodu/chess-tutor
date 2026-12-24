@@ -65,6 +65,7 @@ import ReviewStrip from '../components/ReviewStrip.vue';
 import VariationsPanel from '../components/VariationsPanel.vue';
 import { formatMetadataDate } from '../metadata';
 import { reviewMoveArrows } from '../reviewArrows';
+import { buildReviewMoveContext } from '../reviewChat';
 import { REVIEW_PLAYBACK_SPEEDS, isReviewKeyMove, reviewPlaybackStep } from '../reviewPlayback';
 import { settings } from '../settings';
 import { playSound, soundForMove, unlockAudio } from '../sounds';
@@ -1658,6 +1659,18 @@ async function undoMove() {
     }
 }
 
+function reviewMoveForChat() {
+    return buildReviewMoveContext({
+        moves: moves.value,
+        viewIndex: viewIndex.value,
+        initialFen: initialFen.value,
+        reviewAnalysis: reviewAnalysisForMoves.value,
+        canReview: canReviewGame.value,
+        isViewingHistory: isViewingHistory.value,
+        isPuzzle: isPuzzle.value,
+    });
+}
+
 async function sendChat() {
     if (!llmAvailable.value) return;
     const message = chatInput.value.trim();
@@ -1685,6 +1698,8 @@ async function sendChat() {
             fen: targetFen,
             move_history: moves.value.slice(0, viewIndex.value).map((m) => m.san).slice(-16),
         };
+        const reviewMove = isPuzzle.value ? null : reviewMoveForChat();
+        if (reviewMove) payload.review_move = reviewMove;
         const res = isPuzzle.value
             ? await api.chatEphemeral(payload)
             : await api.chat(game.value.id, payload);

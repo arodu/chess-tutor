@@ -312,6 +312,50 @@ test('TutorService chat keeps filtered history and falls back when LLM is unavai
     assert.equal(typeof fallback.content, 'string');
 });
 
+test('TutorService chat context prioritizes the reviewed move over the next turn', () => {
+    const { tutor } = makeTutor();
+    const reviewMove = {
+        color: 'w',
+        san: 'e4',
+        uci: 'e2e4',
+        classification: 'inaccuracy',
+        best_move_san: 'd4',
+        best_move_uci: 'd2d4',
+        loss_pawns: 0.42,
+        fen_before: START_FEN,
+    };
+    const context = tutor.positionContext(
+        AFTER_E4,
+        makeAnalysis({ turn: 'b', best_move: 'd7d5', best_move_san: 'd5' }),
+        { move_history: ['e4'], review_move: reviewMove },
+        null,
+        'en',
+    );
+    assert.match(context, /Reviewed move \(white\): e4 \(e2e4\)\./);
+    assert.match(context, /Reviewed move classification: Inaccuracy/);
+    assert.match(context, /Engine best alternative to the reviewed move: d4 \(d2d4\)/);
+    assert.match(context, /questions such as "this move".*refer to the reviewed move/is);
+    assert.match(context, /Last moves \(SAN\): e4\n/);
+
+    const fallback = tutor.fallbackChatAnswer(
+        makeAnalysis({ turn: 'b', best_move: 'd7d5', best_move_san: 'd5' }),
+        'en',
+        { review_move: reviewMove },
+    );
+    assert.match(fallback, /Reviewed move \(white\): e4 — Inaccuracy/);
+    assert.match(fallback, /best alternative was d4/);
+
+    const spanishContext = tutor.positionContext(
+        AFTER_E4,
+        makeAnalysis({ turn: 'b' }),
+        { review_move: reviewMove },
+        null,
+        'es',
+    );
+    assert.match(spanishContext, /Jugada revisada \(blancas\): e4/);
+    assert.match(spanishContext, /se refieren a la jugada revisada de arriba/);
+});
+
 test('TutorService helper methods format text, evaluations, situations and context', () => {
     const { tutor } = makeTutor();
 
