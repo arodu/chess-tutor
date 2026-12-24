@@ -638,6 +638,7 @@ export default {
         analyzeButton: 'Analyze game',
         analyzing: 'Analyzing game…',
         analyzingHint: 'This may take a few seconds depending on the number of moves.',
+        openModal: 'View game analysis',
         progressPositions: 'Analyzing position {current} of {total}',
         progressSummary: 'Writing the summary…',
         error: 'Could not analyze the game: {message}',

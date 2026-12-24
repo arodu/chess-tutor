@@ -95,11 +95,13 @@ analysis and game review keep working; only the Coach composer and AI chat are
 disabled.
 
 **Review** loads the on-demand review of the complete main line (cached in
-SQLite per game and invalidated when the main line changes): accuracy and move
-classification counts for both sides shown as a table with the players at the
-sides, plus an optional AI-written summary. Each
+SQLite per game and invalidated when the main line changes). Each
 position is analyzed with Stockfish and the played move is compared against the
-engine's best move to classify it. Player bars keep the player names visible in
+engine's best move to classify it. Accuracy and move classification counts for
+both sides are shown as a table with the players at the sides, plus an optional
+AI-written summary, inside the end-of-game analysis modal rather than inline in
+the Review tab. The Review tab keeps a **View game analysis** button that opens
+the same modal. Player bars keep the player names visible in
 review. The current move comment card sits in the Review tab; **X** stops
 playback and returns to the final position; comments use short, plain explanations
 (inaccuracy, mistake, blunder, better move) instead of technical pawn-loss
@@ -110,19 +112,20 @@ appears only when the review is not at the starting position. The review strip
 provides previous/next navigation and the move list with classifications and
 progress; the move list is not duplicated below it (the Moves tab keeps the
 full list with marks and best alternatives). While a game review is being
-analyzed, the Review tab shows a progress bar with the current Stockfish
-position and a summary-generation phase. Playback
+analyzed, the modal shows the **Analyze game** action and a progress bar with
+the current Stockfish position and a summary-generation phase. Playback
 pauses on inaccuracies, mistakes and blunders for either side, shows the short
 deterministic comment, draws the played move with a classification-colored
 arrow (yellow for inaccuracies, red for mistakes and blunders) and the best
 move as a green arrow (only green when both are the same), and waits for
 **Continue**. Manual navigation, moving a piece, undo or changing lines stops
 playback; the board is locked while playback is running or paused on a key
-moment. When a game ends, a centered summary modal (desktop and mobile) shows
-the winner and reason, the cached classification counts and accuracy for the
-user, and a **Review game** shortcut. The same modal opens first when an
-already-finished game (ended on the board) is reopened from the games list. The
-result banner above the board also stays available after closing the modal.
+moment. When a game ends, a centered modal (desktop and mobile) shows the
+winner and reason, the full game-analysis table (accuracy, classification counts
+per player and summary), and a **Review game** shortcut. The same modal opens
+first when an already-finished game (ended on the board) is reopened from the
+games list, and can be reopened from the Review tab. The result banner above the
+board also stays available after closing the modal.
 
 ## Hints and move feedback
 

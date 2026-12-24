@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import {
     ArrowLeft,
     BookOpen,
+    ChartColumn,
     Check,
     ChevronLeft,
     ChevronRight,
@@ -133,9 +134,6 @@ const drawOffering = ref(false);
 const localNotice = ref('');
 const gameInfoOpen = ref(false);
 const gameEndModalOpen = ref(false);
-const endAnalysis = ref(null);
-const endAnalysisLoading = ref(false);
-let endAnalysisSeq = 0;
 const endModalReady = ref(false);
 const isLandscapeMobile = ref(false);
 let landscapeMediaQuery = null;
@@ -628,20 +626,6 @@ const gameEndReason = computed(() => {
     if (status.value.localEnd === 'agreement') return t('game.endByAgreement');
     return t('game.endByDraw');
 });
-const validEndAnalysis = computed(() => {
-    const candidate = endAnalysis.value;
-    if (!candidate) return null;
-    if (
-        mainMoves.value.length &&
-        Number(candidate.move_count) !== Number(mainMoves.value.length)
-    ) {
-        return null;
-    }
-    return candidate;
-});
-const gameEndCounts = computed(() => validEndAnalysis.value?.counts?.[userColor.value] || null);
-const gameEndAccuracy = computed(() => validEndAnalysis.value?.accuracy?.[userColor.value] ?? null);
-
 const reviewCurrentMove = computed(() => {
     if (!reviewAnalysis.value || viewIndex.value <= 0) return null;
     return reviewAnalysis.value.moves?.[viewIndex.value - 1] || null;
@@ -744,7 +728,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     clearReviewTimer();
-    endAnalysisSeq += 1;
     if (landscapeMediaQuery) {
         landscapeMediaQuery.removeEventListener('change', handleLandscapeChange);
         landscapeMediaQuery = null;
@@ -795,9 +778,6 @@ async function load() {
     gameInfoOpen.value = false;
     endModalReady.value = false;
     gameEndModalOpen.value = false;
-    endAnalysis.value = null;
-    endAnalysisLoading.value = false;
-    endAnalysisSeq += 1;
     const healthPromise = api.health().catch(() => null);
     const applyHealth = (healthData) => {
         if (healthData && typeof healthData.llm_available === 'boolean') {
@@ -1982,30 +1962,9 @@ async function saveTitleEdit() {
     }
 }
 
-async function openGameEndModal() {
+function openGameEndModal() {
     if (!game.value?.id || isPuzzle.value) return;
     gameEndModalOpen.value = true;
-    endAnalysis.value = null;
-    endAnalysisLoading.value = true;
-    const seq = ++endAnalysisSeq;
-    const gameId = game.value.id;
-    const moveCount = mainMoves.value.length;
-    try {
-        const res = await api.getGameAnalysis(gameId);
-        const candidate = res?.analysis ?? null;
-        if (
-            seq === endAnalysisSeq &&
-            game.value?.id === gameId &&
-            candidate &&
-            (!moveCount || Number(candidate.move_count) === Number(moveCount))
-        ) {
-            endAnalysis.value = candidate;
-        }
-    } catch {
-        // The review panel handles analysis errors; the end summary stays optional.
-    } finally {
-        if (seq === endAnalysisSeq) endAnalysisLoading.value = false;
-    }
 }
 
 function closeGameEndModal() {
@@ -2601,7 +2560,7 @@ async function deleteGame() {
                 >
                     <ReviewComment
                         :move="reviewCurrentMove"
-                        :loading="!reviewAnalysis && (gameAnalysisAnalyzing || endAnalysisLoading)"
+                        :loading="!reviewAnalysis && gameAnalysisAnalyzing"
                         :accuracy="reviewAnalysis?.accuracy?.[userColor] ?? null"
                         :player-label="reviewMovePlayerLabel"
                         @close="closeReview"
@@ -2640,16 +2599,14 @@ async function deleteGame() {
                             </span>
                         </div>
                     </template>
-                    <GameAnalysisPanel
-                        ref="gameAnalysisPanelRef"
-                        :game-id="game.id"
-                        :moves-count="mainMoves.length"
-                        :llm-available="llmAvailable"
-                        :white-name="whitePlayerName"
-                        :black-name="blackPlayerName"
-                        @analysis-change="onReviewAnalysisChange"
-                        @analyzing-change="gameAnalysisAnalyzing = $event"
-                    />
+                    <button
+                        type="button"
+                        class="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-2 text-xs font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                        @click="openGameEndModal"
+                    >
+                        <ChartColumn class="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                        {{ t('gameAnalysis.openModal') }}
+                    </button>
                 </div>
 
                 <AnalysisTab
@@ -2715,12 +2672,21 @@ async function deleteGame() {
             :title="gameEndTitle"
             :reason="gameEndReason"
             :result="gameEndResult"
-            :counts="gameEndCounts"
-            :accuracy="gameEndAccuracy"
-            :loading="endAnalysisLoading"
             :review-available="canReviewGame"
             @close="closeGameEndModal"
             @review="reviewFromEndModal"
-        />
+        >
+            <GameAnalysisPanel
+                v-if="canReviewGame"
+                ref="gameAnalysisPanelRef"
+                :game-id="game.id"
+                :moves-count="mainMoves.length"
+                :llm-available="llmAvailable"
+                :white-name="whitePlayerName"
+                :black-name="blackPlayerName"
+                @analysis-change="onReviewAnalysisChange"
+                @analyzing-change="gameAnalysisAnalyzing = $event"
+            />
+        </GameEndModal>
     </template>
 </template>

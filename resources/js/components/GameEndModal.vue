@@ -1,42 +1,18 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted } from 'vue';
+import { onBeforeUnmount, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { LoaderCircle, Star, Trophy, X } from '@lucide/vue';
-import { CLASSIFICATION_MARKS, CLASSIFICATION_STYLES } from '../chessUtils';
+import { Star, Trophy, X } from '@lucide/vue';
 
 const props = defineProps({
     open: { type: Boolean, default: false },
     title: { type: String, default: '' },
     reason: { type: String, default: '' },
     result: { type: String, default: '' },
-    counts: { type: Object, default: null },
-    accuracy: { type: [Number, String], default: null },
-    loading: { type: Boolean, default: false },
     reviewAvailable: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['close', 'review']);
 const { t } = useI18n();
-
-const classificationOrder = ['best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder'];
-
-const entries = computed(() => {
-    const counts = props.counts;
-    if (!counts) return [];
-    return classificationOrder
-        .filter((key) => (counts[key] || 0) > 0)
-        .map((key) => ({
-            key,
-            count: counts[key],
-            label: t(`classifications.${key}`),
-            mark: CLASSIFICATION_MARKS[key] || '',
-            classes: CLASSIFICATION_STYLES[key] || CLASSIFICATION_STYLES.good,
-        }));
-});
-
-const hasAccuracy = computed(
-    () => props.accuracy !== null && props.accuracy !== undefined && props.accuracy !== '',
-);
 
 function onKeydown(event) {
     if (event.key === 'Escape' && props.open) emit('close');
@@ -48,12 +24,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 
 <template>
     <div
-        v-if="open"
+        v-show="open"
         class="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm sm:p-4"
+        :aria-hidden="!open"
         @click.self="emit('close')"
     >
         <div
-            class="max-h-[calc(100dvh-1.5rem)] w-full max-w-sm overflow-y-auto rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-2xl sm:max-h-[calc(100dvh-2rem)]"
+            class="max-h-[calc(100dvh-1.5rem)] w-full max-w-sm overflow-y-auto rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:max-w-md"
             role="dialog"
             aria-modal="true"
             :aria-label="title"
@@ -86,48 +63,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                 </span>
             </div>
 
-            <p
-                v-if="loading"
-                class="mt-4 flex items-center justify-center gap-2 text-xs text-[var(--muted)]"
-            >
-                <LoaderCircle class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                {{ t('gameAnalysis.loadingCached') }}
-            </p>
-            <div v-else-if="entries.length" class="mt-4 space-y-3">
-                <div
-                    v-if="hasAccuracy"
-                    class="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 text-xs"
-                >
-                    <span class="text-[var(--muted)]">{{ t('game.endAccuracy') }}</span>
-                    <span class="font-bold tabular-nums text-[var(--ink-strong)]">
-                        {{ accuracy }}%
-                    </span>
-                </div>
-                <div class="grid grid-cols-3 gap-2">
-                    <div
-                        v-for="entry in entries"
-                        :key="entry.key"
-                        class="rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-2 py-2 text-center"
-                    >
-                        <span
-                            class="mx-auto flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ring-1 ring-inset"
-                            :class="entry.classes"
-                            aria-hidden="true"
-                        >
-                            {{ entry.mark }}
-                        </span>
-                        <div class="mt-1 text-base font-bold tabular-nums leading-none text-[var(--ink-strong)]">
-                            {{ entry.count }}
-                        </div>
-                        <div class="mt-1 truncate text-[10px] leading-tight text-[var(--muted)]">
-                            {{ entry.label }}
-                        </div>
-                    </div>
-                </div>
+            <div v-if="$slots.default" class="mt-4">
+                <slot />
             </div>
-            <p v-else class="mt-4 text-center text-xs leading-relaxed text-[var(--muted)]">
-                {{ t('game.endNoStats') }}
-            </p>
 
             <div class="mt-5 space-y-2">
                 <button
