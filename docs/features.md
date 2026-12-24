@@ -118,9 +118,11 @@ arrow (yellow for inaccuracies, red for mistakes and blunders) and the best
 move as a green arrow (only green when both are the same), and waits for
 **Continue**. Manual navigation, moving a piece, undo or changing lines stops
 playback; the board is locked while playback is running or paused on a key
-moment. When a game ends on mobile, a summary modal shows the winner and reason,
-the cached classification counts and accuracy for the user, and a **Review
-game** shortcut; desktop shows the result banner above the board.
+moment. When a game ends, a centered summary modal (desktop and mobile) shows
+the winner and reason, the cached classification counts and accuracy for the
+user, and a **Review game** shortcut. The same modal opens first when an
+already-finished game (ended on the board) is reopened from the games list. The
+result banner above the board also stays available after closing the modal.
 
 ## Hints and move feedback
 

@@ -136,9 +136,7 @@ const endAnalysis = ref(null);
 const endAnalysisLoading = ref(false);
 let endAnalysisSeq = 0;
 const endModalReady = ref(false);
-const isMobileViewport = ref(false);
 const isLandscapeMobile = ref(false);
-let mobileMediaQuery = null;
 let landscapeMediaQuery = null;
 const gameAnalysisAnalyzing = ref(false);
 const reviewMode = computed(() => activeTab.value === 'review');
@@ -726,22 +724,12 @@ const hintButtonLabel = computed(() => {
     return t('game.hintNew');
 });
 
-function handleViewportChange(event) {
-    isMobileViewport.value = event.matches;
-    if (!event.matches) {
-        gameEndModalOpen.value = false;
-    }
-}
-
 function handleLandscapeChange(event) {
     isLandscapeMobile.value = event.matches;
 }
 
 onMounted(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
-        mobileMediaQuery = window.matchMedia('(max-width: 1023px)');
-        isMobileViewport.value = mobileMediaQuery.matches;
-        mobileMediaQuery.addEventListener('change', handleViewportChange);
         landscapeMediaQuery = window.matchMedia('(max-width: 1023px) and (orientation: landscape)');
         isLandscapeMobile.value = landscapeMediaQuery.matches;
         landscapeMediaQuery.addEventListener('change', handleLandscapeChange);
@@ -756,10 +744,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
     clearReviewTimer();
     endAnalysisSeq += 1;
-    if (mobileMediaQuery) {
-        mobileMediaQuery.removeEventListener('change', handleViewportChange);
-        mobileMediaQuery = null;
-    }
     if (landscapeMediaQuery) {
         landscapeMediaQuery.removeEventListener('change', handleLandscapeChange);
         landscapeMediaQuery = null;
@@ -896,6 +880,9 @@ async function load() {
         scrollFeed();
         await nextTick();
         endModalReady.value = true;
+        if (canReviewGame.value && isMainGameOver.value) {
+            openGameEndModal();
+        }
         if (game.value.mode === 'engine') {
             await maybeEngineMove();
         }
@@ -2037,7 +2024,7 @@ watch(isMainGameOver, (over, wasOver) => {
         return;
     }
     if (activeTab.value === 'moves') activeTab.value = 'review';
-    if (wasOver || !endModalReady.value || !isMobileViewport.value) return;
+    if (wasOver || !endModalReady.value) return;
     if (isPuzzle.value || !canReviewGame.value) return;
     openGameEndModal();
 });
@@ -2709,7 +2696,6 @@ async function deleteGame() {
         />
 
         <GameEndModal
-            v-if="isMobileViewport"
             :open="gameEndModalOpen"
             :title="gameEndTitle"
             :reason="gameEndReason"

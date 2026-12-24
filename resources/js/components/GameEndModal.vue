@@ -49,11 +49,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 <template>
     <div
         v-if="open"
-        class="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 p-3 backdrop-blur-sm sm:items-center"
+        class="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm sm:p-4"
         @click.self="emit('close')"
     >
         <div
-            class="w-full max-w-sm rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-2xl"
+            class="max-h-[calc(100dvh-1.5rem)] w-full max-w-sm overflow-y-auto rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-2xl sm:max-h-[calc(100dvh-2rem)]"
             role="dialog"
             aria-modal="true"
             :aria-label="title"
