@@ -5,7 +5,9 @@ import { useI18n } from 'vue-i18n';
 import { Chess } from 'chess.js';
 import {
     ArrowLeft,
+    Camera,
     ChessKing,
+    ChevronDown,
     Download,
     ImagePlus,
     LoaderCircle,
@@ -43,6 +45,7 @@ const orientation = ref('white');
 const mode = ref('study');
 const engineLevel = ref(settings.defaultEngineLevel);
 const sideToMove = ref('auto');
+const showAdvanced = ref(false);
 const error = ref('');
 const warning = ref('');
 const saving = ref(false);
@@ -517,7 +520,7 @@ async function createGame() {
 
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
             <div class="flex flex-col gap-5">
-                <form class="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xl" @submit.prevent="createGame">
+                <form class="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xl sm:p-5" @submit.prevent="createGame">
                     <label class="block">
                         <span class="text-sm font-medium text-[var(--ink-muted)]">{{ t('newGame.fieldTitle') }}</span>
                         <input
@@ -534,7 +537,7 @@ async function createGame() {
                         <div class="mt-2 grid gap-2 sm:grid-cols-2">
                             <button
                                 type="button"
-                                class="rounded-xl border px-3 py-2.5 text-left text-sm transition"
+                                class="min-h-11 rounded-xl border px-3 py-2 text-left text-sm transition sm:py-2.5"
                                 :class="
                                     source === 'initial'
                                         ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
@@ -543,11 +546,11 @@ async function createGame() {
                                 @click="selectSource('initial')"
                             >
                                 <span class="block font-semibold">{{ t('newGame.initialPosition') }}</span>
-                                <span class="mt-0.5 block text-xs text-[var(--muted)]">{{ t('newGame.initialPositionHelp') }}</span>
+                                <span class="mt-0.5 hidden text-xs text-[var(--muted)] sm:block">{{ t('newGame.initialPositionHelp') }}</span>
                             </button>
                             <button
                                 type="button"
-                                class="rounded-xl border px-3 py-2.5 text-left text-sm transition"
+                                class="min-h-11 rounded-xl border px-3 py-2 text-left text-sm transition sm:py-2.5"
                                 :class="
                                     source === 'fen'
                                         ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
@@ -556,11 +559,11 @@ async function createGame() {
                                 @click="selectSource('fen')"
                             >
                                 <span class="block font-semibold">{{ t('newGame.customFen') }}</span>
-                                <span class="mt-0.5 block text-xs text-[var(--muted)]">{{ t('newGame.customFenHelp') }}</span>
+                                <span class="mt-0.5 hidden text-xs text-[var(--muted)] sm:block">{{ t('newGame.customFenHelp') }}</span>
                             </button>
                             <button
                                 type="button"
-                                class="rounded-xl border px-3 py-2.5 text-left text-sm transition"
+                                class="min-h-11 rounded-xl border px-3 py-2 text-left text-sm transition sm:py-2.5"
                                 :class="
                                     source === 'import'
                                         ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
@@ -569,11 +572,11 @@ async function createGame() {
                                 @click="selectSource('import')"
                             >
                                 <span class="block font-semibold">{{ t('newGame.importScreenshot') }}</span>
-                                <span class="mt-0.5 block text-xs text-[var(--muted)]">{{ t('newGame.importScreenshotHelp') }}</span>
+                                <span class="mt-0.5 hidden text-xs text-[var(--muted)] sm:block">{{ t('newGame.importScreenshotHelp') }}</span>
                             </button>
                             <button
                                 type="button"
-                                class="rounded-xl border px-3 py-2.5 text-left text-sm transition"
+                                class="min-h-11 rounded-xl border px-3 py-2 text-left text-sm transition sm:py-2.5"
                                 :class="
                                     source === 'pgn'
                                         ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
@@ -582,7 +585,7 @@ async function createGame() {
                                 @click="selectSource('pgn')"
                             >
                                 <span class="block font-semibold">{{ t('newGame.pgn') }}</span>
-                                <span class="mt-0.5 block text-xs text-[var(--muted)]">{{ t('newGame.pgnHelp') }}</span>
+                                <span class="mt-0.5 hidden text-xs text-[var(--muted)] sm:block">{{ t('newGame.pgnHelp') }}</span>
                             </button>
                         </div>
                     </fieldset>
@@ -599,13 +602,42 @@ async function createGame() {
                         {{ t('newGame.visionUnavailable') }}
                     </div>
 
+                    <div class="mt-3 grid grid-cols-2 gap-2 sm:hidden">
+                        <label
+                            class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-2 text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                        >
+                            <Camera class="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                            <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                capture="environment"
+                                class="sr-only"
+                                @change="onFileChange"
+                            />
+                            {{ t('newGame.takePhoto') }}
+                        </label>
+                        <label
+                            class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-2 text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                        >
+                            <ImagePlus class="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                            <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                class="sr-only"
+                                @change="onFileChange"
+                            />
+                            {{ t('newGame.chooseImage') }}
+                        </label>
+                    </div>
+
                     <label
-                        class="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 py-6 text-center transition focus-within:ring-2 focus-within:ring-sky-500/60"
-                        :class="
+                        class="mt-3 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 py-4 text-center transition focus-within:ring-2 focus-within:ring-sky-500/60 sm:py-6"
+                        :class="[
                             dragOver
                                 ? 'border-sky-400 bg-sky-500/10'
-                                : 'border-[var(--line-strong)] bg-[var(--surface-inset)] hover:border-sky-500/50 hover:bg-[var(--surface-inset)]'
-                        "
+                                : 'border-[var(--line-strong)] bg-[var(--surface-inset)] hover:border-sky-500/50 hover:bg-[var(--surface-inset)]',
+                            previewUrl ? 'flex' : 'hidden sm:flex',
+                        ]"
                         @dragover.prevent="dragOver = true"
                         @dragleave.prevent="dragOver = false"
                         @drop.prevent="onDrop"
@@ -615,7 +647,7 @@ async function createGame() {
                             <img
                                 :src="previewUrl"
                                 :alt="t('newGame.screenshotPreviewAlt', { name: file?.name || '' })"
-                                class="max-h-56 w-auto rounded-lg shadow-lg"
+                                class="max-h-40 w-auto rounded-lg shadow-lg sm:max-h-56"
                             />
                             <span class="mt-3 text-xs text-[var(--muted)]">
                                 {{ t('newGame.changeImage', { name: file?.name || '' }) }}
@@ -972,7 +1004,28 @@ async function createGame() {
                 </section>
 
 
-                    <div v-if="source !== 'pgn'" class="mt-5">
+                    <button
+                        v-if="source === 'initial' || (source === 'import' && !result)"
+                        type="button"
+                        class="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-2 text-xs font-semibold text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)] sm:hidden"
+                        :aria-expanded="showAdvanced"
+                        @click="showAdvanced = !showAdvanced"
+                    >
+                        <ChevronDown
+                            class="h-4 w-4 transition-transform"
+                            :class="showAdvanced ? 'rotate-180' : ''"
+                            aria-hidden="true"
+                        />
+                        {{ showAdvanced ? t('newGame.hideAdvanced') : t('newGame.advanced') }}
+                    </button>
+
+                    <div
+                        v-if="
+                            source !== 'pgn' &&
+                            (source === 'fen' || showAdvanced || (source === 'import' && result))
+                        "
+                        class="mt-5"
+                    >
                         <label class="block">
                             <span class="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)]">
                                 <span>{{ t('newGame.positionFen') }}</span>
@@ -1032,7 +1085,7 @@ async function createGame() {
                         <div class="mt-2 grid gap-2 sm:grid-cols-2">
                             <button
                                 type="button"
-                                class="rounded-xl border px-3 py-2.5 text-left text-sm transition"
+                                class="min-h-11 rounded-xl border px-3 py-2 text-left text-sm transition sm:py-2.5"
                                 :class="
                                     mode === 'study'
                                         ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
@@ -1041,11 +1094,11 @@ async function createGame() {
                                 @click="mode = 'study'"
                             >
                                 <span class="block font-semibold">{{ t('newGame.modeStudy') }}</span>
-                                <span class="mt-0.5 block text-xs text-[var(--muted)]">{{ t('newGame.modeStudyHelp') }}</span>
+                                <span class="mt-0.5 hidden text-xs text-[var(--muted)] sm:block">{{ t('newGame.modeStudyHelp') }}</span>
                             </button>
                             <button
                                 type="button"
-                                class="rounded-xl border px-3 py-2.5 text-left text-sm transition"
+                                class="min-h-11 rounded-xl border px-3 py-2 text-left text-sm transition sm:py-2.5"
                                 :class="
                                     mode === 'engine'
                                         ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
@@ -1054,7 +1107,7 @@ async function createGame() {
                                 @click="mode = 'engine'"
                             >
                                 <span class="block font-semibold">{{ t('newGame.modeEngine') }}</span>
-                                <span class="mt-0.5 block text-xs text-[var(--muted)]">{{ t('newGame.modeEngineHelp') }}</span>
+                                <span class="mt-0.5 hidden text-xs text-[var(--muted)] sm:block">{{ t('newGame.modeEngineHelp') }}</span>
                             </button>
                         </div>
                     </fieldset>
@@ -1066,7 +1119,7 @@ async function createGame() {
                         <div class="mt-2 grid grid-cols-2 gap-2">
                             <button
                                 type="button"
-                                class="inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition"
+                                class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition"
                                 :class="
                                     orientation === 'white'
                                         ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
@@ -1079,7 +1132,7 @@ async function createGame() {
                             </button>
                             <button
                                 type="button"
-                                class="inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition"
+                                class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition"
                                 :class="
                                     orientation === 'black'
                                         ? 'border-sky-500/60 bg-sky-500/10 text-[var(--ink-strong)]'
@@ -1130,7 +1183,14 @@ async function createGame() {
                 </form>
             </div>
 
-            <aside class="lg:sticky lg:top-20 lg:self-start">
+            <aside
+                class="lg:sticky lg:top-20 lg:self-start"
+                :class="
+                    source === 'pgn' || source === 'fen' || (source === 'import' && result)
+                        ? 'block'
+                        : 'hidden lg:block'
+                "
+            >
                 <div class="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xl">
                     <div class="mb-3 flex items-center justify-between text-xs text-[var(--muted)]">
                         <span>{{ source === 'pgn' ? t('newGame.pgnBoardPreview') : t('newGame.boardPanelTitle') }}</span>
