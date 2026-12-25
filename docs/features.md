@@ -23,7 +23,11 @@ The games list separates saved games into three sections: **Active**
 result and a badge showing whether the game analysis is available) and
 **Historical** (imported PGN, Lichess, Chess.com, catalog and screenshot games,
 with search and incremental loading). Section chips show the counts and jump to
-each group. The server classifies each game and derives missing results from
+each group; on mobile they form a single horizontal row and the engine/AI/vision
+statuses collapse into one discreet indicator. The **New game** screen keeps
+FEN/turn behind **Advanced options** on mobile when not applicable, prioritizes
+Camera/Gallery for screenshot import, and defers the board preview until it is
+relevant. The server classifies each game and derives missing results from
 the final position (including checkmate, draws and threefold repetition), while
 marking analysis only when the cached analysis matches the current game moves.
 
@@ -74,14 +78,15 @@ finished (or imported metadata records a result), **Review** replaces
 **Moves** because the review tab already contains the move navigation, so the
 tabs are **Review**, **Hint** and **Coach**. On desktop and mobile landscape the
 board sits on the left and the same tabbed panel fills the right column; in
-mobile portrait the panel sits below the board. In mobile landscape the player
-bars are compact above/below the board and the tab buttons become a vertical
-icon rail on the right edge of the panel. In the **Pista** tab, **Ver análisis
-completo de la posición** opens the full engine analysis. The mobile game header is a
-single compact row with the logo, title and a `···` menu; the global app header
-is hidden on game routes on mobile. Game actions live in that menu (draw/resign
-while the game is active, undo, downloads, flip, edit title, settings, delete);
-there is no floating bottom dock or mobile action sheet.
+mobile portrait the panel sits below the board. Mobile player bars are compact
+single-line rows in portrait and landscape; in landscape the tab buttons become
+a vertical icon rail on the right edge of the panel. In the **Pista** tab, **Ver
+análisis completo de la posición** opens the full engine analysis. The mobile
+game header is a single compact row with the logo, title, quick flip/undo
+buttons and a `···` menu; the global app header is hidden on game routes on
+mobile. On mobile the `···` menu opens a backdrop bottom sheet grouped into
+Download, Board, Game and Delete sections; desktop keeps the anchored dropdown.
+There is no floating bottom dock.
 
 **Hint** opens directly on the hint view. **Get hint** advances progressively
 through the three levels (idea, piece, exact move); requesting a hint also
@@ -89,8 +94,10 @@ computes the full position analysis, which appears below the hint in the same
 tab (evaluation, best lines, continuations, arrows toggle and per-move feedback
 when **Explain my moves** is enabled). The **Skip hint** checkbox inside the tab
 hides the hint block and lets hint requests show the analysis directly. The
-**Coach** tab is chat only (quick questions, saved messages and composer) and
-stays separate from hints and engine analysis. Without an LLM, hints, Stockfish
+**Coach** tab is chat only (quick questions in a horizontal chip strip, saved
+messages and a bottom composer with safe-area padding) and stays separate from
+hints and engine analysis; Hint checkboxes are full-width touch rows. Without an
+LLM, hints, Stockfish
 analysis and game review keep working; only the Coach composer and AI chat are
 disabled.
 
@@ -153,7 +160,7 @@ refer to the move just reviewed, not to the next side's candidate move.
 
 Each chat question and answer stores the position (FEN) where it was asked and
 shows a compact move shortcut (`↗ N`, or `↗ 0` for the initial position) that
-jumps the board to that move (closing the mobile Coach sheet). Hints and
+jumps the board to that move (switching back to the move position). Hints and
 position analysis cards in the Coach feed have the same shortcut. Tutor
 responses, hints and game summaries are kept concise server-side (short token
 budgets and explicit brevity instructions); very long chat messages collapse
