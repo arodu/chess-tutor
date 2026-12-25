@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Chess } from 'chess.js';
 import { useI18n } from 'vue-i18n';
 import { describeMove } from '../chessUtils';
+import { BOARD_FILES, boardCellAt } from '../boardCoordinates';
 import { animatePieceMove } from '../pieceAnimation';
 import { settings } from '../settings';
 import { getBoardTheme } from '../themes/boards';
@@ -20,7 +21,7 @@ const props = defineProps({
 
 const emit = defineEmits(['move']);
 
-const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+const files = BOARD_FILES;
 const promotionOrder = ['q', 'r', 'b', 'n'];
 const base = import.meta.env.BASE_URL || '/';
 const boardTheme = computed(() => getBoardTheme(settings.boardTheme));
@@ -73,17 +74,16 @@ const squares = computed(() => {
     const list = [];
     for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
-            const rank = props.orientation === 'white' ? 8 - r : r + 1;
-            const fileIdx = props.orientation === 'white' ? c : 7 - c;
-            const square = files[fileIdx] + rank;
-            const isLight = (fileIdx + rank) % 2 === 0;
+            const cell = boardCellAt(r, c, props.orientation);
+            const square = cell.square;
+            const isLight = cell.isLight;
 
             list.push({
                 square,
                 isLight,
                 piece: chessState.value.pieces[square] || null,
-                fileLabel: (props.orientation === 'white' ? r === 7 : r === 0) ? files[fileIdx] : null,
-                rankLabel: (props.orientation === 'white' ? c === 0 : c === 7) ? String(rank) : null,
+                fileLabel: cell.fileLabel,
+                rankLabel: cell.rankLabel,
                 isSelected: selected.value === square,
                 isLast: !!props.lastMove && (props.lastMove.from === square || props.lastMove.to === square),
                 isHighlighted: props.highlights.includes(square),
