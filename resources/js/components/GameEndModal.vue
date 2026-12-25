@@ -38,7 +38,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
             <div class="relative text-center">
                 <button
                     type="button"
-                    class="absolute right-0 top-0 flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
+                    class="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--muted)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--ink-strong)]"
                     :aria-label="t('common.close')"
                     :title="t('common.close')"
                     @click="emit('close')"
@@ -71,7 +71,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                 <button
                     v-if="reviewAvailable"
                     type="button"
-                    class="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400"
+                    class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400"
                     @click="emit('review')"
                 >
                     <Star class="h-4 w-4" aria-hidden="true" />
@@ -79,7 +79,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
                 </button>
                 <button
                     type="button"
-                    class="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2.5 text-sm font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                    class="flex min-h-11 w-full items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-2.5 text-sm font-medium text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
                     @click="emit('close')"
                 >
                     {{ t('game.endBackToBoard') }}

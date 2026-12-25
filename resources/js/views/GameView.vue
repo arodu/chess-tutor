@@ -135,8 +135,8 @@ const localNotice = ref('');
 const gameInfoOpen = ref(false);
 const gameEndModalOpen = ref(false);
 const endModalReady = ref(false);
-const isLandscapeMobile = ref(false);
-let landscapeMediaQuery = null;
+const isCompactViewport = ref(false);
+let compactMediaQuery = null;
 const gameAnalysisAnalyzing = ref(false);
 const reviewMode = computed(() => activeTab.value === 'review');
 
@@ -709,15 +709,16 @@ const hintButtonLabel = computed(() => {
     return t('game.hintNew');
 });
 
-function handleLandscapeChange(event) {
-    isLandscapeMobile.value = event.matches;
+function handleCompactViewportChange(event) {
+    isCompactViewport.value = event.matches;
+    closeGameMenu();
 }
 
 onMounted(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
-        landscapeMediaQuery = window.matchMedia('(max-width: 1023px) and (orientation: landscape)');
-        isLandscapeMobile.value = landscapeMediaQuery.matches;
-        landscapeMediaQuery.addEventListener('change', handleLandscapeChange);
+        compactMediaQuery = window.matchMedia('(max-width: 1023px)');
+        isCompactViewport.value = compactMediaQuery.matches;
+        compactMediaQuery.addEventListener('change', handleCompactViewportChange);
     }
     document.addEventListener('click', onGameMenuOutsideClick);
     document.addEventListener('keydown', onGameMenuKeydown);
@@ -728,9 +729,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     clearReviewTimer();
-    if (landscapeMediaQuery) {
-        landscapeMediaQuery.removeEventListener('change', handleLandscapeChange);
-        landscapeMediaQuery = null;
+    closeGameMenu();
+    if (compactMediaQuery) {
+        compactMediaQuery.removeEventListener('change', handleCompactViewportChange);
+        compactMediaQuery = null;
     }
     document.removeEventListener('click', onGameMenuOutsideClick);
     document.removeEventListener('keydown', onGameMenuKeydown);
@@ -1720,6 +1722,11 @@ function flipBoard() {
     flipped.value = !flipped.value;
 }
 
+function setGameMenuScrollLock(locked) {
+    if (typeof document === 'undefined') return;
+    document.body.style.overflow = locked ? 'hidden' : '';
+}
+
 function onGameMenuOutsideClick(event) {
     if (!gameMenuOpen.value) return;
     if (
@@ -1728,7 +1735,7 @@ function onGameMenuOutsideClick(event) {
     ) {
         return;
     }
-    gameMenuOpen.value = false;
+    closeGameMenu();
 }
 
 function onGameMenuViewportChange(event) {
@@ -1736,7 +1743,7 @@ function onGameMenuViewportChange(event) {
     if (event?.type === 'scroll' && gameMenuDropdownEl.value?.contains(event.target)) {
         return;
     }
-    gameMenuOpen.value = false;
+    closeGameMenu();
 }
 
 function positionGameMenu() {
@@ -1755,7 +1762,7 @@ function positionGameMenu() {
 function onGameMenuKeydown(event) {
     if (event.key !== 'Escape') return;
     if (gameMenuOpen.value) {
-        gameMenuOpen.value = false;
+        closeGameMenu();
         return;
     }
     if (reviewMode.value) closeReview();
@@ -1767,15 +1774,21 @@ function openSettingsModal() {
 
 function toggleGameMenu() {
     if (gameMenuOpen.value) {
-        gameMenuOpen.value = false;
+        closeGameMenu();
         return;
     }
-    positionGameMenu();
+    if (isCompactViewport.value) {
+        gameMenuStyle.value = {};
+    } else {
+        positionGameMenu();
+    }
     gameMenuOpen.value = true;
+    setGameMenuScrollLock(isCompactViewport.value);
 }
 
 function closeGameMenu() {
     gameMenuOpen.value = false;
+    setGameMenuScrollLock(false);
 }
 
 function downloadFileBase() {
@@ -2093,7 +2106,7 @@ async function deleteGame() {
 
     <template v-else-if="game">
         <div
-            class="flex flex-wrap items-center justify-between gap-2 lg:mb-4 lg:gap-3"
+            class="game-compact-header flex flex-wrap items-center justify-between gap-2 lg:mb-4 lg:gap-3"
             :class="compactMobileGameHeader ? 'mb-2 lg:mb-4' : 'mb-3 lg:mb-4'"
         >
             <div class="flex min-w-0 flex-1 items-center gap-3">
@@ -2239,139 +2252,186 @@ async function deleteGame() {
                 </div>
             </div>
 
-            <div ref="gameMenuEl" class="relative flex items-center gap-2">
-                <button
-                    ref="gameMenuButtonEl"
-                    type="button"
-                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
-                    aria-haspopup="menu"
-                    :aria-expanded="gameMenuOpen"
-                    :aria-label="t('game.gameMenu')"
-                    :title="t('game.gameMenu')"
-                    @click="toggleGameMenu"
-                >
-                    <MoreHorizontal class="h-4 w-4" aria-hidden="true" />
-                </button>
-                <Teleport to="body">
-                    <div
-                        v-if="gameMenuOpen"
-                        ref="gameMenuDropdownEl"
-                        class="thin-scroll fixed z-[100] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-1 shadow-2xl"
-                        :style="gameMenuStyle"
-                        role="menu"
-                        :aria-label="t('game.gameMenu')"
-                    >
-                    <div class="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-2)]">
-                        {{ t('game.download') }}
-                    </div>
+            <div class="flex shrink-0 items-center gap-1.5">
+                <template v-if="compactMobileGameHeader && !isPuzzle">
                     <button
                         type="button"
-                        role="menuitem"
-                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
-                        @click="closeGameMenu(); downloadBoardImage()"
+                        class="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                        :title="t('game.flipBoard')"
+                        :aria-label="t('game.flipBoard')"
+                        @click="flipBoard"
                     >
-                        <ImageDown class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                        {{ t('game.downloadImage') }}
+                        <FlipVertical2 class="h-4 w-4" aria-hidden="true" />
                     </button>
                     <button
                         type="button"
-                        role="menuitem"
-                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
-                        @click="closeGameMenu(); downloadPgn()"
-                    >
-                        <FileText class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                        {{ t('game.downloadPgn') }}
-                    </button>
-                    <button
-                        type="button"
-                        role="menuitem"
-                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
-                        @click="closeGameMenu(); downloadFen()"
-                    >
-                        <FileCode class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                        {{ t('game.downloadFen') }}
-                    </button>
-                    <button
-                        type="button"
-                        role="menuitem"
-                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
-                        @click="closeGameMenu(); downloadJson()"
-                    >
-                        <FileJson class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                        {{ t('game.downloadJson') }}
-                    </button>
-
-                    <div class="my-1 border-t border-[var(--line)]"></div>
-
-                    <button
-                        type="button"
-                        role="menuitem"
-                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
-                        @click="closeGameMenu(); flipBoard()"
-                    >
-                        <FlipVertical2 class="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" aria-hidden="true" />
-                        {{ t('game.flipBoard') }}
-                    </button>
-                    <button
-                        v-if="canEndGame"
-                        type="button"
-                        role="menuitem"
-                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-40"
-                        :disabled="drawOffering || engineThinking"
-                        @click="closeGameMenu(); offerDraw()"
-                    >
-                        <Handshake class="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" aria-hidden="true" />
-                        {{ drawOffering ? t('game.drawOfferSending') : t('game.drawOffer') }}
-                    </button>
-                    <button
-                        v-if="canEndGame"
-                        type="button"
-                        role="menuitem"
-                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--warn)] transition hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-40"
-                        :disabled="drawOffering"
-                        @click="closeGameMenu(); resignGame()"
-                    >
-                        <Flag class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        {{ t('game.resign') }}
-                    </button>
-                    <button
-                        v-if="!isPuzzle"
-                        type="button"
-                        role="menuitem"
-                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-40"
+                        class="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
                         :disabled="!moves.length || engineThinking"
-                        @click="closeGameMenu(); undoMove()"
+                        :title="t('game.undo')"
+                        :aria-label="t('game.undo')"
+                        @click="undoMove"
                     >
-                        <Undo2 class="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" aria-hidden="true" />
-                        {{ t('game.undo') }}
+                        <Undo2 class="h-4 w-4" aria-hidden="true" />
                     </button>
-
+                </template>
+                <div ref="gameMenuEl" class="relative flex items-center">
                     <button
+                        ref="gameMenuButtonEl"
                         type="button"
-                        role="menuitem"
-                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
-                        @click="closeGameMenu(); openSettingsModal()"
+                        class="inline-flex items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)]"
+                        :class="isCompactViewport ? 'h-11 w-11' : 'h-9 w-9'"
+                        aria-haspopup="menu"
+                        :aria-expanded="gameMenuOpen"
+                        :aria-label="t('game.gameMenu')"
+                        :title="t('game.gameMenu')"
+                        @click="toggleGameMenu"
                     >
-                        <SettingsIcon class="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" aria-hidden="true" />
-                        {{ t('game.menuSettings') }}
+                        <MoreHorizontal class="h-4 w-4" aria-hidden="true" />
                     </button>
+                    <Teleport to="body">
+                        <template v-if="gameMenuOpen">
+                            <div
+                                v-if="isCompactViewport"
+                                class="fixed inset-0 z-[99] bg-black/50 backdrop-blur-[1px]"
+                                aria-hidden="true"
+                                @click="closeGameMenu"
+                            ></div>
+                            <div
+                                ref="gameMenuDropdownEl"
+                                class="thin-scroll fixed z-[100] overflow-y-auto overscroll-contain bg-[var(--surface-2)] shadow-2xl"
+                                :class="
+                                    isCompactViewport
+                                        ? 'inset-x-0 bottom-0 max-h-[min(85dvh,calc(100dvh-0.75rem))] rounded-t-2xl border-t border-[var(--line)] p-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))]'
+                                        : 'w-72 max-w-[calc(100vw-1rem)] rounded-xl border border-[var(--line)] p-1'
+                                "
+                                :style="isCompactViewport ? undefined : gameMenuStyle"
+                                role="menu"
+                                :aria-label="t('game.gameMenu')"
+                            >
+                                <div
+                                    v-if="isCompactViewport"
+                                    class="mx-auto mb-2 h-1 w-10 rounded-full bg-[var(--line-strong)]"
+                                    aria-hidden="true"
+                                ></div>
 
-                    <div v-if="!isPuzzle" class="my-1 border-t border-[var(--line)]"></div>
+                                <div class="game-menu-section-label px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-2)]">
+                                    {{ t('game.download') }}
+                                </div>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    class="game-menu-item flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                                    @click="closeGameMenu(); downloadBoardImage()"
+                                >
+                                    <ImageDown class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                                    {{ t('game.downloadImage') }}
+                                </button>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    class="game-menu-item flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                                    @click="closeGameMenu(); downloadPgn()"
+                                >
+                                    <FileText class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                                    {{ t('game.downloadPgn') }}
+                                </button>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    class="game-menu-item flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                                    @click="closeGameMenu(); downloadFen()"
+                                >
+                                    <FileCode class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                                    {{ t('game.downloadFen') }}
+                                </button>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    class="game-menu-item flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                                    @click="closeGameMenu(); downloadJson()"
+                                >
+                                    <FileJson class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                                    {{ t('game.downloadJson') }}
+                                </button>
 
-                    <button
-                        v-if="!isPuzzle"
-                        type="button"
-                        role="menuitem"
-                        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--danger)] transition hover:bg-red-500/10"
-                        @click="closeGameMenu(); deleteGame()"
-                    >
-                        <Trash2 class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        {{ t('game.delete') }}
-                    </button>
-                    </div>
-                </Teleport>
-            </div>
-        </div>
+                                <div class="my-1 border-t border-[var(--line)]"></div>
+                                <div class="game-menu-section-label px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-2)]">
+                                    {{ t('game.menuSectionBoard') }}
+                                </div>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    class="game-menu-item flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                                    @click="closeGameMenu(); flipBoard()"
+                                >
+                                    <FlipVertical2 class="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+                                    {{ t('game.flipBoard') }}
+                                </button>
+                                <button
+                                    v-if="!isPuzzle"
+                                    type="button"
+                                    role="menuitem"
+                                    class="game-menu-item flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-40"
+                                    :disabled="!moves.length || engineThinking"
+                                    @click="closeGameMenu(); undoMove()"
+                                >
+                                    <Undo2 class="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+                                    {{ t('game.undo') }}
+                                </button>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    class="game-menu-item flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                                    @click="closeGameMenu(); openSettingsModal()"
+                                >
+                                    <SettingsIcon class="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+                                    {{ t('game.menuSettings') }}
+                                </button>
+
+                                <template v-if="canEndGame">
+                                    <div class="my-1 border-t border-[var(--line)]"></div>
+                                    <div class="game-menu-section-label px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-2)]">
+                                        {{ t('game.menuSectionGame') }}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        class="game-menu-item flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-40"
+                                        :disabled="drawOffering || engineThinking"
+                                        @click="closeGameMenu(); offerDraw()"
+                                    >
+                                        <Handshake class="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+                                        {{ drawOffering ? t('game.drawOfferSending') : t('game.drawOffer') }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        class="game-menu-item flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--warn)] transition hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+                                        :disabled="drawOffering"
+                                        @click="closeGameMenu(); resignGame()"
+                                    >
+                                        <Flag class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                        {{ t('game.resign') }}
+                                    </button>
+                                </template>
+
+                                <template v-if="!isPuzzle">
+                                    <div class="my-1 border-t border-[var(--line)]"></div>
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        class="game-menu-item flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--danger)] transition hover:bg-red-500/10"
+                                        @click="closeGameMenu(); deleteGame()"
+                                    >
+                                        <Trash2 class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                        {{ t('game.delete') }}
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+                    </Teleport>
+                </div>
+            </div>        </div>
 
         <div
             v-if="!isPuzzle && hasMetadata"
@@ -2477,7 +2537,7 @@ async function deleteGame() {
                     :class="compactMobileGameHeader ? 'game-board-shell-compact' : ''"
                 >
                     <div class="mb-2">
-                        <PlayerBar :player="topPlayer" :compact="isLandscapeMobile" />
+                        <PlayerBar :player="topPlayer" :compact="isCompactViewport" />
                     </div>
                     <div class="flex items-stretch gap-2">
                         <EvalBar
@@ -2499,7 +2559,7 @@ async function deleteGame() {
                         </div>
                     </div>
                     <div class="mt-2">
-                        <PlayerBar :player="bottomPlayer" :compact="isLandscapeMobile" />
+                        <PlayerBar :player="bottomPlayer" :compact="isCompactViewport" />
                     </div>
                 </div>
             </section>

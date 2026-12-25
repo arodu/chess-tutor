@@ -77,7 +77,7 @@ function toggleTheme() {
             class="app-header sticky top-0 z-40 border-b backdrop-blur"
             :class="isGameRoute ? 'app-header-game' : ''"
         >
-            <div class="mx-auto flex max-w-6xl flex-nowrap items-center justify-between gap-2 px-4 py-2.5 sm:flex-wrap sm:gap-x-3 sm:gap-y-3 sm:py-3">
+            <div class="mx-auto flex max-w-6xl flex-nowrap items-center justify-between gap-2 px-4 py-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] sm:flex-wrap sm:gap-x-3 sm:gap-y-3 sm:py-3">
                 <RouterLink to="/games" class="order-1 flex min-w-0 items-center gap-3">
                     <span class="app-brand-mark" aria-hidden="true">
                         <BrandIcon />
@@ -117,7 +117,7 @@ function toggleTheme() {
                 <div class="order-2 flex shrink-0 items-center gap-1 sm:order-3">
                     <button
                         type="button"
-                        class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] p-2 text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)]"
+                        class="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)] sm:h-auto sm:w-auto sm:p-2"
                         :title="settings.theme === 'light' ? t('theme.toggleToDark') : t('theme.toggleToLight')"
                         :aria-label="settings.theme === 'light' ? t('theme.toggleToDark') : t('theme.toggleToLight')"
                         @click="toggleTheme"
@@ -127,7 +127,7 @@ function toggleTheme() {
                     </button>
                     <button
                         type="button"
-                        class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] p-2 text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)]"
+                        class="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)] sm:h-auto sm:w-auto sm:p-2"
                         :title="t('settings.open')"
                         :aria-label="t('settings.open')"
                         @click="settingsOpen = true"

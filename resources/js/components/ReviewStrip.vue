@@ -68,7 +68,7 @@ onMounted(scrollActiveIntoView);
             <button
                 type="button"
                 :disabled="progressPly <= 0"
-                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
+                class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
                 :aria-label="t('game.prevMove')"
                 :title="t('game.prevMove')"
                 @click="emit('prev')"
@@ -84,7 +84,7 @@ onMounted(scrollActiveIntoView);
                     :key="move.ply"
                     type="button"
                     :data-active-move="move.ply === progressPly ? 'true' : undefined"
-                    class="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 font-mono text-[11px] transition"
+                    class="flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2.5 py-2 font-mono text-xs transition"
                     :class="
                         move.ply === progressPly
                             ? 'bg-sky-500/15 text-[var(--accent)] ring-1 ring-inset ring-sky-500/30'
@@ -115,7 +115,7 @@ onMounted(scrollActiveIntoView);
             <button
                 type="button"
                 :disabled="progressPly >= total"
-                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
+                class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-30"
                 :aria-label="t('game.nextMove')"
                 :title="t('game.nextMove')"
                 @click="emit('next')"

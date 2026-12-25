@@ -116,7 +116,7 @@ async function startQuickGame() {
         <template v-else>
             <RouterLink
                 to="/games/new"
-                class="inline-flex items-center gap-1.5 rounded-l-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400"
+                class="inline-flex min-h-11 items-center gap-1.5 rounded-l-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400"
                 @click="close"
             >
                 <Plus class="h-4 w-4" aria-hidden="true" />
@@ -124,7 +124,7 @@ async function startQuickGame() {
             </RouterLink>
             <button
                 type="button"
-                class="inline-flex items-center justify-center rounded-r-xl border-l border-white/25 bg-sky-500 px-2 py-2 text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400"
+                class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-r-xl border-l border-white/25 bg-sky-500 px-2 py-2 text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400"
                 aria-haspopup="menu"
                 :aria-expanded="open"
                 :aria-label="t('games.newGameOptions')"
@@ -150,7 +150,7 @@ async function startQuickGame() {
                 type="button"
                 role="menuitem"
                 :disabled="quickLoading"
-                class="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+                class="flex min-h-11 w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-50"
                 @click="startQuickGame"
             >
                 <LoaderCircle
@@ -179,7 +179,7 @@ async function startQuickGame() {
             <button
                 type="button"
                 role="menuitem"
-                class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                class="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
                 @click="startFrom('initial')"
             >
                 <ChessPawn class="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
@@ -188,7 +188,7 @@ async function startQuickGame() {
             <button
                 type="button"
                 role="menuitem"
-                class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                class="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
                 @click="startFrom('fen')"
             >
                 <FileCode class="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
@@ -197,7 +197,7 @@ async function startQuickGame() {
             <button
                 type="button"
                 role="menuitem"
-                class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                class="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
                 @click="startFrom('import')"
             >
                 <ImageUp class="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
@@ -206,7 +206,7 @@ async function startQuickGame() {
             <button
                 type="button"
                 role="menuitem"
-                class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
+                class="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)]"
                 @click="startFrom('pgn')"
             >
                 <FileText class="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />

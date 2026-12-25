@@ -91,13 +91,13 @@ defineExpose({ scrollToBottom, focusChat });
 
 <template>
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div v-if="llmAvailable" class="flex flex-wrap items-center gap-1.5">
+        <div v-if="llmAvailable" class="thin-scroll -mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1">
             <button
                 v-for="question in ['quickQuestion1', 'quickQuestion2', 'quickQuestion4']"
                 :key="question"
                 type="button"
                 :disabled="chatLoading"
-                class="rounded-full border px-2.5 py-1 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-60"
+                class="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60"
                 :class="
                     pendingQuick === t(`game.${question}`)
                         ? 'border-sky-500/50 bg-sky-500/15 text-[var(--accent)]'
@@ -188,22 +188,23 @@ defineExpose({ scrollToBottom, focusChat });
 
         <form
             v-if="llmAvailable"
-            class="mt-3 flex shrink-0 items-end gap-2"
+            class="mt-2 flex shrink-0 items-end gap-2 border-t border-[var(--line-soft)] pt-2 pb-[env(safe-area-inset-bottom)]"
             @submit.prevent="send"
         >
             <textarea
                 ref="chatInputEl"
                 :value="chatInput"
-                rows="2"
+                rows="1"
+                enterkeyhint="send"
                 :placeholder="t('game.chatPlaceholder')"
-                class="thin-scroll flex-1 resize-none rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 text-sm text-[var(--ink-soft)] placeholder:text-[var(--muted-2)] focus:border-sky-500/60 focus:outline-none"
+                class="thin-scroll min-h-11 max-h-28 flex-1 resize-none rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2.5 text-sm text-[var(--ink-soft)] placeholder:text-[var(--muted-2)] focus:border-sky-500/60 focus:outline-none"
                 @input="onChatInput"
                 @keydown.enter.exact.prevent="send"
             ></textarea>
             <button
                 type="submit"
                 :disabled="chatLoading || !chatInput.trim()"
-                class="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40 sm:px-4"
+                class="inline-flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-sky-500 text-sm font-semibold text-white transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto sm:px-4"
                 :aria-label="t('game.send')"
                 :title="t('game.send')"
             >

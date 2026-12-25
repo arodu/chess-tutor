@@ -101,7 +101,7 @@ async function startQuickGame() {
     <div ref="rootEl" class="relative inline-flex sm:hidden">
         <button
             type="button"
-            class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] p-2 text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)]"
+            class="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink-muted)] transition hover:bg-[var(--surface-hover)]"
             :aria-label="t('nav.menu')"
             :title="t('nav.menu')"
             aria-haspopup="menu"
@@ -121,7 +121,7 @@ async function startQuickGame() {
             <div class="grid gap-0.5">
                 <RouterLink
                     to="/games"
-                    class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition"
+                    class="flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition"
                     :class="
                         route.name === 'games'
                             ? 'bg-[var(--surface-hover)] text-[var(--ink-strong)]'
@@ -134,7 +134,7 @@ async function startQuickGame() {
                 </RouterLink>
                 <RouterLink
                     to="/puzzles/daily"
-                    class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition"
+                    class="flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition"
                     :class="
                         route.name === 'daily-puzzle'
                             ? 'bg-[var(--surface-hover)] text-[var(--ink-strong)]'
@@ -156,7 +156,7 @@ async function startQuickGame() {
                 type="button"
                 role="menuitem"
                 :disabled="quickLoading"
-                class="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+                class="flex min-h-11 w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-50"
                 @click="startQuickGame"
             >
                 <LoaderCircle

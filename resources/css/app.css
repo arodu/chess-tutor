@@ -164,6 +164,29 @@ samp,
         display: none;
     }
 
+    main {
+        padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+    }
+
+    .game-compact-header {
+        padding-top: env(safe-area-inset-top);
+    }
+
+    .game-layout {
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .game-menu-item {
+        min-height: 2.75rem;
+        padding: 0.65rem 0.75rem;
+        font-size: 0.875rem;
+    }
+
+    .game-menu-section-label {
+        padding: 0.6rem 0.75rem 0.25rem;
+        font-size: 0.65rem;
+    }
+
     .game-board-shell {
         max-width: min(100%, calc(100vh - 24.5rem)) !important;
         max-width: min(100%, calc(100dvh - 24.5rem)) !important;
@@ -206,7 +229,13 @@ samp,
 
 @media (max-width: 1023px) and (orientation: portrait) {
     .game-side-panel {
-        height: max(19rem, calc(100dvh - 31rem));
+        height: auto;
+        min-height: 16rem;
+        max-height: calc(100dvh - 7.5rem);
+    }
+
+    .game-side-panel > .game-tabs button {
+        min-height: 2.75rem;
     }
 }
 

@@ -114,31 +114,31 @@ const hintMoveIndex = computed(() => itemMoveIndex(props.hint));
             </div>
 
             <template v-else>
-                <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <button
                         type="button"
                         :disabled="hintLoading"
-                        class="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--ok)] transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-[var(--ok)] transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                         @click="emit('request-hint')"
                     >
                         <LoaderCircle
                             v-if="hintLoading"
-                            class="h-3 w-3 animate-spin"
+                            class="h-3.5 w-3.5 animate-spin"
                             aria-hidden="true"
                         />
-                        <Lightbulb v-else class="h-3 w-3" aria-hidden="true" />
+                        <Lightbulb v-else class="h-3.5 w-3.5" aria-hidden="true" />
                         {{ hintButtonLabel || t('game.hint') }}
                     </button>
-                    <label class="flex cursor-pointer select-none items-center gap-2 text-xs text-[var(--muted)]">
-                        <input
-                            type="checkbox"
-                            :checked="skipHint"
-                            class="accent-emerald-500"
-                            @change="onToggleSkipHint"
-                        />
-                        {{ t('game.skipHint') }}
-                    </label>
                 </div>
+                <label class="flex min-h-11 cursor-pointer select-none items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 text-xs font-medium text-[var(--muted)]">
+                    <span>{{ t('game.skipHint') }}</span>
+                    <input
+                        type="checkbox"
+                        :checked="skipHint"
+                        class="h-5 w-5 shrink-0 accent-emerald-500"
+                        @change="onToggleSkipHint"
+                    />
+                </label>
 
                 <template v-if="!skipHint">
                     <div
@@ -221,15 +221,15 @@ const hintMoveIndex = computed(() => itemMoveIndex(props.hint));
                     <div class="mt-2.5 space-y-2">
                         <label
                             v-if="llmAvailable"
-                            class="flex cursor-pointer select-none items-center gap-2 text-xs text-[var(--muted)]"
+                            class="flex min-h-11 cursor-pointer select-none items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-inset)] px-3 py-2 text-xs font-medium text-[var(--muted)]"
                         >
+                            <span>{{ t('game.explainMoves') }}</span>
                             <input
                                 type="checkbox"
                                 :checked="feedbackEnabled"
-                                class="accent-emerald-500"
+                                class="h-5 w-5 shrink-0 accent-emerald-500"
                                 @change="onToggleFeedback"
                             />
-                            {{ t('game.explainMoves') }}
                         </label>
 
                         <div

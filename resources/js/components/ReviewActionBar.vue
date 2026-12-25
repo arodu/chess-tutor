@@ -75,7 +75,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
         <button
             v-if="showCoach"
             type="button"
-            class="inline-flex min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[10px] font-semibold text-[var(--muted)] transition hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]"
+            class="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-2 py-2 text-[11px] font-semibold text-[var(--muted)] transition hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]"
             @click="emit('coach')"
         >
             <MessageCircle class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -83,7 +83,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
         </button>
         <button
             type="button"
-            class="inline-flex min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[10px] font-semibold transition"
+            class="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-2 py-2 text-[11px] font-semibold transition"
             :class="
                 bestActive
                     ? 'bg-[var(--surface-2)] text-[var(--accent)] ring-1 ring-inset ring-[var(--line)]'
@@ -100,7 +100,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
         >
             <button
                 type="button"
-                class="inline-flex min-w-0 flex-1 items-center justify-center gap-1 rounded-l-full px-2 py-1.5 text-[10px] transition hover:bg-sky-400"
+                class="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-l-full px-2.5 py-2 text-[11px] transition hover:bg-sky-400"
                 @click="emit('next')"
             >
                 <Pause v-if="playing" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -110,7 +110,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
             </button>
             <button
                 type="button"
-                class="inline-flex shrink-0 items-center justify-center rounded-r-full border-l border-white/25 px-1.5 transition hover:bg-sky-400"
+                class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-r-full border-l border-white/25 px-2.5 transition hover:bg-sky-400"
                 :aria-label="`${t('gameAnalysis.speed')}: ${currentSpeedLabel}`"
                 :title="`${t('gameAnalysis.speed')}: ${currentSpeedLabel}`"
                 aria-haspopup="menu"
@@ -140,7 +140,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
                     type="button"
                     role="menuitemradio"
                     :aria-checked="option.value === speed"
-                    class="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] font-medium transition"
+                    class="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition"
                     :class="
                         option.value === speed
                             ? 'bg-sky-500/15 text-[var(--accent)]'
@@ -156,7 +156,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
                     <button
                         type="button"
                         role="menuitem"
-                        class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] font-medium text-[var(--ink-muted)] transition hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]"
+                        class="flex min-h-11 w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ink-muted)] transition hover:bg-[var(--surface-soft)] hover:text-[var(--ink-strong)]"
                         @click="restartPlayback"
                     >
                         <RotateCcw class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
