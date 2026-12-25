@@ -166,6 +166,7 @@ export default {
         llmUnavailable: 'AI tutor not configured (engine mode)',
         visionAvailable: 'Screenshot vision active',
         visionUnavailable: 'Screenshot recognition not configured',
+        compact: 'Engine {engine} · AI {ai} · Vision {vision}',
     },
     games: {
         title: 'Your games',

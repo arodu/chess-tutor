@@ -166,6 +166,7 @@ export default {
         llmUnavailable: 'Tutor IA sin configurar (modo motor)',
         visionAvailable: 'Visión para capturas activa',
         visionUnavailable: 'Reconocimiento de capturas sin configurar',
+        compact: 'Motor {engine} · IA {ai} · Visión {vision}',
     },
     games: {
         title: 'Tus partidas',

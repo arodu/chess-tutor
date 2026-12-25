@@ -42,6 +42,15 @@ const SCROLL_TOP_THRESHOLD = 420;
 const activeGames = computed(() => games.value.filter((game) => game.state === 'active'));
 const finishedGames = computed(() => games.value.filter((game) => game.state === 'finished'));
 const historicalGames = computed(() => games.value.filter((game) => game.state === 'historical'));
+const healthCompactText = computed(() => {
+    const data = health.value;
+    if (!data) return '';
+    return t('health.compact', {
+        engine: data.engine_available ? '✓' : '✕',
+        ai: data.llm_available ? '✓' : '✕',
+        vision: data.vision_available ? '✓' : '✕',
+    });
+});
 
 function normalizeSearch(value) {
     return String(value ?? '')
@@ -211,24 +220,49 @@ onBeforeUnmount(() => {
 
 <template>
     <div>
-        <section class="mb-6 flex flex-col gap-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xl sm:flex-row sm:items-center sm:justify-between">
+        <section class="mb-6 flex flex-col gap-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xl sm:flex-row sm:items-center sm:justify-between sm:p-5">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-[var(--ink-strong)]">{{ t('games.title') }}</h1>
                 <p class="mt-1 text-sm text-[var(--muted)]">{{ t('games.subtitle') }}</p>
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <NewGameMenu :label="t('games.newGame')" />
                 <RouterLink
                     to="/puzzles/daily"
-                    class="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm font-semibold text-[var(--warn)] transition hover:bg-amber-500/20"
+                    class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm font-semibold text-[var(--warn)] transition hover:bg-amber-500/20"
                 >
                     <Puzzle class="h-4 w-4" aria-hidden="true" />
                     {{ t('nav.puzzle') }}
                 </RouterLink>
-                <NewGameMenu :label="t('games.newGame')" />
             </div>
         </section>
 
-        <div v-if="health" class="mb-5 flex flex-wrap items-center gap-2 text-xs">
+        <div v-if="health" class="mb-4 flex items-center sm:hidden">
+            <span
+                class="inline-flex min-h-9 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-[11px] font-medium text-[var(--muted)]"
+                :aria-label="healthCompactText"
+                :title="healthCompactText"
+            >
+                <Cpu
+                    class="h-3.5 w-3.5 shrink-0"
+                    :class="health.engine_available ? 'text-[var(--ok)]' : 'text-[var(--danger)]'"
+                    aria-hidden="true"
+                />
+                <Sparkles
+                    class="h-3.5 w-3.5 shrink-0"
+                    :class="health.llm_available ? 'text-[var(--accent)]' : 'text-[var(--muted-2)]'"
+                    aria-hidden="true"
+                />
+                <ScanEye
+                    class="h-3.5 w-3.5 shrink-0"
+                    :class="health.vision_available ? 'text-[var(--violet)]' : 'text-[var(--muted-2)]'"
+                    aria-hidden="true"
+                />
+                <span class="truncate">{{ healthCompactText }}</span>
+            </span>
+        </div>
+
+        <div v-if="health" class="mb-5 hidden flex-wrap items-center gap-2 text-xs sm:flex">
             <span
                 class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium ring-1 ring-inset"
                 :class="
@@ -264,10 +298,10 @@ onBeforeUnmount(() => {
             </span>
         </div>
 
-        <div v-if="!loading && games.length > 0" class="mb-5 flex flex-wrap items-center gap-2 text-xs">
+        <div v-if="!loading && games.length > 0" class="thin-scroll -mx-1 mb-5 flex items-center gap-2 overflow-x-auto px-1 pb-1 text-xs sm:flex-wrap sm:overflow-visible sm:pb-0">
             <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 font-medium text-[var(--ink-muted)] transition hover:border-sky-500/40 hover:text-[var(--ink-strong)] disabled:cursor-default disabled:opacity-55 disabled:hover:border-[var(--line)] disabled:hover:text-[var(--ink-muted)]"
+                class="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 font-medium text-[var(--ink-muted)] transition hover:border-sky-500/40 hover:text-[var(--ink-strong)] sm:min-h-0 disabled:cursor-default disabled:opacity-55 disabled:hover:border-[var(--line)] disabled:hover:text-[var(--ink-muted)]"
                 :disabled="activeGames.length === 0"
                 @click="scrollToSection('active-games')"
             >
@@ -279,7 +313,7 @@ onBeforeUnmount(() => {
             </button>
             <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 font-medium text-[var(--ink-muted)] transition hover:border-emerald-500/40 hover:text-[var(--ink-strong)] disabled:cursor-default disabled:opacity-55 disabled:hover:border-[var(--line)] disabled:hover:text-[var(--ink-muted)]"
+                class="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 font-medium text-[var(--ink-muted)] transition hover:border-emerald-500/40 hover:text-[var(--ink-strong)] sm:min-h-0 disabled:cursor-default disabled:opacity-55 disabled:hover:border-[var(--line)] disabled:hover:text-[var(--ink-muted)]"
                 :disabled="finishedGames.length === 0"
                 @click="scrollToSection('finished-games')"
             >
@@ -291,7 +325,7 @@ onBeforeUnmount(() => {
             </button>
             <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 font-medium text-[var(--ink-muted)] transition hover:border-violet-500/40 hover:text-[var(--ink-strong)] disabled:cursor-default disabled:opacity-55 disabled:hover:border-[var(--line)] disabled:hover:text-[var(--ink-muted)]"
+                class="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 font-medium text-[var(--ink-muted)] transition hover:border-violet-500/40 hover:text-[var(--ink-strong)] sm:min-h-0 disabled:cursor-default disabled:opacity-55 disabled:hover:border-[var(--line)] disabled:hover:text-[var(--ink-muted)]"
                 :disabled="historicalGames.length === 0"
                 @click="scrollToSection('historical-games')"
             >
@@ -376,7 +410,7 @@ onBeforeUnmount(() => {
                             </div>
                             <button
                                 type="button"
-                                class="relative z-10 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--muted-2)] transition hover:bg-red-500/10 hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-50"
+                                class="relative z-10 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--muted-2)] transition hover:bg-red-500/10 hover:text-[var(--danger)] sm:h-8 sm:w-8 disabled:cursor-not-allowed disabled:opacity-50"
                                 :disabled="deletingId === game.id"
                                 :aria-label="t('games.deleteAria', { title: game.title })"
                                 :title="t('common.delete')"
@@ -460,7 +494,7 @@ onBeforeUnmount(() => {
                             </div>
                             <button
                                 type="button"
-                                class="relative z-10 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--muted-2)] transition hover:bg-red-500/10 hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-50"
+                                class="relative z-10 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--muted-2)] transition hover:bg-red-500/10 hover:text-[var(--danger)] sm:h-8 sm:w-8 disabled:cursor-not-allowed disabled:opacity-50"
                                 :disabled="deletingId === game.id"
                                 :aria-label="t('games.deleteAria', { title: game.title })"
                                 :title="t('common.delete')"
@@ -553,7 +587,7 @@ onBeforeUnmount(() => {
                             v-model="historyQuery"
                             type="search"
                             :placeholder="t('games.searchHistorical')"
-                            class="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] py-2 pl-9 pr-3 text-sm text-[var(--ink-strong)] placeholder:text-[var(--muted-2)] focus:border-sky-500/50 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                            class="min-h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] py-2 pl-9 pr-3 text-sm text-[var(--ink-strong)] placeholder:text-[var(--muted-2)] focus:border-sky-500/50 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
                         />
                     </label>
                 </div>
@@ -626,7 +660,7 @@ onBeforeUnmount(() => {
                             </span>
                             <button
                                 type="button"
-                                class="relative z-10 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--muted-2)] transition hover:bg-red-500/10 hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-50"
+                                class="relative z-10 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--muted-2)] transition hover:bg-red-500/10 hover:text-[var(--danger)] sm:h-8 sm:w-8 disabled:cursor-not-allowed disabled:opacity-50"
                                 :disabled="deletingId === game.id"
                                 :aria-label="t('games.deleteAria', { title: game.title })"
                                 :title="t('common.delete')"
@@ -646,7 +680,7 @@ onBeforeUnmount(() => {
                 <div v-if="remainingHistorical > 0" class="mt-3 flex justify-center">
                     <button
                         type="button"
-                        class="rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--ink-muted)] transition hover:border-sky-500/40 hover:text-[var(--ink-strong)]"
+                        class="min-h-11 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--ink-muted)] transition hover:border-sky-500/40 hover:text-[var(--ink-strong)]"
                         @click="showMoreHistorical"
                     >
                         {{ t('games.showMore', { count: remainingHistorical }) }}
